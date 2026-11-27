@@ -87,7 +87,6 @@ export default function App() {
   // --- O'yin ---
   const g = state.game;
   const myTurn = g.turn === state.me && !g.winner;
-  const others = state.players.filter((p) => p.id !== state.me);
 
   const play = (i) => {
     if (!myTurn || !g.playable[i]) return;
@@ -97,25 +96,51 @@ export default function App() {
   };
   const chooseColor = (c) => { send({ type: "play", index: pickFor, color: c, uno }); setPickFor(null); setUno(false); };
 
-  return (
-    <div className="table">
-      <div className="others">
-        {others.map((p) => (
-          <div key={p.id} className={`opp ${g.turn === p.id ? "active" : ""}`}>
-            <div>{p.name}</div>
-            <div className="cnt"><Card back small className="mini" /> × {g.counts[p.id]}</div>
-          </div>
-        ))}
-      </div>
+  // O'yinchilarni stol chetida aylana bo'ylab joylashtirish: men pastda (90°)
+  const meIdx = state.players.findIndex((p) => p.id === state.me);
+  const ring = state.players.map((_, k) => state.players[(meIdx + k) % state.players.length]);
+  const seats = ring.map((p, k) => {
+    const a = 90 + (k * 360) / ring.length;
+    const rad = (a * Math.PI) / 180;
+    return { p, k, a, cos: Math.cos(rad), sin: Math.sin(rad) };
+  });
+  const PALETTE = ["#8e24aa", "#00897b", "#f4511e", "#3949ab", "#c0a000", "#d81b60"];
 
-      <div className="center-area">
-        <div className="pile" onClick={() => myTurn && g.drawn === null && send({ type: "draw" })}>
-          <Card back />
-          <small>{g.draw_left}</small>
-        </div>
-        <div className="pile">
-          <Card card={g.top} />
-          <div className={`colordot c-${g.color}`} title={COLOR_NAMES[g.color]} />
+  return (
+    <div className="game">
+      <div className="tablewrap">
+        <div className="felt" />
+
+        {seats.map(({ p, k, a, cos, sin }) => {
+          const isMe = k === 0;
+          const n = g.counts[p.id];
+          return (
+            <div key={p.id} className="seat" style={{ left: `${50 + 43 * cos}%`, top: `${50 + 41 * sin}%` }}>
+              {!isMe && (
+                <div className="fan" style={{ transform: `translate(calc(-50% + ${-cos * 50}px), calc(-50% + ${-sin * 50}px)) rotate(${a + 90}deg)` }}>
+                  {Array.from({ length: Math.min(n, 7) }).map((_, i) => <Card key={i} back small className="mini" />)}
+                </div>
+              )}
+              <div className={`avatar ${g.turn === p.id && !g.winner ? "active" : ""}`} style={{ background: PALETTE[state.players.findIndex((x) => x.id === p.id) % 6] }}>
+                {p.name.slice(0, 1).toUpperCase()}
+                <span className="badge">{n}</span>
+                {n === 1 && <span className="unotag">UNO!</span>}
+              </div>
+              <div className="pname">{isMe ? "Siz" : p.name}</div>
+            </div>
+          );
+        })}
+
+        <div className="middle">
+          <div className={`dir ${g.direction === 1 ? "cw" : "ccw"}`}>↻</div>
+          <div className="pile" onClick={() => myTurn && g.drawn === null && send({ type: "draw" })}>
+            <Card back className={myTurn && g.drawn === null ? "can" : ""} />
+            <small>{g.draw_left}</small>
+          </div>
+          <div className="pile">
+            <Card card={g.top} />
+            <div className={`colordot c-${g.color}`} title={COLOR_NAMES[g.color]} />
+          </div>
         </div>
       </div>
 
@@ -123,15 +148,14 @@ export default function App() {
         {g.winner
           ? `🏆 ${nameOf(g.winner)} yutdi!`
           : myTurn ? (g.drawn !== null ? "Tortilgan kartani o'ynang yoki o'tkazing" : "Sizning yuringiz!") : `${nameOf(g.turn)} yurmoqda…`}
-        {" "}{g.direction === 1 ? "↻" : "↺"}
       </div>
 
-      {myTurn && g.drawn !== null && <button className="btn alt" onClick={() => send({ type: "pass" })}>O'tkazish</button>}
-      {g.winner && isHost && <button className="btn" onClick={() => send({ type: "rematch" })}>Qayta o'ynash</button>}
-
-      <div className="mybar">
+      <div className="actions">
+        {myTurn && g.drawn !== null && <button className="btn alt" onClick={() => send({ type: "pass" })}>O'tkazish</button>}
+        {g.winner && isHost && <button className="btn" onClick={() => send({ type: "rematch" })}>Qayta o'ynash</button>}
         <button className={`unobtn ${uno ? "on" : ""}`} onClick={() => setUno(!uno)}>UNO!</button>
       </div>
+
       <div className="hand">
         {g.hand.map((c, i) => (
           <Card key={i} card={c} disabled={!myTurn || !g.playable[i]} onClick={() => play(i)} />
