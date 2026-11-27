@@ -9,12 +9,12 @@ dp = Dispatcher()
 
 
 def webapp_kb(room: str | None = None) -> InlineKeyboardMarkup:
-    url = os.environ["WEBAPP_URL"].rstrip("/")
-    if room:
-        url += f"/?room={room}"
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🎴 O'ynash", web_app=WebAppInfo(url=url))]
-    ])
+    base = os.environ["WEBAPP_URL"].rstrip("/")
+    url = f"{base}/?room={room}" if room else base
+    rows = [[InlineKeyboardButton(text="🎴 O'ynash", web_app=WebAppInfo(url=url))]]
+    if not room:
+        rows.append([InlineKeyboardButton(text="⚡ Tez o'yin", web_app=WebAppInfo(url=f"{base}/?quick=1"))])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 @dp.message(CommandStart())

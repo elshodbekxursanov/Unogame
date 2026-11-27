@@ -15,8 +15,15 @@ Python (FastAPI + aiogram) + React. Kartalar haqiqiy UNO kartalariga o'xshash (S
    ```
    Bot ham shu jarayonda ishga tushadi. Telegramda botga `/start` yuboring.
 
+## O'yin
+- **⚡ Tez o'yin** — tasodifiy o'yinchilar bilan: 5 kishi yig'ilishi bilan xona o'zi boshlanadi. 30 kishi bir vaqtda kirsa, 6 ta alohida xona hosil bo'ladi.
+- **👥 Do'stlar bilan** — xona kodi yoki Telegram taklif havolasi orqali (6 kishigacha).
+- Qoidalar rasmiy UNO bo'yicha: +4 faqat qo'lda hozirgi rangdagi karta bo'lmaganda tashlanadi; bitta karta qolganda UNO demagan o'yinchini boshqalar "✋ ushlash" tugmasi bilan ushlaydi (+2 karta jarima).
+- Har yurishga 40 soniya. Vaqtida yurmagan yoki uzilib qolgan o'yinchi o'rniga server avtomatik yuradi, qaytib kirsa o'yin davom etadi.
+- Sozlamalar (ixtiyoriy, `.env`): `TURN_SECONDS` (40), `AWAY_SECONDS` (2), `GRACE_SECONDS` (120).
+
 ## Sinash
-- Testlar: `cd backend && pytest`
+- Testlar: `cd backend && pytest` (jumladan 30 ta o'yinchi bir vaqtda kirib, 6 ta xonada o'ynashi)
 - Telegramsiz: `DEV=1 uvicorn app:app` va `http://localhost:8000/?dev=1&id=1&name=Ali`, boshqa oynada `id=2&name=Vali`.
   (`DEV=1` ni productionda ishlatmang.)
 

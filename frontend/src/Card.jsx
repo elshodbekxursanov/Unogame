@@ -83,6 +83,8 @@ export default function Card({ card, onClick, disabled, small, back, style, clas
       <svg className={cls} viewBox="0 0 100 150" style={style}>
         <rect x="1" y="1" width="98" height="148" rx="10" fill="#fff" />
         <rect x="6" y="6" width="88" height="138" rx="7" fill="#111" />
+        <defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".3" /><stop offset=".55" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
+        <rect x="6" y="6" width="88" height="138" rx="7" fill="url(#gl)" />
         <ellipse cx="50" cy="75" rx="32" ry="50" fill="#e0241b" transform="rotate(32 50 75)" />
         <text x="50" y="75" textAnchor="middle" dominantBaseline="central" fontSize="30" fontWeight="900" fontStyle="italic"
               fill="#f7c600" stroke="#111" strokeWidth="1.6" paintOrder="stroke" transform="rotate(-10 50 75)" fontFamily="Arial Black, Arial, sans-serif">UNO</text>
@@ -96,6 +98,7 @@ export default function Card({ card, onClick, disabled, small, back, style, clas
     <svg className={cls} viewBox="0 0 100 150" style={style} onClick={disabled ? undefined : onClick}>
       <rect x="1" y="1" width="98" height="148" rx="10" fill="#fff" />
       <rect x="6" y="6" width="88" height="138" rx="7" fill={bg} />
+      <defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".3" /><stop offset=".55" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
       {/* oq qiyshiq oval (wild kartada 4 rangli) */}
       {wild
         ? <g transform="translate(50 75) rotate(32)"><WildOval r={31} /></g>
@@ -103,6 +106,7 @@ export default function Card({ card, onClick, disabled, small, back, style, clas
       <g transform="translate(50 75)">
         {wild ? (card.v === "+4" ? <Symbol card={card} fill="#fff" scale={1.0} /> : null) : <Symbol card={card} fill={fill} />}
       </g>
+      <rect x="6" y="6" width="88" height="138" rx="7" fill="url(#gl)" />
       <g transform="translate(19 21)"><Corner card={card} /></g>
       <g transform="translate(81 129) rotate(180)"><Corner card={card} /></g>
     </svg>

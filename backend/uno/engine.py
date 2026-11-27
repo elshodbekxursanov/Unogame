@@ -1,5 +1,6 @@
 """Uno o'yin mantiqi (tarmoqdan mustaqil)."""
 import random
+from collections import Counter
 from dataclasses import dataclass, field
 
 COLORS = ["R", "Y", "G", "B"]
@@ -33,8 +34,10 @@ class Game:
     direction: int = 1
     color: str = "R"
     winner: str | None = None
-    drawn: dict | None = None  # shu yurishda tortilgan karta (o'ynash yoki pass)
+    drawn: dict | None = None        # shu yurishda tortilgan karta (o'ynash yoki pass)
+    vulnerable: str | None = None    # bitta kartasi qolgan, UNO demagan o'yinchi (ushlash mumkin)
     log: list = field(default_factory=list)
+    seq: int = 0
 
     def __post_init__(self):
         if not 2 <= len(self.players) <= 6:
@@ -42,8 +45,7 @@ class Game:
         self.draw_pile = build_deck()
         self.rng.shuffle(self.draw_pile)
         self.hands = {p: [self._take() for _ in range(7)] for p in self.players}
-        # boshlang'ich karta: oddiy raqamli bo'lsin
-        while True:
+        while True:  # boshlang'ich karta raqamli bo'lsin
             top = self._take()
             if top["v"].isdigit():
                 break
@@ -60,6 +62,11 @@ class Game:
     def top(self) -> dict:
         return self.discard[-1]
 
+    def _log(self, **kw):
+        self.seq += 1
+        self.log.append({"seq": self.seq, **kw})
+        del self.log[:-50]
+
     def _take(self) -> dict:
         if not self.draw_pile:
             if len(self.discard) <= 1:
@@ -73,8 +80,14 @@ class Game:
     def _next(self, steps: int = 1) -> int:
         return (self.turn + self.direction * steps) % len(self.players)
 
-    def playable(self, card: dict) -> bool:
-        return card["c"] == "W" or card["c"] == self.color or card["v"] == self.top["v"]
+    def playable(self, card: dict, hand: list | None = None) -> bool:
+        if card["c"] == "W":
+            if card["v"] == "+4":
+                # Rasmiy qoida: +4 faqat qo'lda hozirgi rangdagi karta bo'lmasa
+                hand = self.hands[self.current] if hand is None else hand
+                return not any(c["c"] == self.color for c in hand)
+            return True
+        return card["c"] == self.color or card["v"] == self.top["v"]
 
     def _check_turn(self, pid: str):
         if self.winner:
@@ -101,50 +114,54 @@ class Game:
         card = hand[index]
         if self.drawn is not None and card is not self.drawn:
             raise GameError("faqat tortilgan kartani o'ynash mumkin")
-        if not self.playable(card):
+        if not self.playable(card, hand):
+            if card["v"] == "+4":
+                raise GameError("+4 ni faqat hozirgi rangdagi karta bo'lmaganda o'ynash mumkin")
             raise GameError("bu kartani o'ynab bo'lmaydi")
         if card["c"] == "W" and color not in COLORS:
             raise GameError("rang tanlang")
 
+        self.vulnerable = None
         hand.pop(index)
         self.discard.append(card)
         self.color = color if card["c"] == "W" else card["c"]
         self.drawn = None
-        self.log.append({"p": pid, "a": "play", "card": card})
 
         if not hand:
             self.winner = pid
+            self._log(p=pid, a="play", card=card, color=self.color)
             return
         if len(hand) == 1 and not uno:
-            self._draw(pid, 2)
-            self.log.append({"p": pid, "a": "uno_penalty"})
+            self.vulnerable = pid  # boshqalar "ushlashi" mumkin
 
         v = card["v"]
         n = len(self.players)
+        extra = {}
         if v == "reverse":
             self.direction *= -1
             self.turn = self._next(2 if n == 2 else 1)
         elif v == "skip":
+            extra = {"victim": self.players[self._next()], "n": 0}
             self.turn = self._next(2)
-        elif v == "+2":
+        elif v in ("+2", "+4"):
+            k = 2 if v == "+2" else 4
             victim = self.players[self._next()]
-            self._draw(victim, 2)
-            self.turn = self._next(2)
-        elif v == "+4":
-            victim = self.players[self._next()]
-            self._draw(victim, 4)
+            self._draw(victim, k)
+            extra = {"victim": victim, "n": k}
             self.turn = self._next(2)
         else:
             self.turn = self._next()
+        self._log(p=pid, a="play", card=card, color=self.color, **extra)
 
     def draw(self, pid: str):
         """Karta olish. Mos kelsa o'ynash yoki pass qilish mumkin."""
         self._check_turn(pid)
         if self.drawn is not None:
             raise GameError("allaqachon karta oldingiz")
+        self.vulnerable = None
         cards = self._draw(pid, 1)
-        self.log.append({"p": pid, "a": "draw"})
-        if cards and self.playable(cards[0]):
+        self._log(p=pid, a="draw")
+        if cards and self.playable(cards[0], self.hands[pid]):
             self.drawn = cards[0]
         else:
             self.turn = self._next()
@@ -153,8 +170,52 @@ class Game:
         self._check_turn(pid)
         if self.drawn is None:
             raise GameError("avval karta oling")
+        self.vulnerable = None
         self.drawn = None
         self.turn = self._next()
+
+    def say_uno(self, pid: str):
+        """Kechikib bo'lsa ham, ushlanishdan oldin UNO deyish."""
+        if self.vulnerable != pid:
+            raise GameError("hozir UNO deyish shart emas")
+        self.vulnerable = None
+
+    def catch(self, pid: str):
+        """Boshqa o'yinchi UNO demaganini ushlash: u 2 ta karta oladi."""
+        if pid not in self.players:
+            raise GameError("siz o'yinda emassiz")
+        v = self.vulnerable
+        if self.winner or v is None or v == pid:
+            raise GameError("hozir hech kimni ushlab bo'lmaydi")
+        self._draw(v, 2)
+        self.vulnerable = None
+        self._log(p=v, a="caught", by=pid)
+
+    def _best_color(self, hand: list, card: dict) -> str:
+        cnt = Counter(c["c"] for c in hand if c["c"] != "W" and c is not card)
+        return cnt.most_common(1)[0][0] if cnt else self.rng.choice(COLORS)
+
+    def auto_move(self, pid: str):
+        """Vaqt tugaganda yoki o'yinchi uzilganda: avtomatik yurish."""
+        self._check_turn(pid)
+        hand = self.hands[pid]
+
+        def pick():
+            if self.drawn is not None:
+                return next(i for i, c in enumerate(hand) if c is self.drawn)
+            ok = [i for i, c in enumerate(hand) if self.playable(c, hand)]
+            plain = [i for i in ok if hand[i]["c"] != "W"]
+            return (plain or ok or [None])[0]
+
+        i = pick()
+        if i is None:
+            self.draw(pid)
+            if self.drawn is None:
+                return
+            i = pick()
+        card = hand[i]
+        color = self._best_color(hand, card) if card["c"] == "W" else None
+        self.play(pid, i, color, True)
 
     def view(self, pid: str) -> dict:
         """Berilgan o'yinchi uchun holat (boshqalarning kartalari yashirin)."""
@@ -162,8 +223,10 @@ class Game:
         drawn_idx = next((i for i, c in enumerate(hand) if c is self.drawn), None)
         return {
             "hand": hand,
-            "playable": [self.playable(c) and (self.drawn is None or c is self.drawn) for c in hand],
+            "playable": [self.playable(c, hand) and (self.drawn is None or c is self.drawn) for c in hand],
             "top": self.top,
+            "recent": self.discard[-3:],
+            "discard_n": len(self.discard),
             "color": self.color,
             "turn": self.current,
             "direction": self.direction,
@@ -171,4 +234,6 @@ class Game:
             "drawn": drawn_idx,
             "winner": self.winner,
             "draw_left": len(self.draw_pile),
+            "vulnerable": self.vulnerable,
+            "last": self.log[-1] if self.log else None,
         }

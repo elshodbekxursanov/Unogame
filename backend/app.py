@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import json
 import os
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -15,6 +16,9 @@ from uno.rooms import RoomManager
 load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 DEV = os.getenv("DEV") == "1"  # Telegramsiz brauzerda sinash uchun
+TURN_SECONDS = float(os.getenv("TURN_SECONDS", "40"))    # bitta yurish uchun vaqt
+AWAY_SECONDS = float(os.getenv("AWAY_SECONDS", "2"))     # chiqib ketgan o'yinchi o'rniga avto-yurish
+GRACE_SECONDS = float(os.getenv("GRACE_SECONDS", "120")) # hamma uzilsa, xonani shuncha kutib turadi
 manager = RoomManager()
 
 
@@ -38,9 +42,67 @@ async def broadcast(room):
             await ws.send_json({"type": "state", **room.snapshot(pid)})
 
 
+def schedule(room):
+    """Yurish taymerini qayta o'rnatadi (avto-yurish uchun)."""
+    if room.task:
+        room.task.cancel()
+        room.task = None
+    g = room.game
+    if room.code not in manager.rooms or not g or g.winner:
+        room.deadline = room.turn_total = 0
+        return
+    if not room.sockets:
+        delay, room.deadline = GRACE_SECONDS, 0
+    else:
+        pid = g.current
+        present = pid in room.sockets and pid not in room.away
+        delay = TURN_SECONDS if present else AWAY_SECONDS
+        room.turn_total, room.deadline = delay, time.time() + delay
+    room.task = asyncio.create_task(_watch(room, delay))
+
+
+async def _watch(room, delay):
+    try:
+        await asyncio.sleep(delay)
+    except asyncio.CancelledError:
+        return
+    room.task = None
+    g = room.game
+    if room.code not in manager.rooms or not g or g.winner:
+        return
+    if not room.sockets:
+        manager.destroy(room)
+        return
+    pid = g.current
+    if pid in room.sockets:
+        room.away.add(pid)  # vaqtida yurmadi: qaytguncha tez avto-yurish
+    with contextlib.suppress(GameError):
+        g.auto_move(pid)
+    await flush(room)
+
+
+async def flush(room=None):
+    """Holati o'zgargan xonalarga yangilanishni yuboradi va taymerlarni o'rnatadi."""
+    rooms = manager.drain()
+    if room is not None and room.code in manager.rooms and room not in rooms:
+        rooms.append(room)
+    for r in rooms:
+        await broadcast(r)
+        schedule(r)
+
+
+async def attach(room, pid, ws):
+    old = room.sockets.get(pid)
+    room.sockets[pid] = ws
+    room.away.discard(pid)
+    if old is not None and old is not ws:
+        with contextlib.suppress(Exception):
+            await old.close()
+
+
 async def authenticate(msg: dict) -> dict | None:
     if DEV and msg.get("dev"):
-        return {"id": str(msg["dev"]["id"]), "name": msg["dev"]["name"]}
+        return {"id": str(msg["dev"]["id"]), "name": str(msg["dev"]["name"])[:24]}
     return validate_init_data(msg.get("initData", ""), BOT_TOKEN)
 
 
@@ -54,44 +116,61 @@ async def ws_endpoint(ws: WebSocket):
         if not user:
             await ws.send_json({"type": "error", "message": "autentifikatsiya xatosi"})
             return await ws.close()
-        pid = user["id"]
+        pid, name = user["id"], user["name"]
+        room = manager.current(pid)  # sahifa qayta ochilsa, o'yinga qaytadi
+        if room:
+            await attach(room, pid, ws)
+            await flush(room)
         while True:
             msg = json.loads(await ws.receive_text())
             t = msg.get("type")
             try:
-                if t == "create":
-                    room = manager.create(pid, user["name"])
-                elif t == "join":
-                    room = manager.join(msg["code"], pid, user["name"])
+                if t in ("create", "join", "quick"):
+                    if t == "create":
+                        room = manager.create(pid, name)
+                    elif t == "join":
+                        room = manager.join(str(msg["code"]), pid, name)
+                    else:
+                        room = manager.quick(pid, name)
+                    await attach(room, pid, ws)
+                elif t == "leave":
+                    if room:
+                        manager.leave_room(room, pid)
+                        room = None
+                    await ws.send_json({"type": "left"})
                 elif room is None:
                     raise GameError("avval xonaga kiring")
                 elif t == "start":
                     manager.start(room, pid)
                 elif t == "rematch":
                     manager.rematch(room, pid)
-                elif t == "play":
-                    room.game.play(pid, int(msg["index"]), msg.get("color"), bool(msg.get("uno")))
-                elif t == "draw":
-                    room.game.draw(pid)
-                elif t == "pass":
-                    room.game.pass_turn(pid)
+                elif t in ("play", "draw", "pass", "uno", "catch"):
+                    g = room.game
+                    if not g:
+                        raise GameError("o'yin boshlanmagan")
+                    if t == "play":
+                        g.play(pid, int(msg["index"]), msg.get("color"), bool(msg.get("uno")))
+                    elif t == "draw":
+                        g.draw(pid)
+                    elif t == "pass":
+                        g.pass_turn(pid)
+                    elif t == "uno":
+                        g.say_uno(pid)
+                    else:
+                        g.catch(pid)
+                    if t in ("play", "draw", "pass"):
+                        room.away.discard(pid)
                 else:
                     raise GameError("noma'lum buyruq")
-                if t in ("create", "join"):
-                    old = room.sockets.get(pid)
-                    room.sockets[pid] = ws
-                    if old and old is not ws:
-                        with contextlib.suppress(Exception):
-                            await old.close()
-                await broadcast(room)
-            except (GameError, KeyError, AttributeError, ValueError) as e:
+                await flush(room)
+            except (GameError, KeyError, AttributeError, ValueError, TypeError) as e:
                 await ws.send_json({"type": "error", "message": str(e)})
     except WebSocketDisconnect:
         pass
     finally:
-        if room and user and room.sockets.get(user["id"]) is ws:
-            manager.leave(room, user["id"])
-            await broadcast(room)
+        if user and room and room.sockets.get(user["id"]) is ws:
+            manager.disconnect(room, user["id"])
+            await flush()
 
 
 dist = Path(__file__).parent.parent / "frontend" / "dist"
