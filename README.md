@@ -25,3 +25,11 @@ Python (FastAPI + aiogram) + React. Kartalar haqiqiy UNO kartalariga o'xshash (S
 - `backend/uno/rooms.py`, `app.py` — xonalar va WebSocket; `uno/auth.py` — Telegram initData tekshiruvi
 - `backend/bot.py` — `/start [KOD]` → "O'ynash" tugmasi
 - `frontend/` — React UI
+
+## Docker
+```
+cp .env.example .env     # BOT_TOKEN, BOT_USERNAME, WEBAPP_URL ni to'ldiring
+docker compose up -d --build
+```
+Server `8000` portda ishlaydi. Telegram uchun uni HTTPS orqasiga qo'ying (Caddy, nginx yoki `cloudflared tunnel --url http://localhost:8000`).
+`BOT_USERNAME` o'zgarsa, qayta `--build` qiling.
