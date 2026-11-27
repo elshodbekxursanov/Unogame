@@ -28,7 +28,7 @@ export default function CreateRoom({ go, send, defaultName }) {
       </div>
 
       <label className="switchrow panel" htmlFor="listed">
-        <span>Ochiq xona<small>Boshqalar ro'yxatda ko'radi va kira oladi</small></span>
+        <span>Ochiq xona<small>{listed ? "Ro'yxatda ko'rinadi, har kim kira oladi" : "Yopiq: faqat kodni bilganlar kiradi"}</small></span>
         <input id="listed" type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
         <i className="sw" />
       </label>

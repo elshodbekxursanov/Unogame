@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Gallery from "./Gallery.jsx";
-import { LocalSocket } from "./offline.js";
+import { DemoSocket } from "./demo.js";
 import Splash from "./Splash.jsx";
 import Home from "./Home.jsx";
 import Rooms from "./Rooms.jsx";
@@ -45,7 +45,7 @@ export default function App() {
     tg?.setBackgroundColor?.("#0d0420");
     const splash = setTimeout(() => setMinSplash(true), 1100);
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    const sock = __OFFLINE__ ? new LocalSocket() : new WebSocket(`${proto}://${location.host}/ws`);
+    const sock = __OFFLINE__ ? new DemoSocket() : new WebSocket(`${proto}://${location.host}/ws`);
     ws.current = sock;
     sock.onopen = () => {
       sock.send(JSON.stringify(devUser ? { dev: devUser } : { initData: tg?.initData || "" }));
@@ -80,7 +80,7 @@ export default function App() {
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;
   else if (screen === "rank") view = <Rank rank={rank} send={send} go={go} me={profile.id} />;
   else if (screen === "settings") view = <Settings go={go} />;
-  else view = <Home profile={profile} go={go} send={send} offline={__OFFLINE__} />;
+  else view = <Home profile={profile} go={go} send={send} demo={__OFFLINE__} />;
 
   return (
     <>

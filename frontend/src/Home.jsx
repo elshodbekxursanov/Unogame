@@ -4,8 +4,10 @@ const NAV = [
   ["rooms", "🚪", "Xonalar"], ["rank", "🏆", "Reyting"], ["profile", "👤", "Profil"], ["settings", "⚙️", "Sozlamalar"],
 ];
 
-export default function Home({ profile, go, send, offline }) {
-  const nav = offline ? NAV.filter((n) => n[0] === "profile" || n[0] === "settings") : NAV;
+export default function Home({ profile, go, send, demo }) {
+  // Demoda reyting yo'q; xonalar faqat hisob bilan kirilganda (umumiy baza bor) ishlaydi
+  const rooms = !demo || profile?.online;
+  const nav = NAV.filter(([k]) => (k !== "rank" || !demo) && (k !== "rooms" || rooms));
   return (
     <div className="screen home">
       <div className="hbar">
@@ -24,9 +26,9 @@ export default function Home({ profile, go, send, offline }) {
 
       <div className="menu">
         <button className="btn y big" onClick={() => send({ type: "quick" })}>▶ O'ynash</button>
-        {!offline && <button className="btn b" onClick={() => go("create")}>🏠 Xona yaratish</button>}
-        {!offline && <button className="btn b" onClick={() => go("rooms")}>🚪 Xonaga kirish</button>}
-        {offline && <small className="hint">Demo: 4 ta kompyuter raqib bilan</small>}
+        {rooms && <button className="btn b" onClick={() => go("create")}>🏠 Xona yaratish</button>}
+        {rooms && <button className="btn b" onClick={() => go("rooms")}>🚪 Xonaga kirish</button>}
+        {demo && <small className="hint">{rooms ? "«O'ynash» — 4 ta kompyuter raqib bilan" : "Demo: 4 ta kompyuter raqib bilan. Xonalar uchun hisob bilan kiring"}</small>}
       </div>
 
       <div className="nav">
