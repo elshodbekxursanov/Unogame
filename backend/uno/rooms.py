@@ -13,8 +13,12 @@ MAX_PLAYERS = 6
 class Room:
     code: str
     host: str
-    public: bool = False
+    name: str = ""
+    size: int = MAX_PLAYERS
+    listed: bool = False        # ochiq xonalar ro'yxatida ko'rinadimi
+    quick: bool = False         # "Tez o'yin" xonasi
     names: dict = field(default_factory=dict)    # id -> ism
+    photos: dict = field(default_factory=dict)   # id -> rasm havolasi
     order: list = field(default_factory=list)
     sockets: dict = field(default_factory=dict)  # id -> websocket
     away: set = field(default_factory=set)       # chiqib ketgan / javob bermayotganlar (avto-yurish)
@@ -22,15 +26,19 @@ class Room:
     task: object = None
     deadline: float = 0.0
     turn_total: float = 0.0
+    recorded: bool = False      # natija statistikaga yozilganmi
+    rewards: dict = field(default_factory=dict)
 
     def snapshot(self, pid: str) -> dict:
         data = {
             "code": self.code,
             "host": self.host,
             "me": pid,
-            "public": self.public,
-            "size": QUICK_SIZE if self.public else MAX_PLAYERS,
-            "players": [{"id": p, "name": self.names[p]} for p in self.order],
+            "name": self.name,
+            "size": self.size,
+            "quick": self.quick,
+            "listed": self.listed,
+            "players": [{"id": p, "name": self.names[p], "photo": self.photos.get(p)} for p in self.order],
             "started": self.game is not None,
         }
         if self.game:
@@ -38,6 +46,8 @@ class Room:
             running = not self.game.winner and self.deadline > 0
             data["turn_left"] = max(0.0, self.deadline - time.time()) if running else 0
             data["turn_total"] = self.turn_total if running else 0
+            if self.game.winner:
+                data["reward"] = self.rewards.get(pid)
         return data
 
 
@@ -61,24 +71,38 @@ class RoomManager:
         self.dirty.clear()
         return out
 
+    def listing(self) -> list[dict]:
+        """Ochiq xonalar: boshlanmagan va joyi bor."""
+        out = [
+            {"code": r.code, "name": r.name, "count": len(r.order), "size": r.size,
+             "quick": r.quick, "host": r.names.get(r.host, ""),
+             "players": [{"name": r.names[p], "photo": r.photos.get(p)} for p in r.order[:4]]}
+            for r in self.rooms.values()
+            if r.listed and r.game is None and len(r.order) < r.size
+        ]
+        out.sort(key=lambda x: (-x["count"], x["name"]))
+        return out[:30]
+
     # --- ichki ---
-    def _new(self, host: str, public: bool = False) -> Room:
+    def _new(self, host: str, **kw) -> Room:
         while True:
             code = "".join(random.choices(string.ascii_uppercase, k=5))
             if code not in self.rooms:
                 break
-        room = Room(code=code, host=host, public=public)
+        room = Room(code=code, host=host, **kw)
         self.rooms[code] = room
         return room
 
-    def _enter(self, room: Room, pid: str, name: str):
+    def _enter(self, room: Room, user: dict):
+        pid = user["id"]
         if pid not in room.order:
             if room.game:
                 raise GameError("o'yin boshlangan")
-            if len(room.order) >= MAX_PLAYERS:
+            if len(room.order) >= room.size:
                 raise GameError("xona to'la")
             room.order.append(pid)
-        room.names[pid] = name
+        room.names[pid] = user["name"]
+        room.photos[pid] = user.get("photo")
         room.away.discard(pid)
         self.by_player[pid] = room.code
         self.dirty.add(room.code)
@@ -119,35 +143,39 @@ class RoomManager:
             self.waiting = None
 
     # --- ochiq amallar ---
-    def create(self, pid: str, name: str) -> Room:
-        self._free(pid)
-        room = self._new(pid)
-        self._enter(room, pid, name)
+    def create(self, user: dict, room_name: str = "", size: int = 4, listed: bool = False) -> Room:
+        size = max(2, min(MAX_PLAYERS, int(size)))
+        room_name = (room_name or "").strip()[:24] or f"{user['name']} xonasi"
+        self._free(user["id"])
+        room = self._new(user["id"], name=room_name, size=size, listed=bool(listed))
+        self._enter(room, user)
         return room
 
-    def join(self, code: str, pid: str, name: str) -> Room:
+    def join(self, code: str, user: dict) -> Room:
         room = self.rooms.get(code.upper())
         if not room:
             raise GameError("xona topilmadi")
-        self._free(pid, room)
-        self._enter(room, pid, name)
+        self._free(user["id"], room)
+        self._enter(room, user)
         return room
 
-    def quick(self, pid: str, name: str) -> Room:
+    def quick(self, user: dict) -> Room:
         """Tez o'yin: bo'sh joyi bor xonaga qo'shadi, to'lsa (5 kishi) o'zi boshlaydi."""
         room = self.waiting
-        if room and (room.game or room.code not in self.rooms or len(room.order) >= QUICK_SIZE):
+        if room and (room.game or room.code not in self.rooms or len(room.order) >= room.size):
             room = self.waiting = None
-        self._free(pid, room)
+        self._free(user["id"], room)
         if room is None:
-            room = self.waiting = self._new(pid, public=True)
-        self._enter(room, pid, name)
-        if len(room.order) >= QUICK_SIZE:
+            room = self.waiting = self._new(user["id"], name="Tez o'yin", size=QUICK_SIZE, listed=True, quick=True)
+        self._enter(room, user)
+        if len(room.order) >= room.size:
             self._begin(room)
         return room
 
     def _begin(self, room: Room):
         room.away.clear()
+        room.recorded = False
+        room.rewards = {}
         room.game = Game(list(room.order))
         if self.waiting is room:
             self.waiting = None

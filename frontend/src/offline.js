@@ -187,6 +187,12 @@ export class Game {
 }
 
 // WebSocket'ga o'xshash obyekt: App.jsx uni oddiy serverdek ishlatadi.
+const STATS_KEY = "uno-demo-stats";
+function loadStats() {
+  const base = { games: 0, wins: 0, streak: 0, best_streak: 0, coins: 0, xp: 0 };
+  try { return { ...base, ...JSON.parse(localStorage.getItem(STATS_KEY) || "{}") }; } catch { return base; }
+}
+
 export class LocalSocket {
   constructor() {
     this.readyState = 0;
@@ -195,6 +201,9 @@ export class LocalSocket {
     this.timer = null;
     this.deadline = 0;
     this.total = 0;
+    this.recorded = false;
+    this.reward = null;
+    this.stats = loadStats();
     setTimeout(() => { this.readyState = 1; this.onopen?.(); }, 0);
   }
   close() { this.stop(); this.readyState = 3; }
@@ -204,8 +213,12 @@ export class LocalSocket {
 
   send(raw) {
     const m = JSON.parse(raw);
+    if (!m.type) { this.emit({ type: "hello", profile: this.profile() }); return; }  // kirish xabari
     try {
       switch (m.type) {
+        case "profile": this.emit({ type: "profile", profile: this.profile() }); break;
+        case "rooms": this.emit({ type: "rooms", rooms: [] }); break;
+        case "rank": this.emit({ type: "rank", rows: [], me: this.profile() }); break;
         case "quick": case "create": case "join": case "rematch": this.newGame(); break;
         case "leave": this.stop(); this.emit({ type: "left" }); break;
         case "play": this.need().play(ME, Number(m.index), m.color, !!m.uno); this.afterMove(); break;
@@ -221,8 +234,27 @@ export class LocalSocket {
     }
   }
   need() { if (!this.g) throw new GameError("o'yin boshlanmagan"); return this.g; }
+  profile() {
+    const st = this.stats;
+    return { id: ME, name: "Siz", photo: null, ...st, level: 1 + Math.floor(st.xp / 1000), xp_in: st.xp % 1000, xp_need: 1000, rank: 1 };
+  }
+  record() {
+    const g = this.g;
+    if (!g?.winner || this.recorded) return;
+    this.recorded = true;
+    const st = this.stats;
+    const won = g.winner === ME;
+    st.games += 1;
+    if (won) { st.wins += 1; st.streak += 1; st.best_streak = Math.max(st.best_streak, st.streak); } else st.streak = 0;
+    this.reward = { coins: won ? 100 : 20, xp: won ? 120 : 40 };
+    st.coins += this.reward.coins;
+    st.xp += this.reward.xp;
+    try { localStorage.setItem(STATS_KEY, JSON.stringify(st)); } catch { /* xotira yopiq */ }
+  }
   newGame() {
     this.stop();
+    this.recorded = false;
+    this.reward = null;
     this.g = new Game([ME, ...BOTS.map((b) => b[0])]);
     this.push();
     this.schedule();
@@ -231,10 +263,12 @@ export class LocalSocket {
     const g = this.g;
     if (!g) return;
     const running = !g.winner;
+    this.record();
     this.emit({
-      type: "state", code: "DEMO", host: ME, me: ME, public: true, size: 5, started: true,
-      players: [{ id: ME, name: "Siz" }, ...BOTS.map(([id, name]) => ({ id, name }))],
+      type: "state", code: "DEMO", host: ME, me: ME, name: "Botlar bilan", size: 5, quick: true, listed: false, started: true,
+      players: [{ id: ME, name: "Siz", photo: null }, ...BOTS.map(([id, name]) => ({ id, name, photo: null }))],
       game: g.view(ME),
+      reward: g.winner ? this.reward : undefined,
       turn_left: running ? Math.max(0, (this.deadline - Date.now()) / 1000) : 0,
       turn_total: running ? this.total : 0,
     });

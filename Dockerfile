@@ -16,7 +16,8 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY --from=web /web/dist /app/frontend/dist
-RUN useradd -m app && chown -R app /app
+RUN useradd -m app && mkdir -p /app/backend/data && chown -R app /app
+VOLUME /app/backend/data
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]

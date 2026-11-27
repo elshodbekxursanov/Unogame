@@ -1,0 +1,28 @@
+import { Avatar, BOT, TopBar, XpBar, shareLink } from "./ui.jsx";
+
+export default function Profile({ profile: p, go }) {
+  return (
+    <div className="screen">
+      <TopBar title="Profil" onBack={() => go("home")} right={<button className="iconbtn" onClick={() => go("settings")} aria-label="Sozlamalar">⚙️</button>} />
+      <div className="pcenter">
+        <Avatar p={p} size={104} className="bigav" />
+        <h3>{p?.name}</h3>
+        <div className="lvl"><span>Lv.{p?.level ?? 1}</span><XpBar profile={p} /><small>{p?.xp_in ?? 0} / {p?.xp_need ?? 1000}</small></div>
+      </div>
+      <div className="stats panel">
+        <div><b>🏆 {p?.wins ?? 0}</b><small>G'alabalar</small></div>
+        <div><b>⭐ {p?.games ?? 0}</b><small>O'yinlar</small></div>
+        <div><b>🔥 {p?.streak ?? 0}</b><small>Seriya</small></div>
+      </div>
+      <div className="stats panel two">
+        <div><b>🪙 {(p?.coins ?? 0).toLocaleString()}</b><small>Tangalar</small></div>
+        <div><b>🥇 #{p?.rank ?? "-"}</b><small>Reyting</small></div>
+      </div>
+      <div className="rows">
+        <button className="panel row" onClick={() => go("rank")}><span>🏆 Reyting</span><i>›</i></button>
+        <button className="panel row" onClick={() => go("settings")}><span>⚙️ Sozlamalar</span><i>›</i></button>
+        {BOT && <button className="panel row" onClick={() => shareLink("UNO o'ynaymiz! Kiring:")}><span>📨 Do'stlarni taklif qilish</span><i>›</i></button>}
+      </div>
+    </div>
+  );
+}

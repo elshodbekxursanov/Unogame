@@ -1,0 +1,212 @@
+import { useEffect, useRef, useState } from "react";
+import Card from "./Card.jsx";
+import { Avatar } from "./ui.jsx";
+import { Toggles } from "./Settings.jsx";
+import { haptic, sfx } from "./sfx.js";
+
+const COLOR_NAMES = { R: "Qizil", Y: "Sariq", G: "Yashil", B: "Ko'k" };
+const VAL = { skip: "Skip", reverse: "Reverse", "+2": "+2", wild: "Wild", "+4": "+4" };
+const CW = 64; // qo'ldagi karta kengligi (px)
+
+const cardName = (c) => `${c.c === "W" ? "" : COLOR_NAMES[c.c] + " "}${VAL[c.v] ?? c.v}`;
+
+function tickerText(last, nameOf) {
+  if (!last) return "";
+  const n = nameOf(last.p);
+  if (last.a === "play") {
+    let t = `${n}: ${cardName(last.card)}`;
+    if (last.card.c === "W") t += ` → ${COLOR_NAMES[last.color]}`;
+    if (last.victim && last.n > 0) t += `  •  ${nameOf(last.victim)} ${last.n} ta oladi`;
+    if (last.victim && last.card.v === "skip") t += `  •  ${nameOf(last.victim)} o'tkazadi`;
+    return t;
+  }
+  if (last.a === "draw") return `${n} karta oldi`;
+  if (last.a === "caught") return `${nameOf(last.by)} ${n} ni ushladi! +2 karta`;
+  return "";
+}
+
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s % 60) % 60).padStart(2, "0")}`;
+
+export default function Game({ state, send }) {
+  const g = state.game;
+  const me = state.me;
+  const isHost = state.host === me;
+  const myTurn = g.turn === me && !g.winner;
+  const [pickFor, setPickFor] = useState(null);
+  const [uno, setUno] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [left, setLeft] = useState(0);
+  const [w, setW] = useState(window.innerWidth);
+  const prevN = useRef(g.discard_n);
+
+  useEffect(() => {
+    const onResize = () => setW(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // yurish taymeri
+  useEffect(() => {
+    if (g.winner) return;
+    const end = Date.now() + state.turn_left * 1000;
+    setLeft(state.turn_left);
+    const t = setInterval(() => setLeft(Math.max(0, (end - Date.now()) / 1000)), 250);
+    return () => clearInterval(t);
+  }, [state]); // eslint-disable-line
+
+  // tovushlar
+  useEffect(() => { if (g.discard_n !== prevN.current) { prevN.current = g.discard_n; sfx.play(); } }, [g.discard_n]);
+  useEffect(() => { if (myTurn) { sfx.turn(); haptic("medium"); } }, [myTurn]);
+  useEffect(() => { if (g.winner) (g.winner === me ? sfx.win() : sfx.lose()); }, [g.winner]); // eslint-disable-line
+
+  const nameOf = (id) => (id === me ? "Siz" : state.players.find((p) => p.id === id)?.name ?? id);
+  const meIdx = state.players.findIndex((p) => p.id === me);
+  const ring = state.players.map((_, k) => state.players[(meIdx + k) % state.players.length]);
+  const seats = ring.map((p, k) => {
+    const a = 90 + (k * 360) / ring.length;
+    const rad = (a * Math.PI) / 180;
+    return { p, k, a, cos: Math.cos(rad), sin: Math.sin(rad) };
+  });
+  const pct = state.turn_total > 0 ? Math.min(100, (left / state.turn_total) * 100) : 0;
+  const canCatch = g.vulnerable && g.vulnerable !== me && !g.winner;
+  const lastOne = g.vulnerable === me && !g.winner;
+
+  const play = (i) => {
+    if (!myTurn || !g.playable[i]) return;
+    haptic("light");
+    if (g.hand[i].c === "W") return setPickFor(i);
+    send({ type: "play", index: i, uno });
+    setUno(false);
+  };
+  const chooseColor = (c) => { send({ type: "play", index: pickFor, color: c, uno }); setPickFor(null); setUno(false); };
+  const onUno = () => (lastOne ? send({ type: "uno" }) : setUno(!uno));
+
+  // qo'ldagi kartalarni yoy shaklida joylash
+  const n = g.hand.length;
+  const mid = (n - 1) / 2;
+  const step = n > 1 ? Math.min(CW * 0.78, (w - 28 - CW) / (n - 1)) : 0;
+  const ang = Math.min(6, 44 / Math.max(n - 1, 1));
+  const rotations = [-14, 9, -3];
+  const iWon = g.winner === me;
+
+  return (
+    <div className="game">
+      <div className="gamebar">
+        <div className="timer">⏱ {g.winner ? "—" : mmss(left)}</div>
+        <div className="gname">{state.name}</div>
+        <button className="gear" onClick={() => setMenu(true)} aria-label="Sozlamalar">⚙️</button>
+      </div>
+
+      <div className="tablewrap">
+        <div className="rim" />
+        <div className="felt" />
+
+        {seats.map(({ p, k, a, cos, sin }) => {
+          const isMe = k === 0;
+          const cnt = g.counts[p.id];
+          const active = g.turn === p.id && !g.winner;
+          return (
+            <div key={p.id} className="seat" style={{ left: `${50 + 40 * cos}%`, top: `${50 + 41 * sin}%` }}>
+              {!isMe && (
+                <div className="fan" style={{ transform: `translate(calc(-50% + ${-cos * 54}px), calc(-50% + ${-sin * 54}px)) rotate(${a + 90}deg)` }}>
+                  {Array.from({ length: Math.min(cnt, 8) }).map((_, i) => <Card key={i} back small className="mini" />)}
+                </div>
+              )}
+              <div className={`avwrap ${active ? "active" : ""} ${p.id === state.host ? "host" : ""}`}
+                   style={active ? { background: `conic-gradient(#ffd54f ${pct}%, rgba(255,255,255,.22) 0)` } : undefined}>
+                <Avatar p={p} size={50} />
+                <span className="badge">{cnt}</span>
+                {cnt === 1 && <span className="unotag">UNO!</span>}
+              </div>
+              <div className="pname">{isMe ? "Siz" : p.name}</div>
+            </div>
+          );
+        })}
+
+        <div className="middle">
+          <svg className={`dir ${g.direction === 1 ? "cw" : "ccw"}`} viewBox="0 0 200 200">
+            <g fill="none" stroke="rgba(130,255,230,.34)" strokeWidth="9" strokeLinecap="round">
+              <path d="M38 100 A62 62 0 0 1 100 38" /><path d="M162 100 A62 62 0 0 1 100 162" />
+            </g>
+            <g fill="rgba(130,255,230,.34)"><polygon points="98,20 126,38 98,56" /><polygon points="102,144 74,162 102,180" /></g>
+          </svg>
+          <div className={`stack ${myTurn && g.drawn === null ? "can" : ""}`} onClick={() => myTurn && g.drawn === null && send({ type: "draw" })}>
+            {[3, 2, 1, 0].map((d) => <div key={d} className="layer" style={{ transform: `translate(${-d * 1.6}px, ${-d * 1.6}px)` }}><Card back /></div>)}
+            <small className="left">{g.draw_left}</small>
+          </div>
+          <div className="discard">
+            {g.recent.map((c, i) => {
+              const newest = i === g.recent.length - 1;
+              return (
+                <div key={newest ? `n${g.discard_n}` : `o${g.discard_n - (g.recent.length - 1 - i)}`}
+                     className={`layer ${newest ? "drop" : ""}`}
+                     style={{ transform: `rotate(${rotations[3 - g.recent.length + i]}deg)` }}>
+                  <Card card={c} />
+                </div>
+              );
+            })}
+            <div className={`colordot c-${g.color}`} title={COLOR_NAMES[g.color]} />
+          </div>
+        </div>
+      </div>
+
+      <div className="ticker">{tickerText(g.last, nameOf) || " "}</div>
+      <div className="info">
+        {g.winner ? `🏆 ${nameOf(g.winner)} yutdi!`
+          : myTurn ? (g.drawn !== null ? "Tortilgan kartani o'ynang yoki o'tkazing" : "Sizning yuringiz!")
+          : `${nameOf(g.turn)} yurmoqda…`}
+      </div>
+
+      <div className="actions">
+        {myTurn && g.drawn !== null && <button className="btn y small" onClick={() => send({ type: "pass" })}>O'tkazish</button>}
+        {canCatch && <button className="catch pulse" onClick={() => send({ type: "catch" })}>✋ {nameOf(g.vulnerable)} UNO demadi!</button>}
+      </div>
+
+      <button className={`calluno ${uno || lastOne ? "on" : ""} ${lastOne ? "pulse" : ""}`} onClick={onUno}><small>CHAQIR</small>UNO!</button>
+
+      <div className="hand">
+        {g.hand.map((c, i) => {
+          const can = myTurn && g.playable[i];
+          const dx = (i - mid) * step - CW / 2;
+          const drop = Math.pow(i - mid, 2) * (n > 8 ? 1.1 : 2.4);
+          return (
+            <div key={i} className="hc" style={{ left: `calc(50% + ${dx}px)`, zIndex: i, transform: `translateY(${drop + (can ? -22 : 0)}px) rotate(${(i - mid) * ang}deg)` }}>
+              <Card card={c} disabled={!can} onClick={() => play(i)} />
+            </div>
+          );
+        })}
+      </div>
+
+      {g.winner && (
+        <div className="modal winmodal">
+          <div className="win">
+            <div className="crown">👑</div>
+            <div className={`ribbon ${iWon ? "" : "lost"}`}>{iWon ? "SIZ YUTDINGIZ!" : `${nameOf(g.winner).toUpperCase()} YUTDI!`}</div>
+            {state.reward && <div className="coinchip">🪙 +{state.reward.coins} &nbsp; ✨ +{state.reward.xp} XP</div>}
+            {isHost
+              ? <button className="btn y" onClick={() => send({ type: "rematch" })}>▶ Qayta o'ynash</button>
+              : <p className="hint">Xona egasi yangi o'yin boshlashini kuting…</p>}
+            <button className="btn p" onClick={() => send({ type: "leave" })}>🏠 Bosh sahifa</button>
+          </div>
+        </div>
+      )}
+      {pickFor !== null && (
+        <div className="modal" onClick={() => setPickFor(null)}>
+          <div className="picker" onClick={(e) => e.stopPropagation()}>
+            {Object.keys(COLOR_NAMES).map((c) => <button key={c} className={`pick c-${c}`} onClick={() => chooseColor(c)}>{COLOR_NAMES[c]}</button>)}
+          </div>
+        </div>
+      )}
+      {menu && (
+        <div className="modal" onClick={() => setMenu(false)}>
+          <div className="sheet panel" onClick={(e) => e.stopPropagation()}>
+            <h3>Sozlamalar</h3>
+            <Toggles />
+            <button className="btn r" onClick={() => { setMenu(false); send({ type: "leave" }); }}>O'yindan chiqish</button>
+            <button className="link" onClick={() => setMenu(false)}>Yopish</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

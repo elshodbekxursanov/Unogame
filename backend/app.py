@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from uno.auth import validate_init_data
 from uno.engine import GameError
 from uno.rooms import RoomManager
+from uno.store import Store
 
 load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
@@ -20,6 +21,7 @@ TURN_SECONDS = float(os.getenv("TURN_SECONDS", "40"))    # bitta yurish uchun va
 AWAY_SECONDS = float(os.getenv("AWAY_SECONDS", "2"))     # chiqib ketgan o'yinchi o'rniga avto-yurish
 GRACE_SECONDS = float(os.getenv("GRACE_SECONDS", "120")) # hamma uzilsa, xonani shuncha kutib turadi
 manager = RoomManager()
+store = Store()
 
 
 @contextlib.asynccontextmanager
@@ -81,12 +83,24 @@ async def _watch(room, delay):
     await flush(room)
 
 
+def finish(room):
+    """O'yin tugaganda natijani bir marta statistikaga yozadi."""
+    g = room.game
+    if not g or not g.winner or room.recorded:
+        return
+    room.recorded = True
+    away = [p for p in g.players if p in room.away and p != g.winner]
+    players = [p for p in g.players if p not in away]
+    room.rewards = store.record_game(g.winner, players, away)
+
+
 async def flush(room=None):
     """Holati o'zgargan xonalarga yangilanishni yuboradi va taymerlarni o'rnatadi."""
     rooms = manager.drain()
     if room is not None and room.code in manager.rooms and room not in rooms:
         rooms.append(room)
     for r in rooms:
+        finish(r)
         await broadcast(r)
         schedule(r)
 
@@ -102,7 +116,7 @@ async def attach(room, pid, ws):
 
 async def authenticate(msg: dict) -> dict | None:
     if DEV and msg.get("dev"):
-        return {"id": str(msg["dev"]["id"]), "name": str(msg["dev"]["name"])[:24]}
+        return {"id": str(msg["dev"]["id"]), "name": str(msg["dev"]["name"])[:24], "photo": None}
     return validate_init_data(msg.get("initData", ""), BOT_TOKEN)
 
 
@@ -116,7 +130,9 @@ async def ws_endpoint(ws: WebSocket):
         if not user:
             await ws.send_json({"type": "error", "message": "autentifikatsiya xatosi"})
             return await ws.close()
-        pid, name = user["id"], user["name"]
+        pid = user["id"]
+        store.touch(pid, user["name"], user.get("photo"))
+        await ws.send_json({"type": "hello", "profile": store.profile(pid)})
         room = manager.current(pid)  # sahifa qayta ochilsa, o'yinga qaytadi
         if room:
             await attach(room, pid, ws)
@@ -127,17 +143,26 @@ async def ws_endpoint(ws: WebSocket):
             try:
                 if t in ("create", "join", "quick"):
                     if t == "create":
-                        room = manager.create(pid, name)
+                        room = manager.create(user, str(msg.get("name", "")), int(msg.get("size", 4)), bool(msg.get("listed")))
                     elif t == "join":
-                        room = manager.join(str(msg["code"]), pid, name)
+                        room = manager.join(str(msg["code"]), user)
                     else:
-                        room = manager.quick(pid, name)
+                        room = manager.quick(user)
                     await attach(room, pid, ws)
                 elif t == "leave":
                     if room:
                         manager.leave_room(room, pid)
                         room = None
                     await ws.send_json({"type": "left"})
+                elif t == "rooms":
+                    await ws.send_json({"type": "rooms", "rooms": manager.listing()})
+                    continue
+                elif t == "profile":
+                    await ws.send_json({"type": "profile", "profile": store.profile(pid)})
+                    continue
+                elif t == "rank":
+                    await ws.send_json({"type": "rank", "rows": store.top(10), "me": store.profile(pid)})
+                    continue
                 elif room is None:
                     raise GameError("avval xonaga kiring")
                 elif t == "start":

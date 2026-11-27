@@ -16,6 +16,9 @@ Python (FastAPI + aiogram) + React. Kartalar haqiqiy UNO kartalariga o'xshash (S
    Bot ham shu jarayonda ishga tushadi. Telegramda botga `/start` yuboring.
 
 ## O'yin
+Ekranlar: yuklanish, bosh sahifa (daraja va tangalar), ochiq xonalar ro'yxati, xona yaratish (nom, 2–6 o'yinchi, ochiq/yopiq), o'yin stoli, g'alaba oynasi, profil, reyting, sozlamalar (tovush, vibratsiya).
+Statistika (g'alaba, o'yin, seriya, tanga, XP) SQLite'da saqlanadi (`DB_PATH`, standart `backend/data/uno.db`; Docker'da `uno-data` hajmida).
+Mukofot: g'alaba +100 tanga / +120 XP, qatnashgan +20 / +40; o'yindan chiqib ketgan mukofot olmaydi. Do'konsiz: tangalar hozircha faqat yig'iladi. 2v2 rejimi hali yo'q.
 - **⚡ Tez o'yin** — tasodifiy o'yinchilar bilan: 5 kishi yig'ilishi bilan xona o'zi boshlanadi. 30 kishi bir vaqtda kirsa, 6 ta alohida xona hosil bo'ladi.
 - **👥 Do'stlar bilan** — xona kodi yoki Telegram taklif havolasi orqali (6 kishigacha).
 - Qoidalar rasmiy UNO bo'yicha: +4 faqat qo'lda hozirgi rangdagi karta bo'lmaganda tashlanadi; bitta karta qolganda UNO demagan o'yinchini boshqalar "✋ ushlash" tugmasi bilan ushlaydi (+2 karta jarima).

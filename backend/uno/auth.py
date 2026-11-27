@@ -18,6 +18,6 @@ def validate_init_data(init_data: str, bot_token: str, max_age: int = 86400) -> 
         if time.time() - int(pairs.get("auth_date", 0)) > max_age:
             return None
         user = json.loads(pairs["user"])
-        return {"id": str(user["id"]), "name": user.get("first_name", "Player")}
+        return {"id": str(user["id"]), "name": str(user.get("first_name", "Player"))[:24], "photo": user.get("photo_url")}
     except Exception:
         return None

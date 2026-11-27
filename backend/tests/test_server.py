@@ -10,6 +10,7 @@ import uvicorn
 import websockets
 
 os.environ["DEV"] = "1"
+os.environ["DB_PATH"] = ":memory:"
 import app as app_module  # noqa: E402
 
 
@@ -106,6 +107,11 @@ def test_30_players_get_6_separate_rooms_of_5(url):
     # hamma xona a'zolari bir xil g'olibni ko'rdi, xonalar aralashmadi
     assert all(len(v) == 1 for v in log["winners"].values()) and len(log["winners"]) == 6
     assert not log["errors"], log["errors"]
+    # natija statistikaga yozildi: har kim 1 o'yin, 6 ta g'olib
+    profiles = [app_module.store.profile(f"q{i}") for i in range(30)]
+    assert all(p["games"] == 1 for p in profiles)
+    assert sum(p["wins"] for p in profiles) == 6
+    assert sum(p["coins"] for p in profiles) == 6 * 100 + 24 * 20
     # o'yin tugagach, chiqib ketganlar bilan xonalar tozalandi
     assert not set(log["rooms"]) & set(app_module.manager.rooms)
     assert not [p for p in app_module.manager.by_player if p.startswith("q")]
@@ -146,4 +152,46 @@ def test_reconnect_resumes_game(url):
         s = await next_state(a2)
         assert s["code"] == code and s["started"] and len(s["game"]["hand"]) >= 7
         await a2.close(); await b.close()
+    asyncio.run(run())
+
+
+def test_custom_room_listing_profile_and_rank(url):
+    async def run():
+        async with websockets.connect(url) as a, websockets.connect(url) as b:
+            await send(a, **dev("c1")); assert (await recv(a))["type"] == "hello"
+            await send(a, type="create", name="Do'stlar", size=2, listed=True)
+            code = (await next_state(a))["code"]
+            await send(b, **dev("c2")); await recv(b)
+            await send(b, type="rooms")
+            rooms = (await recv(b))["rooms"]
+            mine = [r for r in rooms if r["code"] == code]
+            assert mine and mine[0]["name"] == "Do'stlar" and mine[0]["count"] == 1 and mine[0]["size"] == 2
+            await send(b, type="join", code=code)
+            st = await next_state(b)
+            assert st["name"] == "Do'stlar" and st["size"] == 2 and len(st["players"]) == 2
+            # to'lgan xona ro'yxatdan chiqadi, uchinchi kishi kira olmaydi
+            async with websockets.connect(url) as c:
+                await send(c, **dev("c3")); await recv(c)
+                await send(c, type="rooms")
+                assert code not in [r["code"] for r in (await recv(c))["rooms"]]
+                await send(c, type="join", code=code)
+                assert (await recv(c))["message"] == "xona to'la"
+            await send(b, type="profile")
+            while (m := await recv(b))["type"] != "profile":
+                pass
+            assert m["profile"]["id"] == "c2" and m["profile"]["level"] == 1
+            await send(b, type="rank")
+            while (m := await recv(b))["type"] != "rank":
+                pass
+            assert isinstance(m["rows"], list) and m["me"]["id"] == "c2"
+    asyncio.run(run())
+
+
+def test_room_size_is_clamped(url):
+    async def run():
+        async with websockets.connect(url) as a:
+            await send(a, **dev("z1")); await recv(a)
+            await send(a, type="create", name="", size=99)
+            st = await next_state(a)
+            assert st["size"] == 6 and st["name"] == "Uz1 xonasi"
     asyncio.run(run())
