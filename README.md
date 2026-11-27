@@ -1,6 +1,6 @@
 # UNO — Telegram Mini App
 
-Python (FastAPI + aiogram) + React. 2–8 o'yinchi, xonalar kod orqali, real vaqtda (WebSocket).
+Python (FastAPI + aiogram) + React. Kartalar haqiqiy UNO kartalariga o'xshash (SVG). 2–6 o'yinchi, xonalar kod orqali, real vaqtda (WebSocket).
 
 ## Ishga tushirish
 1. @BotFather da bot yarating, tokenni oling.

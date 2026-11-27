@@ -89,3 +89,13 @@ def test_reshuffle():
     g.draw_pile = g.draw_pile[-3:]
     for _ in range(10):
         g._take()
+
+
+def test_player_limits():
+    make(6)
+    with pytest.raises(GameError):
+        make(7)
+    g = make(6)
+    g.hands["p0"] = [{"c": g.color, "v": "skip"}] * 3
+    g.play("p0", 0)
+    assert g.current == "p2"

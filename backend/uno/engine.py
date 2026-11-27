@@ -37,8 +37,8 @@ class Game:
     log: list = field(default_factory=list)
 
     def __post_init__(self):
-        if not 2 <= len(self.players) <= 8:
-            raise GameError("2-8 o'yinchi kerak")
+        if not 2 <= len(self.players) <= 6:
+            raise GameError("2-6 o'yinchi kerak")
         self.draw_pile = build_deck()
         self.rng.shuffle(self.draw_pile)
         self.hands = {p: [self._take() for _ in range(7)] for p in self.players}

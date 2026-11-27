@@ -48,7 +48,7 @@ class RoomManager:
         if pid not in room.order:
             if room.game:
                 raise GameError("o'yin boshlangan")
-            if len(room.order) >= 8:
+            if len(room.order) >= 6:
                 raise GameError("xona to'la")
             room.order.append(pid)
         room.names[pid] = name

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Card from "./Card.jsx";
+import Gallery from "./Gallery.jsx";
 
 const tg = window.Telegram?.WebApp;
 const COLOR_NAMES = { R: "Qizil", Y: "Sariq", G: "Yashil", B: "Ko'k" };
@@ -10,6 +11,7 @@ const devUser = params.get("dev")
   : null;
 
 export default function App() {
+  if (params.get("gallery")) return <Gallery />;
   const ws = useRef(null);
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
@@ -101,7 +103,7 @@ export default function App() {
         {others.map((p) => (
           <div key={p.id} className={`opp ${g.turn === p.id ? "active" : ""}`}>
             <div>{p.name}</div>
-            <div className="cnt">🂠 {g.counts[p.id]}</div>
+            <div className="cnt"><Card back small className="mini" /> × {g.counts[p.id]}</div>
           </div>
         ))}
       </div>
