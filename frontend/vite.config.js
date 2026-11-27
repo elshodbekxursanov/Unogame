@@ -3,5 +3,6 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  define: { __OFFLINE__: false },
   server: { proxy: { "/ws": { target: "ws://localhost:8000", ws: true } } },
 });

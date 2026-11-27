@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Card from "./Card.jsx";
 import Gallery from "./Gallery.jsx";
+import { LocalSocket } from "./offline.js";
 
 const tg = window.Telegram?.WebApp;
 const COLOR_NAMES = { R: "Qizil", Y: "Sariq", G: "Yashil", B: "Ko'k" };
@@ -47,7 +48,7 @@ export default function App() {
     tg?.ready();
     tg?.expand();
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    const sock = new WebSocket(`${proto}://${location.host}/ws`);
+    const sock = __OFFLINE__ ? new LocalSocket() : new WebSocket(`${proto}://${location.host}/ws`);
     ws.current = sock;
     sock.onopen = () => {
       sock.send(JSON.stringify(devUser ? { dev: devUser } : { initData: tg?.initData || "" }));
@@ -86,14 +87,23 @@ export default function App() {
     return (
       <div className="center">
         <h1 className="logo">UNO</h1>
-        <button className="btn big" onClick={() => send({ type: "quick" })}>⚡ Tez o'yin</button>
-        <small className="hint">5 kishi yig'ilishi bilan o'zi boshlanadi</small>
-        <button className="btn alt" onClick={() => send({ type: "create" })}>👥 Do'stlar bilan o'ynash</button>
-        <div className="row">
-          <input value={joinCode} maxLength={5} placeholder="Xona kodi"
-                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())} />
-          <button className="btn alt" disabled={joinCode.length < 5} onClick={() => send({ type: "join", code: joinCode })}>Kirish</button>
-        </div>
+        {__OFFLINE__ ? (
+          <>
+            <button className="btn big" onClick={() => send({ type: "quick" })}>▶ O'ynash</button>
+            <small className="hint">Demo: 4 ta kompyuter raqib bilan</small>
+          </>
+        ) : (
+          <>
+            <button className="btn big" onClick={() => send({ type: "quick" })}>⚡ Tez o'yin</button>
+            <small className="hint">5 kishi yig'ilishi bilan o'zi boshlanadi</small>
+            <button className="btn alt" onClick={() => send({ type: "create" })}>👥 Do'stlar bilan o'ynash</button>
+            <div className="row">
+              <input value={joinCode} maxLength={5} placeholder="Xona kodi"
+                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())} />
+              <button className="btn alt" disabled={joinCode.length < 5} onClick={() => send({ type: "join", code: joinCode })}>Kirish</button>
+            </div>
+          </>
+        )}
         {error && <div className="toast">{error}</div>}
       </div>
     );
