@@ -237,5 +237,5 @@ input:focus { border-color:#ffd84a; }
 /* uzun yozuv yumaloq "oxirgi" tugmasi ostiga chiqib ketmasin */
 .game .ticker, .game .info { padding-left:84px; padding-right:84px; }
 
-.hc.dealt { animation: dealin .22s cubic-bezier(.2,.9,.3,1.1); }
+.hc.dealt { animation: dealin .16s cubic-bezier(.2,.9,.3,1.1); }
 @keyframes dealin { from { opacity:0; margin-top:-260px; transform:scale(.55) rotate(-25deg); } }
