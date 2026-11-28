@@ -43,3 +43,11 @@ docker compose up -d --build
 ```
 Server `8000` portda ishlaydi. Telegram uchun uni HTTPS orqasiga qo'ying (Caddy, nginx yoki `cloudflared tunnel --url http://localhost:8000`).
 `BOT_USERNAME` o'zgarsa, qayta `--build` qiling.
+
+## Serverga o'rnatish (Ubuntu 24.04, AWS EC2 va boshqalar)
+Xavfsizlik guruhida 22, 80 va 443 portlarni oching. Serverga SSH bilan kirib:
+```
+git clone -b ccr-864d12b2-3e42hm https://github.com/elshodbekxursanov/Unogame.git
+cd Unogame && bash deploy/setup.sh
+```
+Skript Docker va Caddy'ni o'rnatadi, `.env` yaratadi va HTTPS'ni sozlaydi. Domen bo'lmasa, `IP.sslip.io` ishlatiladi (masalan `13-50-111-177.sslip.io`). IP o'zgarmasligi uchun Elastic IP ulang.

@@ -9,7 +9,7 @@ services:
     volumes:
       - uno-data:/app/backend/data   # statistika (SQLite) qayta ishga tushganda ham saqlanadi
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
 volumes:
   uno-data:
