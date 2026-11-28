@@ -51,7 +51,7 @@ def hz(note):  # MIDI nota -> chastota
     return 440.0 * 2 ** ((note - 69) / 12)
 
 
-def music(dur):
+def music(dur, soft=False):
     buf = np.zeros(int(dur * SR) + SR)
     # Am - F - C - G (har biri 4 hissa): [bass, uchlik]
     prog = [(45, [57, 60, 64]), (41, [53, 57, 60]), (48, [55, 60, 64]), (43, [55, 59, 62])]
@@ -60,6 +60,14 @@ def music(dur):
         t = b * BEAT
         root, chord = prog[(b // 4) % 4]
         put(buf, t, tone(hz(root), BEAT * 0.9, "sine", 4.0), 0.30)                    # bas
+        if soft:                                                                       # yumshoq: faqat bas + yengil zarb + pad
+            if b % 4 == 0:
+                for n in chord:
+                    put(buf, t, tone(hz(n), BEAT * 4, "sine", 0.8, 0.25), 0.09)
+            if b % 2 == 0:
+                k = np.arange(int(0.18 * SR)) / SR
+                put(buf, t, np.sin(2 * np.pi * (50 + 60 * np.exp(-28 * k)) * k) * np.exp(-14 * k), 0.35)
+            continue
         if b % 2 == 0:                                                                 # zarb (kick)
             k = np.arange(int(0.18 * SR)) / SR
             put(buf, t, np.sin(2 * np.pi * (50 + 90 * np.exp(-28 * k)) * k) * np.exp(-14 * k), 0.55)
@@ -115,6 +123,19 @@ def main(events_path, dur, out):
     pcm = (np.clip(buf, -1, 1) * 32767).astype(np.int16)
     with wave.open(out, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
+
+
+
+def soft_bed(dur, out):
+    """Ovozli video uchun fon: "ting-ting" effektlarsiz, yumshoq va pastroq musiqa."""
+    dur = float(dur)
+    buf = music(dur, soft=True)
+    fi, fo = int(0.3 * SR), int(1.0 * SR)
+    buf[:fi] *= np.linspace(0, 1, fi); buf[-fo:] *= np.linspace(1, 0, fo)
+    buf = buf / (np.max(np.abs(buf)) or 1) * 0.8
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((np.clip(buf, -1, 1) * 32767).astype(np.int16).tobytes())
 
 
 if __name__ == "__main__":

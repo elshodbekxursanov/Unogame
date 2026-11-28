@@ -8,10 +8,13 @@ def chain(polish: bool = True, pitch: float = 0.0, trim: bool = True) -> str:
     f = ["aresample=44100", "aformat=channel_layouts=mono"]
     if polish:
         f += [
-            "highpass=f=80",                       # past gumburlash, shamol, stol zarbasi
-            "afftdn=nr=18:nf=-30:tn=1",            # fon shovqinini kamaytirish (shovqin darajasini o'zi kuzatadi)
+            "highpass=f=100",                      # past gumburlash, shamol, stol zarbasi
+            "afftdn=nr=30:nf=-45:tn=1",            # fon shovqinini kuchli kamaytirish (shovqin darajasini o'zi kuzatadi)
+            "anlmdn=s=0.0004:p=0.008:r=0.012",     # qolgan shitirlashni ikkinchi marta tozalash
+            "agate=threshold=0.012:ratio=3:attack=5:release=120:range=0.08",  # so'zlar orasidagi shovqinni o'chirish
+            "lowpass=f=11000",
             "equalizer=f=220:t=q:w=1:g=-2.5",      # "bochka" aks-sadosi, xonadagi gumburlash
-            "equalizer=f=3000:t=q:w=1:g=3",        # aniqlik, so'zlar tushunarli bo'lsin
+            "equalizer=f=3000:t=q:w=1:g=4",        # aniqlik, so'zlar tushunarli bo'lsin
             "equalizer=f=9500:t=h:w=0.7:g=2",      # yengillik ("havo")
             "deesser=i=0.35",                      # o'tkir "s", "sh" tovushlarini yumshatish
         ]

@@ -29,9 +29,10 @@ def main():
     ap.add_argument("jumlalar", nargs="*", help="jumla fayllari (matnlar.json dagi tartibda)")
     ap.add_argument("--butun", help="hamma matn bitta uzluksiz ovoz fayli")
     ap.add_argument("--boshlanish", type=float, default=0.5, help="--butun uchun: ovoz boshlanadigan soniya (standart 0.5)")
-    ap.add_argument("--musiqa", type=float, default=0.75, help="musiqa balandligi 0..1 (standart 0.75)")
-    ap.add_argument("--tovush", type=float, default=0.0, help="ovoz balandligi, yarim tonda (manfiy = chuqurroq, masalan -1.5)")
+    ap.add_argument("--musiqa", type=float, default=0.55, help="musiqa balandligi 0..1 (standart 0.75)")
+    ap.add_argument("--tovush", type=float, default=0.8, help="ovoz balandligi, yarim tonda (manfiy = chuqurroq, masalan -1.5)")
     ap.add_argument("--tozalamasdan", action="store_true", help="ovozni tozalash/yaxshilashni o'chirish")
+    ap.add_argument("--eski-musiqa", action="store_true", help="videodagi asl musiqa va effektlarni saqlash (\"ting\" tovushlari bilan)")
     a = ap.parse_args()
 
     video = os.path.join(HERE, "assets", f"{a.nom}.mp4")
@@ -58,8 +59,18 @@ def main():
             sys.exit(f"Ovoz fayli topilmadi: {f}")
 
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", video]
+    bed = None
+    if not a.eski_musiqa:   # yangi yumshoq fon: effektlarsiz
+        import tempfile
+        sys.path.insert(0, HERE)
+        from make_audio import soft_bed
+        bed = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+        soft_bed(total, bed)
     for f, _ in voices:
         cmd += ["-i", f]
+    n_in = len(voices) + 1
+    if bed:
+        cmd += ["-i", bed]
     parts = []
     for i, (_, start) in enumerate(voices, 1):
         ms = int(start * 1000)
@@ -69,7 +80,7 @@ def main():
     parts.append(f"{vlabels}amix=inputs={len(voices)}:normalize=0:duration=longest,loudnorm=I=-14:TP=-2:LRA=7,"
                  f"aresample=44100,apad=whole_dur={total:.3f}[vn]")
     parts.append("[vn]asplit=2[vs][vo]")
-    parts.append(f"[0:a]volume={a.musiqa},aformat=channel_layouts=mono[m]")
+    parts.append(f"[{n_in if bed else 0}:a]volume={a.musiqa},aformat=channel_layouts=mono[m]")
     parts.append("[m][vs]sidechaincompress=threshold=0.02:ratio=8:attack=10:release=350[md]")
     parts.append("[md][vo]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.89[out]")
     out = os.path.join(HERE, "assets", f"{a.nom}-ovozli.mp4")
