@@ -62,3 +62,8 @@ Skript Docker va Caddy'ni o'rnatadi, `.env` yaratadi va HTTPS'ni sozlaydi. Domen
 - **Bot buyruqlari:** `/start`, `/play`, `/bots`, `/rules`, `/help` va chat menyusidagi «O'ynash» tugmasi.
 - **Sozlamalar (`.env`, ixtiyoriy):** `TURN_SECONDS` (40), `DISCONNECT_SECONDS` (15), `AWAY_SECONDS` (2), `BOT_DELAY` (0.9,1.6), `BACKUP_HOURS` (6, 0 = o'chirish), `BACKUP_KEEP` (20).
 - **Yangilash (server):** `bash deploy/update.sh`
+
+## Avtomatik yangilash (git push → server)
+Serverda bir marta: `cd ~/Unogame && git pull && bash deploy/install-autoupdate.sh`
+Shundan keyin GitHub'dagi branchga yuklangan yangi kod ~2 daqiqada o'zi o'rnatiladi (cron har 2 daqiqada tekshiradi). Jurnal: `tail -f ~/uno-autoupdate.log`.
+Yig'ish xato bersa, eski versiya ishlashda qoladi va o'sha commit uchun qayta urinilmaydi. Server qaysi branchda bo'lsa, o'shani kuzatadi.
