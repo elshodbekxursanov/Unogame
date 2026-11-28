@@ -40,6 +40,25 @@ export default function Game({ state, send }) {
   const [w, setW] = useState(window.innerWidth);
   const prevN = useRef(g.discard_n);
 
+  // o'yin boshida kartalar birdan emas, bittalab (tez, notekis ritmda) tarqatiladi
+  const total0 = Object.values(g.counts).reduce((a, b) => a + b, 0);
+  const fresh = useRef(!g.last && !g.winner && Object.values(g.counts).every((c) => c === 7) && total0 > 0);
+  const [dealt, setDealt] = useState(fresh.current ? 0 : null);   // null = tarqatish tugagan
+  useEffect(() => {
+    if (dealt === null) return;
+    const need = state.players.length * 7;
+    if (dealt >= need) { setDealt(null); return; }
+    const t = setTimeout(() => { sfx.play(); setDealt(dealt + 1); }, 45 + Math.random() * 75);
+    return () => clearTimeout(t);
+  }, [dealt]); // eslint-disable-line
+  const dealing = dealt !== null;
+  // dealt-ta karta aylana bo'ylab navbat bilan: k-o'yinchiga necha karta tushgan
+  const shown = (idx) => {
+    if (!dealing) return Infinity;
+    const P = state.players.length;
+    return Math.floor(dealt / P) + (idx < dealt % P ? 1 : 0);
+  };
+
   useEffect(() => {
     const onResize = () => setW(window.innerWidth);
     window.addEventListener("resize", onResize);
@@ -73,7 +92,7 @@ export default function Game({ state, send }) {
   const lastOne = g.vulnerable === me && !g.winner;
 
   const play = (i) => {
-    if (!myTurn || !g.playable[i]) return;
+    if (dealing || !myTurn || !g.playable[i]) return;
     haptic("light");
     if (g.hand[i].c === "W") return setPickFor(i);
     send({ type: "play", index: i, uno });
@@ -83,7 +102,9 @@ export default function Game({ state, send }) {
   const onUno = () => (lastOne ? send({ type: "uno" }) : setUno(!uno));
 
   // qo'ldagi kartalarni yoy shaklida joylash
-  const n = g.hand.length;
+  const myShown = shown(meIdx);
+  const handShown = g.hand.map((c, i) => [c, i]).filter(([, i]) => i < myShown);
+  const n = handShown.length;
   const mid = (n - 1) / 2;
   const step = n > 1 ? Math.min(CW * 0.78, (w - 28 - CW) / (n - 1)) : 0;
   const ang = Math.min(6, 44 / Math.max(n - 1, 1));
@@ -104,7 +125,7 @@ export default function Game({ state, send }) {
 
         {seats.map(({ p, k, a, cos, sin }) => {
           const isMe = k === 0;
-          const cnt = g.counts[p.id];
+          const cnt = Math.min(g.counts[p.id], shown(state.players.findIndex((x) => x.id === p.id)));
           const active = g.turn === p.id && !g.winner;
           return (
             <div key={p.id} className="seat" style={{ left: `${50 + 40 * cos}%`, top: `${50 + 41 * sin}%` }}>
@@ -131,7 +152,7 @@ export default function Game({ state, send }) {
             </g>
             <g fill="rgba(130,255,230,.34)"><polygon points="98,20 126,38 98,56" /><polygon points="102,144 74,162 102,180" /></g>
           </svg>
-          <div className={`stack ${myTurn && g.drawn === null ? "can" : ""}`} onClick={() => myTurn && g.drawn === null && send({ type: "draw" })}>
+          <div className={`stack ${myTurn && g.drawn === null ? "can" : ""}`} onClick={() => !dealing && myTurn && g.drawn === null && send({ type: "draw" })}>
             {[3, 2, 1, 0].map((d) => <div key={d} className="layer" style={{ transform: `translate(${-d * 1.6}px, ${-d * 1.6}px)` }}><Card back /></div>)}
             <small className="left">{g.draw_left}</small>
           </div>
@@ -154,7 +175,7 @@ export default function Game({ state, send }) {
       <div className="ticker">{tickerText(g.last, nameOf) || " "}</div>
       <div className="info">
         {g.winner ? `🏆 ${nameOf(g.winner)} yutdi!`
-          : myTurn ? (g.drawn !== null ? "Tortilgan kartani o'ynang yoki o'tkazing" : "Sizning yuringiz!")
+          : dealing ? "Kartalar tarqatilmoqda…" : myTurn ? (g.drawn !== null ? "Tortilgan kartani o'ynang yoki o'tkazing" : "Sizning yuringiz!")
           : `${nameOf(g.turn)} yurmoqda…`}
       </div>
 
@@ -166,12 +187,13 @@ export default function Game({ state, send }) {
       <button className={`calluno ${uno || lastOne ? "on" : ""} ${lastOne ? "pulse" : ""}`} onClick={onUno}><small>{BRAND.callHint}</small>{BRAND.call}</button>
 
       <div className="hand">
-        {g.hand.map((c, i) => {
-          const can = myTurn && g.playable[i];
-          const dx = (i - mid) * step - CW / 2;
-          const drop = Math.pow(i - mid, 2) * (n > 8 ? 1.1 : 2.4);
+        {handShown.map(([c, i]) => {
+          const can = !dealing && myTurn && g.playable[i];
+          const j = i;
+          const dx = (j - mid) * step - CW / 2;
+          const drop = Math.pow(j - mid, 2) * (n > 8 ? 1.1 : 2.4);
           return (
-            <div key={i} className="hc" style={{ left: `calc(50% + ${dx}px)`, zIndex: i, transform: `translateY(${drop + (can ? -22 : 0)}px) rotate(${(i - mid) * ang}deg)` }}>
+            <div key={i} className={`hc ${dealing ? "dealt" : ""}`} style={{ left: `calc(50% + ${dx}px)`, zIndex: i, transform: `translateY(${drop + (can ? -22 : 0)}px) rotate(${(j - mid) * ang}deg)` }}>
               <Card card={c} disabled={!can} onClick={() => play(i)} />
             </div>
           );
