@@ -112,3 +112,13 @@ def test_backup_is_a_readable_copy_and_old_ones_are_pruned(tmp_path):
     copy = Store(str(folder / left[-1]))
     assert copy.profile("x")["wins"] == 1
     assert not list(folder.glob("*.tmp"))
+
+
+def test_settings_roundtrip_and_player_count():
+    s = make()
+    assert s.get_setting("x") is None
+    s.set_setting("x", "1"); s.set_setting("x", "2")
+    assert s.get_setting("x") == "2"
+    s.set_setting("empty", "")
+    assert s.get_setting("empty") == ""     # bo'sh qiymat ham saqlanadi (o'chirilgan degani)
+    assert s.count_players() == 3

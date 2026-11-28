@@ -6,7 +6,10 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
                            MenuButtonWebApp, Message, WebAppInfo)
 
+from uno.subs import Channel, parse_channels
+
 log = logging.getLogger("uno.bot")
+MAX_CHANNELS = 5
 dp = Dispatcher()
 
 RULES = (
@@ -111,6 +114,152 @@ async def help_(msg: Message):
     await msg.answer(HELP, reply_markup=webapp_kb(), parse_mode="HTML")
 
 
+# ---------------- Admin buyruqlari (faqat ADMIN_IDS dagi Telegram ID'lar) ----------------
+ADMIN_HELP = (
+    "<b>Admin buyruqlari</b>\n"
+    "/kanallar: majburiy obuna kanallari\n"
+    "/kanal_qosh <code>@kanal</code>: kanal qo'shish (yopiq kanal: <code>/kanal_qosh -100123… https://t.me/+havola</code>)\n"
+    "/kanal_ochir <code>@kanal</code> yoki tartib raqami: o'chirish\n"
+    "/admin: shu panel\n\n"
+    "Muhim: bot kanalda <b>administrator</b> bo'lishi shart. Kanal ID'sini bilish uchun kanaldan biror postni shu botga yo'llang (forward)."
+)
+
+
+def is_admin(user_id: int, admins) -> bool:
+    return user_id in (admins or ())
+
+
+async def admin_only(msg: Message, admins) -> bool:
+    if msg.from_user and is_admin(msg.from_user.id, admins):
+        return True
+    if not admins:
+        await msg.answer("Admin hali sozlanmagan. Telegram ID'ingizni /id bilan bilib, serverda "
+                         "<code>bash deploy/set-admin.sh ID</code> buyrug'ini bajaring.", parse_mode="HTML")
+    else:
+        await msg.answer("Bu buyruq faqat admin uchun.")
+    return False
+
+
+def channels_text(subs) -> str:
+    chans = subs.channels if subs else []
+    if not chans:
+        return "📢 Majburiy obuna: <b>o'chiq</b>"
+    lines = [f"{i}. {c.name}  {c.url}" for i, c in enumerate(chans, 1)]
+    return "📢 Majburiy obuna kanallari:\n" + "\n".join(lines)
+
+
+@dp.message(Command("id"))
+async def my_id(msg: Message):
+    await msg.answer(f"Sizning Telegram ID'ingiz: <code>{msg.from_user.id}</code>", parse_mode="HTML")
+
+
+@dp.message(Command("admin"))
+async def admin_panel(msg: Message, subs=None, store=None, admins=None, stats=None):
+    if not await admin_only(msg, admins):
+        return
+    s = stats() if stats else {}
+    total = store.count_players() if store else "?"
+    await msg.answer(
+        "<b>👑 Admin paneli</b>\n"
+        f"Jami foydalanuvchilar: <b>{total}</b>\n"
+        f"Hozir onlayn: <b>{s.get('online', '?')}</b> · o'yinda: <b>{s.get('playing', '?')}</b> · "
+        f"ochiq xonalar: <b>{s.get('open_rooms', '?')}</b>\n\n{channels_text(subs)}\n\n{ADMIN_HELP}",
+        parse_mode="HTML", disable_web_page_preview=True)
+
+
+@dp.message(Command("kanallar"))
+async def channels_list(msg: Message, subs=None, admins=None):
+    if await admin_only(msg, admins):
+        await msg.answer(channels_text(subs), parse_mode="HTML", disable_web_page_preview=True)
+
+
+@dp.message(Command("kanal_qosh"))
+async def channel_add(msg: Message, command: CommandObject, bot: Bot, subs=None, admins=None):
+    if not await admin_only(msg, admins):
+        return
+    args = (command.args or "").split()
+    if not args:
+        await msg.answer("Kanalni yozing: <code>/kanal_qosh @kanal_nomi</code>\nYopiq kanal: "
+                         "<code>/kanal_qosh -1001234567890 https://t.me/+havola</code>", parse_mode="HTML")
+        return
+    if len(subs.channels) >= MAX_CHANNELS:
+        await msg.answer(f"❌ Ko'pi bilan {MAX_CHANNELS} ta kanal qo'shish mumkin. Avval /kanal_ochir bilan olib tashlang.")
+        return
+    first = args[0]
+    try:
+        chat_ref = first if first.startswith("@") else int(first)
+        if isinstance(chat_ref, str):
+            parse_channels(chat_ref)  # nom qoidasini tekshiradi
+    except ValueError as e:
+        await msg.answer(f"❌ Kanal @nom yoki -100… raqam bo'lishi kerak. {e}" if first.startswith("@") else
+                         "❌ Kanal @nom yoki -100… raqam bo'lishi kerak.")
+        return
+    try:  # kanal bormi va bot unda adminmi
+        chat = await bot.get_chat(chat_ref)
+        me = await bot.get_chat_member(chat_ref, bot.id)
+    except Exception:
+        await msg.answer("❌ Kanal topilmadi yoki bot kanalda yo'q. Avval botni kanalga administrator qilib qo'shing.")
+        return
+    if me.status not in ("administrator", "creator"):
+        await msg.answer("❌ Bot kanalda administrator emas. Kanal → Administratorlar → botni qo'shing, so'ng qayta urining.")
+        return
+    title = (getattr(chat, "title", "") or str(first)).replace(",", " ").replace("|", " ").strip()
+    if isinstance(chat_ref, str):
+        url = args[1] if len(args) > 1 else f"https://t.me/{chat_ref[1:]}"
+    else:
+        url = args[1] if len(args) > 1 else ""
+        if not url:
+            try:
+                url = (await bot.create_chat_invite_link(chat_ref)).invite_link
+            except Exception:
+                await msg.answer("❌ Yopiq kanal uchun taklif havolasi kerak: <code>/kanal_qosh -100… https://t.me/+havola</code>", parse_mode="HTML")
+                return
+    if not url.startswith("https://"):
+        await msg.answer("❌ Havola https:// bilan boshlanishi kerak.")
+        return
+    new = Channel(chat_ref, url, title)
+    if any(str(c.chat).lower() == str(chat_ref).lower() for c in subs.channels):
+        await msg.answer("Bu kanal ro'yxatda allaqachon bor.")
+        return
+    subs.set_channels([*subs.channels, new])
+    await msg.answer(f"✅ Qo'shildi: <b>{title}</b>\n\n{channels_text(subs)}", parse_mode="HTML", disable_web_page_preview=True)
+
+
+@dp.message(Command("kanal_ochir"))
+async def channel_remove(msg: Message, command: CommandObject, subs=None, admins=None):
+    if not await admin_only(msg, admins):
+        return
+    arg = (command.args or "").strip()
+    chans = list(subs.channels)
+    if not arg:
+        await msg.answer("Qaysi kanalni? <code>/kanal_ochir @kanal</code> yoki tartib raqami.\n\n" + channels_text(subs),
+                         parse_mode="HTML", disable_web_page_preview=True)
+        return
+    idx = None
+    if arg.isdigit() and 1 <= int(arg) <= len(chans):
+        idx = int(arg) - 1
+    else:
+        idx = next((i for i, c in enumerate(chans) if str(c.chat).lower() == arg.lower()), None)
+    if idx is None:
+        await msg.answer("❌ Bunday kanal ro'yxatda yo'q.\n\n" + channels_text(subs), parse_mode="HTML", disable_web_page_preview=True)
+        return
+    removed = chans.pop(idx)
+    subs.set_channels(chans)
+    await msg.answer(f"🗑 O'chirildi: <b>{removed.name}</b>\n\n{channels_text(subs)}", parse_mode="HTML", disable_web_page_preview=True)
+
+
+@dp.message(F.forward_origin.chat.type == "channel")
+async def forwarded_channel_post(msg: Message, admins=None, subs=None):
+    """Admin kanaldan post yo'llasa: kanal ID'si va qo'shish buyrug'ini ko'rsatamiz."""
+    if not (msg.from_user and is_admin(msg.from_user.id, admins)):
+        return await fallback(msg, subs=subs)
+    chat = msg.forward_origin.chat
+    uname = f"@{chat.username}" if getattr(chat, "username", None) else None
+    cmd = f"/kanal_qosh {uname}" if uname else f"/kanal_qosh {chat.id} https://t.me/+TAKLIF_HAVOLASI"
+    await msg.answer(f"📢 <b>{chat.title}</b>\nID: <code>{chat.id}</code>\n"
+                     f"{'Nom: ' + uname if uname else 'Yopiq kanal'}\n\nQo'shish:\n<code>{cmd}</code>", parse_mode="HTML")
+
+
 @dp.message()
 async def fallback(msg: Message, subs=None):
     if await blocked(msg, subs):
@@ -133,6 +282,6 @@ async def setup(bot: Bot):
         log.exception("buyruqlar yoki menyu tugmasini sozlab bo'lmadi")
 
 
-async def run_bot(bot: Bot, subs=None):
+async def run_bot(bot: Bot, subs=None, store=None, admins=frozenset(), stats=None):
     await setup(bot)
-    await dp.start_polling(bot, handle_signals=False, subs=subs)
+    await dp.start_polling(bot, handle_signals=False, subs=subs, store=store, admins=admins, stats=stats)

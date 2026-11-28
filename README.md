@@ -68,7 +68,15 @@ Serverda bir marta: `cd ~/Unogame && git pull && bash deploy/install-autoupdate.
 Shundan keyin GitHub'dagi branchga yuklangan yangi kod ~2 daqiqada o'zi o'rnatiladi (cron har 2 daqiqada tekshiradi). Jurnal: `tail -f ~/uno-autoupdate.log`.
 Yig'ish xato bersa, eski versiya ishlashda qoladi va o'sha commit uchun qayta urinilmaydi. Server qaysi branchda bo'lsa, o'shani kuzatadi.
 
-## Majburiy kanal obunasi
+## Majburiy kanal obunasi (botdan boshqariladi)
+**Eng qulay yo'l: botning o'zida.** Bir marta admin ID'ni o'rnating: botga `/id` yozing, ID'ingizni oling, serverda `bash deploy/set-admin.sh ID` ni bajaring. Keyin botda:
+- `/kanal_qosh @kanal`: kanalni qo'shadi (yopiq kanal: `/kanal_qosh -100123… https://t.me/+havola`; havola bermasangiz, bot o'zi yaratadi). Bot kanalni **tekshiradi** (topiladimi, bot unda adminmi).
+- `/kanal_ochir @kanal` yoki `/kanal_ochir 2`: olib tashlaydi. `/kanallar`: ro'yxat. `/admin`: panel (foydalanuvchilar soni, onlayn, kanallar).
+- Kanaldan biror postni botga yo'llasangiz (forward), bot kanal ID'sini va qo'shish buyrug'ini ko'rsatadi.
+- O'zgarish **darhol** kuchga kiradi (qayta ishga tushirish shart emas), ro'yxat bazada saqlanadi.
+Kanalni server terminalidan boshqarish (`deploy/set-channel.sh`) ham mumkin, lekin bot orqali saqlangan ro'yxat undan ustun turadi.
+
+Quyida umumiy ma'lumot:
 O'ynashdan oldin foydalanuvchi sizning kanal(lar)ingizga obuna bo'lishi shart bo'ladi: botda ham (`/start`, `/play`, `/bots`), ilovada ham (server tekshiradi, havolani to'g'ridan-to'g'ri ochib o'tib bo'lmaydi).
 1. **Botni kanalga ADMIN qiling** (kanal → Administratorlar → botni qo'shing; boshqa huquq shart emas). Bo'lmasa, bot a'zolikni tekshira olmaydi.
 2. Serverda: `bash deploy/set-channel.sh @kanalim` (bir nechta: `@k1,@k2`; yopiq kanal: `-1001234567890|https://t.me/+havola`; o'chirish: `bash deploy/set-channel.sh ""`).

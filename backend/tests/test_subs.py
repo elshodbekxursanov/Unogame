@@ -77,3 +77,37 @@ def test_check_failure_does_not_lock_users_out():
     f = Fake(members={1}, fail={"@kanal_a"})       # @kanal_a ni tekshirib bo'lmaydi
     assert run(subs(f).missing(1)) == []     # @kanal_b ga a'zo, @kanal_a xato: o'tkazamiz
     assert run(subs(f).missing(2)) == [{"name": "@kanal_b", "url": "https://t.me/kanal_b"}]  # @kanal_b ga a'zo emas: to'sadi
+
+
+from uno.store import Store  # noqa: E402
+from uno.subs import format_channels, load_channels  # noqa: E402
+
+
+def test_format_is_inverse_of_parse():
+    spec = "@kanal_a,-1001234567890|https://t.me/+abc|Do'stlar kanali"
+    chans = parse_channels(spec)
+    assert chans[1].name == "Do'stlar kanali"
+    assert parse_channels(format_channels(chans)) == chans
+    assert format_channels(parse_channels("@kanal_a")) == "@kanal_a"
+    odd = [Channel(-100777, "https://t.me/+x", "A, B | C")]
+    assert parse_channels(format_channels(odd))[0].name == "A  B   C".replace("   ", "   ")  # vergul va | tozalanadi
+
+
+def test_set_channels_persists_and_clears_cache_and_survives_restart():
+    st = Store(":memory:")
+    s = Subscriptions(parse_channels("@kanal_a"), Fake(members={1}), store=st)
+    assert run(s.missing(1)) == [] and s.cache
+    s.set_channels(parse_channels("@kanal_b"))
+    assert not s.cache and [c.chat for c in s.channels] == ["@kanal_b"]
+    assert st.get_setting("required_channels") == "@kanal_b"
+    # qayta ishga tushganda bazadagi ro'yxat .env dagidan ustun
+    assert [c.chat for c in load_channels(st, "@kanal_env")] == ["@kanal_b"]
+    s.set_channels([])
+    assert load_channels(st, "@kanal_env") == []          # admin hammasini o'chirgan: .env qaytib kelmaydi
+    assert [c.chat for c in load_channels(Store(":memory:"), "@kanal_env")] == ["@kanal_env"]
+
+
+def test_corrupt_saved_value_falls_back_to_env():
+    st = Store(":memory:")
+    st.set_setting("required_channels", "bu yaroqsiz")
+    assert [c.chat for c in load_channels(st, "@kanal_env")] == ["@kanal_env"]

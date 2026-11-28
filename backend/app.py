@@ -15,7 +15,7 @@ from uno.auth import validate_init_data
 from uno.engine import GameError
 from uno.rooms import RoomManager
 from uno.store import Store, prune_backups
-from uno.subs import Subscriptions, parse_channels
+from uno.subs import Subscriptions, load_channels
 
 load_dotenv()
 log = logging.getLogger("uno")
@@ -41,7 +41,8 @@ async def _get_member(chat, user_id: int) -> str:
     return m.status
 
 
-subs = Subscriptions(parse_channels(os.getenv("REQUIRED_CHANNELS", "")), _get_member if BOT_TOKEN else None)
+subs = Subscriptions(load_channels(store, os.getenv("REQUIRED_CHANNELS", "")), _get_member if BOT_TOKEN else None, store=store)
+ADMIN_IDS = frozenset(int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.strip().isdigit())
 online: dict[str, int] = {}  # o'yinchi -> ochiq ulanishlar soni (onlayn hisobi uchun)
 
 
@@ -72,7 +73,7 @@ async def lifespan(app: FastAPI):
         tgbot = Bot(BOT_TOKEN)
         if subs.channels:
             log.info("majburiy obuna: %s", ", ".join(c.name for c in subs.channels))
-        tasks.append(asyncio.create_task(run_bot(tgbot, subs)))
+        tasks.append(asyncio.create_task(run_bot(tgbot, subs, store, ADMIN_IDS, stats)))
     yield
     for t in tasks:
         t.cancel()

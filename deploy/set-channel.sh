@@ -5,6 +5,8 @@
 #   bash deploy/set-channel.sh -1001234567890|https://t.me/+havola     (yopiq kanal)
 #   bash deploy/set-channel.sh ""                                       (o'chirish)
 # Bot shu kanal(lar)da ADMIN bo'lishi shart, aks holda a'zolikni tekshira olmaydi.
+# ESLATMA: admin botda /kanal_qosh yoki /kanal_ochir ishlatgan bo'lsa, bazadagi ro'yxat .env dagidan ustun turadi.
+# Bunda kanallarni botning o'zida boshqaring (qulayroq).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VAL="${1-}"

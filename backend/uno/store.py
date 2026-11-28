@@ -29,12 +29,27 @@ class Store:
                     streak INTEGER NOT NULL DEFAULT 0, best_streak INTEGER NOT NULL DEFAULT 0,
                     coins INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0)"""
             )
+            self.db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
             for col in ("bot_games", "bot_wins"):
                 if col not in cols:
                     self.db.execute(f"ALTER TABLE players ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
             self.db.commit()
+
+    def get_setting(self, key: str) -> str | None:
+        with self.lock:
+            row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def set_setting(self, key: str, value: str):
+        with self.lock:
+            self.db.execute("INSERT INTO settings(key, value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+            self.db.commit()
+
+    def count_players(self) -> int:
+        with self.lock:
+            return self.db.execute("SELECT COUNT(*) FROM players").fetchone()[0]
 
     def touch(self, pid: str, name: str, photo: str | None = None):
         with self.lock:

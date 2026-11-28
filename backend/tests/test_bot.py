@@ -60,3 +60,139 @@ def test_unsubscribed_user_is_blocked_with_sub_buttons_and_member_passes():
     ok = FakeMsg(10)
     assert asyncio.run(bot.blocked(ok, s)) is False and ok.sent == []
     assert asyncio.run(bot.blocked(FakeMsg(99), None)) is False   # obuna yoqilmagan
+
+
+from aiogram.filters import CommandObject  # noqa: E402
+
+from uno.store import Store  # noqa: E402
+
+
+class FakeChat:
+    def __init__(self, id=-100555, title="Yangi Kanal", username=None):
+        self.id, self.title, self.username, self.type = id, title, username, "channel"
+
+
+class FakeBot:
+    id = 4242
+
+    def __init__(self, status="administrator", exists=True, link_ok=True):
+        self.status, self.exists, self.link_ok, self.asked = status, exists, link_ok, []
+
+    async def get_chat(self, ref):
+        self.asked.append(ref)
+        if not self.exists:
+            raise RuntimeError("chat not found")
+        return FakeChat(title="Yangi Kanal")
+
+    async def get_chat_member(self, ref, uid):
+        assert uid == self.id
+        return type("M", (), {"status": self.status})()
+
+    async def create_chat_invite_link(self, ref):
+        if not self.link_ok:
+            raise RuntimeError("no rights")
+        return type("L", (), {"invite_link": "https://t.me/+auto"})()
+
+
+def cmd(name, args=None):
+    return CommandObject(prefix="/", command=name, args=args)
+
+
+def last(m):
+    return m.sent[-1][0]
+
+
+def setup_admin():
+    st = Store(":memory:")
+    s = Subscriptions([], lambda *a: None, store=st)
+    s.get_member = lambda *a: None  # yoqilgan holat
+    return st, s
+
+
+def test_non_admin_cannot_change_channels():
+    st, s = setup_admin()
+    m = FakeMsg(5)
+    asyncio.run(bot.channel_add(m, cmd("kanal_qosh", "@kanal_x"), bot=FakeBot(), subs=s, admins={1}))
+    assert "faqat admin" in last(m) and s.channels == []
+    m2 = FakeMsg(5)
+    asyncio.run(bot.channel_add(m2, cmd("kanal_qosh", "@kanal_x"), bot=FakeBot(), subs=s, admins=frozenset()))
+    assert "sozlanmagan" in last(m2) and "/id" in last(m2)
+    assert st.get_setting("required_channels") is None
+
+
+def test_admin_adds_public_channel_which_is_verified_saved_and_listed():
+    st, s = setup_admin()
+    fb = FakeBot()
+    m = FakeMsg(1)
+    asyncio.run(bot.channel_add(m, cmd("kanal_qosh", "@kanal_x"), bot=fb, subs=s, admins={1}))
+    assert fb.asked == ["@kanal_x"] and "✅" in last(m)
+    assert [(c.chat, c.url) for c in s.channels] == [("@kanal_x", "https://t.me/kanal_x")]
+    assert st.get_setting("required_channels") == "@kanal_x|https://t.me/kanal_x|Yangi Kanal"
+    m2 = FakeMsg(1)
+    asyncio.run(bot.channel_add(m2, cmd("kanal_qosh", "@kanal_x"), bot=fb, subs=s, admins={1}))
+    assert "allaqachon" in last(m2) and len(s.channels) == 1
+
+
+def test_bad_inputs_and_unverified_channels_are_rejected():
+    st, s = setup_admin()
+    for args, bad in [("", None), ("kanal", None), ("@ab", None)]:
+        m = FakeMsg(1)
+        asyncio.run(bot.channel_add(m, cmd("kanal_qosh", args or None), bot=FakeBot(), subs=s, admins={1}))
+        assert s.channels == [], args
+    m = FakeMsg(1)  # bot kanalda admin emas
+    asyncio.run(bot.channel_add(m, cmd("kanal_qosh", "@kanal_x"), bot=FakeBot(status="member"), subs=s, admins={1}))
+    assert "administrator emas" in last(m) and s.channels == []
+    m = FakeMsg(1)  # kanal topilmadi
+    asyncio.run(bot.channel_add(m, cmd("kanal_qosh", "@kanal_x"), bot=FakeBot(exists=False), subs=s, admins={1}))
+    assert "topilmadi" in last(m) and s.channels == []
+    assert st.get_setting("required_channels") is None   # hech narsa saqlanmadi
+
+
+def test_private_channel_uses_given_or_auto_invite_link():
+    st, s = setup_admin()
+    asyncio.run(bot.channel_add(FakeMsg(1), cmd("kanal_qosh", "-100555 https://t.me/+given"), bot=FakeBot(), subs=s, admins={1}))
+    assert s.channels[0].url == "https://t.me/+given" and s.channels[0].chat == -100555
+    st2, s2 = setup_admin()
+    asyncio.run(bot.channel_add(FakeMsg(1), cmd("kanal_qosh", "-100555"), bot=FakeBot(), subs=s2, admins={1}))
+    assert s2.channels[0].url == "https://t.me/+auto"
+    st3, s3 = setup_admin()
+    m = FakeMsg(1)
+    asyncio.run(bot.channel_add(m, cmd("kanal_qosh", "-100555"), bot=FakeBot(link_ok=False), subs=s3, admins={1}))
+    assert "taklif havolasi kerak" in last(m) and s3.channels == []
+
+
+def test_remove_by_name_or_number_and_channel_limit():
+    st, s = setup_admin()
+    for n in ("kanal_a", "kanal_b", "kanal_c"):
+        asyncio.run(bot.channel_add(FakeMsg(1), cmd("kanal_qosh", "@" + n), bot=FakeBot(), subs=s, admins={1}))
+    assert len(s.channels) == 3
+    m = FakeMsg(1)
+    asyncio.run(bot.channel_remove(m, cmd("kanal_ochir", "2"), subs=s, admins={1}))
+    assert [c.chat for c in s.channels] == ["@kanal_a", "@kanal_c"] and "O'chirildi" in last(m)
+    asyncio.run(bot.channel_remove(FakeMsg(1), cmd("kanal_ochir", "@KANAL_A"), subs=s, admins={1}))
+    assert [c.chat for c in s.channels] == ["@kanal_c"]
+    m = FakeMsg(1)
+    asyncio.run(bot.channel_remove(m, cmd("kanal_ochir", "@yoq_kanal"), subs=s, admins={1}))
+    assert "yo'q" in last(m) and len(s.channels) == 1
+    asyncio.run(bot.channel_remove(FakeMsg(2), cmd("kanal_ochir", "1"), subs=s, admins={1}))   # admin emas
+    assert len(s.channels) == 1
+    for n in ("kanal_d", "kanal_e", "kanal_f", "kanal_g"):
+        asyncio.run(bot.channel_add(FakeMsg(1), cmd("kanal_qosh", "@" + n), bot=FakeBot(), subs=s, admins={1}))
+    m = FakeMsg(1)
+    asyncio.run(bot.channel_add(m, cmd("kanal_qosh", "@kanal_h"), bot=FakeBot(), subs=s, admins={1}))
+    assert len(s.channels) == bot.MAX_CHANNELS and "Ko'pi bilan" in last(m)
+
+
+def test_admin_panel_shows_counts_and_id_command_works_for_anyone():
+    st, s = setup_admin()
+    st.touch("1", "A"); st.touch("2", "B")
+    m = FakeMsg(1)
+    asyncio.run(bot.admin_panel(m, subs=s, store=st, admins={1}, stats=lambda: {"online": 7, "playing": 3, "open_rooms": 2}))
+    t = last(m)
+    assert "Jami foydalanuvchilar: <b>2</b>" in t and "onlayn: <b>7</b>" in t and "/kanal_qosh" in t
+    m = FakeMsg(777)
+    asyncio.run(bot.my_id(m))
+    assert "777" in last(m)
+    m = FakeMsg(9)
+    asyncio.run(bot.admin_panel(m, subs=s, store=st, admins={1}))
+    assert "faqat admin" in last(m)
