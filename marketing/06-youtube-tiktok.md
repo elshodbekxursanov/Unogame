@@ -3,7 +3,7 @@
 > Platforma qoidalari (havola, musiqa, uzunlik) tez-tez o'zgaradi. Bu hujjatda umumiy yo'nalish berilgan, joylashdan oldin platformaning joriy yordam sahifasini tekshiring.
 
 ## 1. Bitta video, uch platforma
-Hammasi **vertikal 9:16 (1080×1920)**. `assets/reel-1.mp4` tayyor "asosiy nusxa" (suv belgisisiz). Qoida: har bir platformaga **o'z suv belgisisiz faylni** joylang. TikTok'dan yuklab olingan (suv belgili) videoni Reels/Shorts'ga qo'ymang: platformalar bunday videolarni kamroq ko'rsatadi.
+Hammasi **vertikal 9:16 (1080×1920)**. `assets/reel-1.mp4`, `reel-2-ilovasiz.mp4`, `reel-3-xona.mp4` tayyor "asosiy nusxalar" (suv belgisisiz). Qoida: har bir platformaga **o'z suv belgisisiz faylni** joylang. TikTok'dan yuklab olingan (suv belgili) videoni Reels/Shorts'ga qo'ymang: platformalar bunday videolarni kamroq ko'rsatadi.
 
 | | Instagram Reels | TikTok | YouTube Shorts |
 |---|---|---|---|

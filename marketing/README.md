@@ -14,6 +14,17 @@ Bu papkada botni Instagram, TikTok va YouTube orqali targ'ib qilish uchun hamma 
 | `assets/` | Tayyor rasmlar (story, post, muqova, bot rasmi, YouTube muqovasi va banneri) va `reel-1.mp4` (hamma platformaga mos 9:16 video) |
 | `make_assets.js` | Rasm va videoni qayta yaratish skripti |
 
+## Tayyor videolar (`assets/`, hammasi 1080×1920, uch platformaga mos)
+| Fayl | Davomiyligi | Nimani ko'rsatadi | Stsenariy |
+|---|---|---|---|
+| `reel-1.mp4` | ~25 s | Botlarga qarshi o'yin, +2/+4 hujum, «OXIRGI!» | 1 |
+| `reel-2-ilovasiz.mp4` | ~15 s | «Ilova yuklash shart emas», bir bosishda o'yin | 5 |
+| `reel-3-xona.mp4` | ~30 s | Xona yaratish → kod → do'st kiradi → birga o'ynash | 6 |
+
+**Joylashdan oldin:** videoga musiqa/ovoz qo'shing (Instagram, TikTok yoki CapCut ichidagi litsenziyali musiqa; sizning o'z ovozingiz yanada yaxshi) va o'z sarlavhangizni xohlasangiz o'zgartiring. Videolar ovozsiz yaratilgan va ekrandagi matnlar (sarlavhalar) ichiga o'rnatilgan.
+**Eng yaxshi usul:** bu videolar tezkor boshlanish uchun. Vaqt bo'lsa, o'zingiz telefonda o'yinni yozing (haqiqiy reaksiya va ovoz bilan), bu odatda yaxshiroq ishlaydi.
+**Yangi video yaratish:** `make_assets.js` dagi `CLIPS` ro'yxatiga yangi element qo'shing (sarlavhalar jadvali + harakatlar), so'ng `node make_assets.js video` (yoki faqat bittasi: `node make_assets.js video reel-2`).
+
 ## Bugun qilinadigan ishlar (tartib bilan)
 1. **Nom masalasi:** "UNO" Mattel savdo belgisi. Reklama uchun neytral nom ishlatilgan (**Karta Jangi**). Botning Telegram'dagi nomi va username'ini ham o'zgartiring (`05` fayl, 1-bo'lim). Bu reklamadan **oldin** qilinadi, chunki username o'zgarsa eski havolalar ishlamay qoladi.
 2. **Server:** Elastic IP ulang, zaxira nusxani serverdan tashqariga oling, uptime monitor qo'ying (`05` fayl, 3-bo'lim).

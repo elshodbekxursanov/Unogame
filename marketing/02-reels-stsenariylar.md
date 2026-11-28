@@ -34,13 +34,13 @@
 - **Caption:** 5 soniyada qoidalar. To'liq qoidalar botda /rules. Havola bio'da.
 - **Saqlashga undash:** "Saqla, keyin do'sting bilan o'ynayotganda qarab ol."
 
-### 5. "Ilova yo'q, o'rnatish yo'q" (qiymat taklifi)
+### 5. "Ilova yo'q, o'rnatish yo'q" (qiymat taklifi) · tayyor video: `assets/reel-2-ilovasiz.mp4`
 - **Hook:** "Bu o'yinni o'rnatish shart emas 👀"
 - **Sahnalar:** Telegram → bot → "O'ynash" bosiladi → 2 soniyada o'yin ochiladi.
 - **Matn:** "Telegram ichida" · "Bepul" · "Do'stlar bilan"
 - **Caption:** Telefoningda joy egallamaydi. Telegram'da ochasan, o'ynaysan. Havola bio'da.
 
-### 6. "Do'stingni xonaga chaqir" (taklif)
+### 6. "Do'stingni xonaga chaqir" (taklif) · tayyor video: `assets/reel-3-xona.mp4`
 - **Hook:** "Do'stlar bilan o'ynash 10 soniya 🎴"
 - **Sahnalar:** "Xona yaratish" → xona kodi chiqadi → "Do'stlarni taklif qilish" → do'st qo'shiladi → o'yin boshlanadi.
 - **Matn:** "1. Xona yarat 2. Kodni yubor 3. O'yna"

@@ -184,49 +184,101 @@ async function compose(browser) {
   await ctx.close();
 }
 
-// ---------- 3-bosqich: reel (video) ----------
-const CAPTIONS = [
-  [0, "Telegram'da bepul karta o'yini 🎴"],
-  [3.2, "Botlarga qarshi mashq qil 🤖"],
-  [6, "Mos rang yoki raqamni tashla"],
-  [11, "+2 va +4 bilan hujum qil! ⚔️"],
-  [16, "Oxirgi kartada «OXIRGI!» de"],
-  [20, "Havola bio'da 👆"],
-];
-async function recordReel(browser) {
-  const dir = path.join(RAW, 'video'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+// ---------- 3-bosqich: videolar (har biri: sarlavhalar jadvali + harakatlar) ----------
+async function recordClip(browser, name, userId, captions, total, run) {
+  const dir = path.join(RAW, 'video'); fs.mkdirSync(dir, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 693 }, deviceScaleFactor: 2, recordVideo: { dir, size: { width: 780, height: 1386 } } });
   const p = await ctx.newPage();
-  await p.goto(`http://localhost:${PORT}/?dev=1&id=201&name=Aziz`);
+  await p.goto(`http://localhost:${PORT}/?dev=1&id=${userId}&name=Aziz`);
   await p.waitForSelector('.home', { timeout: 10000 });
   await p.evaluate(() => {   // sarlavha: yuqorida, videoning ichida
     const d = document.createElement('div');
     d.id = 'cap';
-    d.style.cssText = 'position:fixed;top:6px;left:10px;right:10px;z-index:99999;text-align:center;font:900 19px Inter,Arial;color:#fff;background:rgba(18,6,43,.82);border:2px solid #b97bff;border-radius:14px;padding:8px 10px;white-space:nowrap;overflow:hidden;text-shadow:0 2px 0 #000;pointer-events:none';
+    d.style.cssText = 'position:fixed;top:6px;left:10px;right:10px;z-index:99999;text-align:center;font:900 19px Inter,Arial;color:#fff;background:rgba(18,6,43,.82);border:2px solid #b97bff;border-radius:14px;padding:8px 10px;text-shadow:0 2px 0 #000;pointer-events:none;white-space:nowrap;overflow:hidden';
     document.body.appendChild(d);
   });
   const t0 = Date.now();
-  const setCap = async (t) => { const c = [...CAPTIONS].reverse().find(([s]) => t >= s); if (c) await p.evaluate((x) => (document.getElementById('cap').textContent = x), c[1]); };
-  const at = async (sec, fn) => { while ((Date.now() - t0) / 1000 < sec) { await setCap((Date.now() - t0) / 1000); await sleep(100); } if (fn) await fn(); };
-  await at(2.6);
-  await p.click("text=Botlar bilan o'ynash"); await p.waitForSelector('.botrow');
-  await at(5);
-  await p.click('.stepper button >> nth=1').catch(() => {});
-  await at(5.8);
-  await p.click('text=Boshlash'); await p.waitForSelector('.hand .hc');
-  while ((Date.now() - t0) / 1000 < 21.5) {
-    await setCap((Date.now() - t0) / 1000);
-    if (await p.locator('.win').count()) break;
-    await myMove(p);
-    await sleep(450);
-  }
-  await at(22.5);
+  const now = () => (Date.now() - t0) / 1000;
+  const setCap = async () => { const c = [...captions].reverse().find(([s]) => now() >= s); if (c) await p.evaluate((x) => (document.getElementById('cap').textContent = x), c[1]); };
+  const at = async (sec) => { while (now() < sec) { await setCap(); await sleep(100); } };
+  await run(p, { at, now, setCap });
+  await at(total);
   const video = p.video();
   await ctx.close();
   const webm = await video.path();
-  const mp4 = path.join(OUT, 'reel-1.mp4');
+  const mp4 = path.join(OUT, `${name}.mp4`);
   execSync(`ffmpeg -y -loglevel error -i "${webm}" -vf "scale=1080:1920:flags=lanczos,fps=30" -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -movflags +faststart -an "${mp4}"`);
-  console.log('  video:', 'reel-1.mp4');
+  fs.unlinkSync(webm);
+  console.log('  video:', `${name}.mp4`);
+}
+
+// o'yinni tugaguncha / vaqt tugaguncha o'ynash (odamning yurishlari)
+async function playUntil(p, h, until, ...others) {
+  while (h.now() < until) {
+    await h.setCap();
+    if (await p.locator('.win').count()) break;
+    await myMove(p);
+    for (const o of others) await myMove(o);
+    await sleep(450);
+  }
+}
+
+const CLIPS = {
+  // 1) botlarga qarshi o'yin (1-stsenariy)
+  'reel-1': { user: 201, total: 22.5, captions: [
+    [0, "Telegram'da bepul karta o'yini 🎴"], [3.2, "Botlarga qarshi mashq qil 🤖"], [6, "Mos rang yoki raqamni tashla"],
+    [11, "+2 va +4 bilan hujum qil! ⚔️"], [16, "Oxirgi kartada «OXIRGI!» de"], [20, "Havola bio'da 👆"]],
+    run: async (p, h) => {
+      await h.at(2.6);
+      await p.click("text=Botlar bilan o'ynash"); await p.waitForSelector('.botrow');
+      await h.at(5);
+      await p.click('.stepper button >> nth=1').catch(() => {});
+      await h.at(5.8);
+      await p.click('text=Boshlash'); await p.waitForSelector('.hand .hc');
+      await playUntil(p, h, 21.5);
+    } },
+  // 2) "Ilova yo'q, o'rnatish yo'q" (5-stsenariy), qisqa
+  'reel-2-ilovasiz': { user: 202, total: 15, captions: [
+    [0, "Ilova yuklash shart emas 🙅"], [3, "Telegram ichida ochiladi 🎴"], [6, "Bepul · bir bosish"], [11, "Havola bio'da 👆"]],
+    run: async (p, h) => {
+      await h.at(2.2);
+      await p.click("text=Botlar bilan o'ynash"); await p.waitForSelector('.botrow');
+      await h.at(4.2);
+      await p.click('text=Boshlash'); await p.waitForSelector('.hand .hc');
+      await playUntil(p, h, 14);
+    } },
+  // 3) "Do'stingni xonaga chaqir" (6-stsenariy): haqiqiy xona, ikkinchi o'yinchi bilan
+  'reel-3-xona': { user: 203, total: 28, captions: [
+    [0, "Do'stlar bilan o'ynash: 10 soniya 🎴"], [3, "1. Xona yarat"], [8.5, "2. Kodni do'stingga yubor"],
+    [13.5, "3. Birga o'ynang (6 kishigacha)"], [21, "Havola bio'da 👆"]],
+    run: async (p, h) => {
+      const guest = await open(p.context().browser(), 303, 'Madina');
+      await h.at(2.5);
+      await p.click("text=Xona yaratish"); await p.waitForSelector('#rname');
+      await p.type('#rname', "Do'stlar kechasi", { delay: 70 });
+      await h.at(6);
+      await p.click('.btn.y.wide'); await p.waitForSelector('.waiting');
+      const code = ((await p.textContent('.waiting .code')) || '').trim();
+      await h.at(9);
+      await guest.click("text=Xonaga kirish"); await guest.waitForSelector('#roomcode');
+      await guest.fill('#roomcode', code); await guest.click('.codeRow .pill');   // do'st kod bilan kiradi
+      await guest.waitForSelector('.waiting');
+      await h.at(12);
+      for (let k = 0; k < 2; k++) { await p.click("text=Bot qo'shish").catch(() => {}); await h.at(h.now() + 0.7); }
+      await h.at(14);
+      await p.click('text=Boshlash'); await p.waitForSelector('.hand .hc');
+      await playUntil(p, h, 26, guest);
+      await guest.context().close();
+    } },
+};
+
+async function recordVideos(browser, only) {
+  fs.rmSync(path.join(RAW, 'video'), { recursive: true, force: true });
+  for (const [name, c] of Object.entries(CLIPS)) {
+    if (only && !name.startsWith(only)) continue;
+    console.log('  yozilmoqda:', name);
+    await recordClip(browser, name, c.user, c.captions, c.total, c.run);
+  }
 }
 
 (async () => {
@@ -235,7 +287,7 @@ async function recordReel(browser) {
   const browser = await chromium.launch();
   try {
     if (only !== 'video') { if (only !== 'compose') { console.log('Ekranlar olinmoqda…'); await captureScreens(browser); } console.log('Rasmlar yig\'ilmoqda…'); await compose(browser); }
-    if (only !== 'images' && only !== 'compose') { console.log('Reel yozilmoqda…'); await recordReel(browser); }
+    if (only !== 'images' && only !== 'compose') { console.log('Videolar yozilmoqda…'); await recordVideos(browser, process.argv[3]); }
   } finally { await browser.close(); stopServer(); }
   console.log('Tayyor:', OUT);
 })().catch((e) => { console.error('XATO', e.message); stopServer(); process.exit(1); });
