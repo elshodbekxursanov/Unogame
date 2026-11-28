@@ -268,7 +268,7 @@ async def ws_endpoint(ws: WebSocket):
         store.touch(pid, user["name"], user.get("photo"))
         room = manager.current(pid)  # sahifa qayta ochilsa yoki aloqa tiklansa, o'yinga qaytadi
         await ws.send_json({"type": "hello", "profile": store.profile(pid), "in_room": bool(room), "stats": stats(),
-                            "need_sub": await need_sub(pid)})
+                            "admin": pid.isdigit() and int(pid) in ADMIN_IDS, "need_sub": await need_sub(pid)})
         if room:
             await attach(room, pid, ws)
             await flush(room)
@@ -310,6 +310,11 @@ async def ws_endpoint(ws: WebSocket):
                     continue
                 elif t == "stats":
                     await ws.send_json({"type": "stats", "stats": stats()})
+                    continue
+                elif t == "admin_stats":   # faqat adminlarga: /start statistikasi va manbalar
+                    if pid.isdigit() and int(pid) in ADMIN_IDS:
+                        await ws.send_json({"type": "admin_stats", "stats": stats(), "starts": store.start_stats(),
+                                            "players": store.count_players(), "sources": store.source_stats(10)})
                     continue
                 elif t == "profile":
                     await ws.send_json({"type": "profile", "profile": store.profile(pid)})
