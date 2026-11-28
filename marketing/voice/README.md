@@ -34,13 +34,28 @@ Videolar tayyor (musiqa + effektlar bilan), endi ularga **gapirib aytadigan ovoz
 
 (Matnlarning mashinaga qulay shakli: `matnlar.json`. Matnni o'zgartirsangiz, vaqtlar ham mosligini tekshiring: bir jumla taxminan soniyasiga 13–15 harf tezligida o'qiladi.)
 
-## 1-yo'l: o'zingizning ovozingiz (tavsiya: bepul, ishonchli, haqiqiy)
+## 1-yo'l: o'zingizning ovozingiz (tavsiya: bepul, ishonchli, haqiqiy; montaj qilinadi)
 1. Telefonda ovoz yozgichni oching, shovqinsiz xonada yozing.
 2. Har bir videoning matnini **energiya bilan, tabassum bilan** o'qing. Ikki usul:
    - **Jumla-jumla:** har bir jumlani alohida yozing (osonroq, vaqti aniq mos tushadi). Shunda menga jumlalarni tartib bilan yuboring.
    - **Hammasi bir yozuvda:** butun matnni uzluksiz o'qing, men boshlanish vaqtini to'g'rilayman. Jumlalar orasida videodagi vaqtga yaqin pauza qiling.
 3. Yozuvlarni (m4a, mp3 yoki wav) shu suhbatga yuboring (agar yuborib bo'lmasa, repoga `marketing/voice/` papkasiga joylab ayting).
 4. Men ularni videoga mos qilib qo'shaman: musiqa siz gapirganda o'zi pasayadi, ovoz balandligi tenglashtiriladi. Natija: `assets/<nom>-ovozli.mp4`.
+
+## Ovozim yoqmaydi: montaj va tozalash
+Ovozingizni men **montaj qilaman**, bu avtomatik, har safar qo'shilganda ishlaydi:
+- **Shovqin kamaytiriladi** (fon shovqini, xona gumburlashi, kompyuter/shamol); sinovda signal/shovqin farqi taxminan 10 dB dan 25 dB gacha yaxshilandi (sun'iy signalda).
+- **Aks-sado va "bochka" tovushi** kamayadi, **so'zlar aniqroq** eshitiladi, o'tkir **"s"/"sh"** yumshatiladi.
+- **Baland va past qismlar tenglanadi**, hamma videoda ovoz balandligi bir xil bo'ladi.
+- **Boshidagi sukunat kesiladi**, jumla aniq berilgan soniyada boshlanadi.
+- Ixtiyoriy: **ovozni biroz chuqurroq yoki yuqoriroq** qilish (tezlik o'zgarmaydi, ±2–3 yarim tongacha tabiiy): `--tovush -1.5`.
+- Eshitib ko'rish uchun alohida: `python3 clean_voice.py mening_ovozim.m4a tozalangan.wav`.
+
+**Nimani qila olmayman:** ovozni boshqa odamning ovoziga aylantirib bo'lmaydi va yomon o'qishni (xato talaffuz, past energiya, tez-tez to'xtash) tuzatib bo'lmaydi. Eng yaxshi natija uchun yozishda:
+1. **Mikrofonni og'izdan ~15 sm** (tirsak uzunligining yarmi) tutib, **yumshoq xonada** yozing (shkaf oldida, yostiqlar yoki ko'rpa orasida yaxshi, bo'sh xona va devor yomon).
+2. **Shovqinni o'chiring** (televizor, shamollatgich, derazani yoping).
+3. Matnni **tabassum bilan, energiya bilan** o'qing (monoton ovoz hamma narsadan ko'ra yomon eshitiladi). Har jumlani 2–3 marta yozing, eng yaxshisini yuboring.
+4. Telefon ovoz yozgichda yozing (video kamera rejimi emas), balandligi o'rtacha bo'lsin (juda baland bo'lib "chirillamasin").
 
 ## 2-yo'l: sun'iy o'zbekcha ovoz (vidIQ orqali)
 vidIQ'da o'zbekcha ovozlar bor: **Asilbek (reklama uchun)**, Davronbek (jurnalist), Sarhad (rivoyatchi), Javohir. Hamma uch videoning matni (jami ~570 belgi) **bitta so'rov**da yuboriladi: narxi 28 kreditgacha (1000 belgigacha).

@@ -13,6 +13,8 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from voice_fx import chain  # noqa: E402
 
 
 def probe(path):
@@ -28,6 +30,8 @@ def main():
     ap.add_argument("--butun", help="hamma matn bitta uzluksiz ovoz fayli")
     ap.add_argument("--boshlanish", type=float, default=0.5, help="--butun uchun: ovoz boshlanadigan soniya (standart 0.5)")
     ap.add_argument("--musiqa", type=float, default=0.75, help="musiqa balandligi 0..1 (standart 0.75)")
+    ap.add_argument("--tovush", type=float, default=0.0, help="ovoz balandligi, yarim tonda (manfiy = chuqurroq, masalan -1.5)")
+    ap.add_argument("--tozalamasdan", action="store_true", help="ovozni tozalash/yaxshilashni o'chirish")
     a = ap.parse_args()
 
     video = os.path.join(HERE, "assets", f"{a.nom}.mp4")
@@ -52,7 +56,7 @@ def main():
     parts = []
     for i, (_, start) in enumerate(voices, 1):
         ms = int(start * 1000)
-        parts.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=mono,adelay={ms}|{ms}[v{i}]")
+        parts.append(f"[{i}:a]{chain(polish=not a.tozalamasdan, pitch=a.tovush)},adelay={ms}|{ms}[v{i}]")
     vlabels = "".join(f"[v{i}]" for i in range(1, len(voices) + 1))
     # ovoz yo'lini video oxirigacha sukut bilan to'ldiramiz (aks holda musiqa ovoz tugagach to'xtab qoladi)
     parts.append(f"{vlabels}amix=inputs={len(voices)}:normalize=0:duration=longest,loudnorm=I=-14:TP=-2:LRA=7,"
