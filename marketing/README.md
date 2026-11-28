@@ -21,7 +21,7 @@ Bu papkada botni Instagram, TikTok va YouTube orqali targ'ib qilish uchun hamma 
 | `reel-2-ilovasiz.mp4` | ~15 s | «Ilova yuklash shart emas», bir bosishda o'yin | 5 |
 | `reel-3-xona.mp4` | ~30 s | Xona yaratish → kod → do'st kiradi → birga o'ynash | 6 |
 
-**Joylashdan oldin:** videoga musiqa/ovoz qo'shing (Instagram, TikTok yoki CapCut ichidagi litsenziyali musiqa; sizning o'z ovozingiz yanada yaxshi) va o'z sarlavhangizni xohlasangiz o'zgartiring. Videolar ovozsiz yaratilgan va ekrandagi matnlar (sarlavhalar) ichiga o'rnatilgan.
+**Ovoz:** videolarda tayyor musiqa va ovoz effektlari bor (karta tashlash, sarlavha o'zgarishi, g'alaba). Musiqani men o'zim yaratganman, shuning uchun mualliflik huquqi muammosi yo'q. Xohlasangiz, Instagram/TikTok ichida trend musiqa qo'shib, bizning musiqani o'chirib qo'yishingiz mumkin. Ekrandagi sarlavhalar videoning ichiga o'rnatilgan. Yangi musiqa uslubi uchun `make_audio.py` ni o'zgartiring.
 **Eng yaxshi usul:** bu videolar tezkor boshlanish uchun. Vaqt bo'lsa, o'zingiz telefonda o'yinni yozing (haqiqiy reaksiya va ovoz bilan), bu odatda yaxshiroq ishlaydi.
 **Yangi video yaratish:** `make_assets.js` dagi `CLIPS` ro'yxatiga yangi element qo'shing (sarlavhalar jadvali + harakatlar), so'ng `node make_assets.js video` (yoki faqat bittasi: `node make_assets.js video reel-2`).
 
@@ -44,7 +44,7 @@ node make_assets.js            # hammasi (ekranlar + rasmlar + reel), ~4 daqiqa
 node make_assets.js compose    # faqat rasmlarni qayta yig'ish (tezkor, matnlarni o'zgartirganda)
 node make_assets.js video      # faqat reel
 ```
-Talab: Node.js + Playwright, ffmpeg, backend uchun Python muhiti (`VENV=/yo'l/venv`).
+Talab: Node.js + Playwright, ffmpeg, Python (numpy), backend uchun Python muhiti (`VENV=/yo'l/venv`).
 Eng yaxshi sifat uchun reelni telefondan ekranni yozib olish (screen recording) bilan ham tayyorlang: `assets/reel-1.mp4` tezkor boshlanish uchun.
 
 > Eslatma: bu hujjatlardagi raqamlar va maqsadlar **taxminiy boshlang'ich yo'nalishlar**, natija kafolati emas.

@@ -17,6 +17,8 @@ fs.mkdirSync(RAW, { recursive: true });
 // ---------- server (sinov rejimi, tez botlar) ----------
 let srv;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let EV = null;   // video yozilayotganda: ovoz effektlari uchun voqealar
+const logEv = (kind) => { if (EV) EV.push({ e: Date.now() / 1000, kind }); };
 async function startServer() {
   try { execSync('pkill -f "uvicorn app:app"'); } catch {}
   await sleep(1000);
@@ -36,10 +38,10 @@ async function myMove(p) {
   if (!info.includes('Sizning') && !info.includes('Tortilgan')) return info;
   const ok = p.locator('.hand .hc .ucard.can');
   if (await ok.count()) {
-    await ok.first().click({ timeout: 1500 }).catch(() => {});
+    await ok.first().click({ timeout: 1500 }).then(() => logEv('card')).catch(() => {});
     if (await p.locator('.picker').count()) await p.locator('.pick').first().click().catch(() => {});
-  } else if (info.includes('Tortilgan')) await p.click("text=O'tkazish", { timeout: 1500 }).catch(() => {});
-  else await p.click('.stack', { timeout: 1500, force: true }).catch(() => {});
+  } else if (info.includes('Tortilgan')) await p.click("text=O'tkazish", { timeout: 1500 }).then(() => logEv('card')).catch(() => {});
+  else await p.click('.stack', { timeout: 1500, force: true }).then(() => logEv('card')).catch(() => {});
   if (await p.locator('.catch').count()) await p.click('.catch', { force: true, timeout: 800 }).catch(() => {});
   return info;
 }
@@ -186,9 +188,26 @@ async function compose(browser) {
 
 // ---------- 3-bosqich: videolar (har biri: sarlavhalar jadvali + harakatlar) ----------
 async function recordClip(browser, name, userId, captions, total, run) {
-  const dir = path.join(RAW, 'video'); fs.mkdirSync(dir, { recursive: true });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 693 }, deviceScaleFactor: 2, recordVideo: { dir, size: { width: 780, height: 1386 } } });
+  // 405x720 CSS piksel x 2.667 = aniq 1080x1920. Playwright'ning o'z video yozuvi kadrni kattalashtirmaydi,
+  // shuning uchun to'g'ridan-to'g'ri CDP screencast bilan to'liq o'lchamdagi kadrlar olinadi.
+  const ctx = await browser.newContext({ viewport: { width: 405, height: 720 }, deviceScaleFactor: 1080 / 405 });
   const p = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(p);
+  const fdir = path.join(RAW, 'frames', name);
+  fs.rmSync(fdir, { recursive: true, force: true }); fs.mkdirSync(fdir, { recursive: true });
+  const frames = [];
+  cdp.on('Page.screencastFrame', (f) => {
+    const t = f.metadata.timestamp;
+    if (!frames.length || t - frames[frames.length - 1].t >= 0.033) {   // eng ko'pi 30 kadr/s
+      const file = path.join(fdir, `f${String(frames.length).padStart(6, '0')}.jpg`);
+      fs.writeFileSync(file, Buffer.from(f.data, 'base64'));
+      frames.push({ t, file });
+    }
+    cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+  });
+  EV = [];
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: 1080, maxHeight: 1920, everyNthFrame: 1 });
+  const t0 = Date.now();
   await p.goto(`http://localhost:${PORT}/?dev=1&id=${userId}&name=Aziz`);
   await p.waitForSelector('.home', { timeout: 10000 });
   await p.evaluate(() => {   // sarlavha: yuqorida, videoning ichida
@@ -197,26 +216,48 @@ async function recordClip(browser, name, userId, captions, total, run) {
     d.style.cssText = 'position:fixed;top:6px;left:10px;right:10px;z-index:99999;text-align:center;font:900 19px Inter,Arial;color:#fff;background:rgba(18,6,43,.82);border:2px solid #b97bff;border-radius:14px;padding:8px 10px;text-shadow:0 2px 0 #000;pointer-events:none;white-space:nowrap;overflow:hidden';
     document.body.appendChild(d);
   });
-  const t0 = Date.now();
   const now = () => (Date.now() - t0) / 1000;
-  const setCap = async () => { const c = [...captions].reverse().find(([s]) => now() >= s); if (c) await p.evaluate((x) => (document.getElementById('cap').textContent = x), c[1]); };
+  let lastCap = null;
+  const setCap = async () => {
+    const c = [...captions].reverse().find(([sec]) => now() >= sec);
+    if (c && c[1] !== lastCap) { lastCap = c[1]; logEv('cap'); await p.evaluate((x) => (document.getElementById('cap').textContent = x), c[1]); }
+  };
   const at = async (sec) => { while (now() < sec) { await setCap(); await sleep(100); } };
   await run(p, { at, now, setCap });
   await at(total);
-  const video = p.video();
+  await cdp.send('Page.stopScreencast');
   await ctx.close();
-  const webm = await video.path();
+
+  // kadrlar -> video (o'zgaruvchan kadr tezligi -> 30 fps)
+  const base = frames[0].t;
+  const lines = [];
+  frames.forEach((f, i) => {
+    const d = i + 1 < frames.length ? frames[i + 1].t - f.t : 0.2;
+    lines.push(`file '${f.file}'`, `duration ${Math.max(d, 0.001).toFixed(4)}`);
+  });
+  lines.push(`file '${frames[frames.length - 1].file}'`);
+  const list = path.join(fdir, 'list.txt'); fs.writeFileSync(list, lines.join('\n'));
+  const silent = path.join(fdir, 'silent.mp4');
+  execSync(`ffmpeg -y -loglevel error -f concat -safe 0 -i "${list}" -vf "fps=30,scale=1080:1920:flags=lanczos,format=yuv420p" -c:v libx264 -preset medium -crf 18 -an "${silent}"`);
+  const dur = parseFloat(execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 "${silent}"`).toString());
+
+  // ovoz: musiqa + voqealarga mos effektlar
+  const evFile = path.join(fdir, 'events.json');
+  fs.writeFileSync(evFile, JSON.stringify(EV.map((x) => ({ t: x.e - base, kind: x.kind }))));
+  const wav = path.join(fdir, 'audio.wav');
+  execSync(`python3 "${path.join(__dirname, 'make_audio.py')}" "${evFile}" ${dur.toFixed(2)} "${wav}"`);
   const mp4 = path.join(OUT, `${name}.mp4`);
-  execSync(`ffmpeg -y -loglevel error -i "${webm}" -vf "scale=1080:1920:flags=lanczos,fps=30" -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -movflags +faststart -an "${mp4}"`);
-  fs.unlinkSync(webm);
-  console.log('  video:', `${name}.mp4`);
+  execSync(`ffmpeg -y -loglevel error -i "${silent}" -i "${wav}" -c:v libx264 -preset medium -crf 18 -movflags +faststart -af "loudnorm=I=-16:TP=-2.5:LRA=11" -c:a aac -b:a 160k -ar 44100 -shortest "${mp4}"`);
+  EV = null;
+  fs.rmSync(fdir, { recursive: true, force: true });
+  console.log('  video:', `${name}.mp4 (${dur.toFixed(1)} s, ${frames.length} kadr, ovoz bilan)`);
 }
 
 // o'yinni tugaguncha / vaqt tugaguncha o'ynash (odamning yurishlari)
 async function playUntil(p, h, until, ...others) {
   while (h.now() < until) {
     await h.setCap();
-    if (await p.locator('.win').count()) break;
+    if (await p.locator('.win').count()) { logEv('win'); break; }
     await myMove(p);
     for (const o of others) await myMove(o);
     await sleep(450);
@@ -249,8 +290,8 @@ const CLIPS = {
     } },
   // 3) "Do'stingni xonaga chaqir" (6-stsenariy): haqiqiy xona, ikkinchi o'yinchi bilan
   'reel-3-xona': { user: 203, total: 28, captions: [
-    [0, "Do'stlar bilan o'ynash: 10 soniya 🎴"], [3, "1. Xona yarat"], [8.5, "2. Kodni do'stingga yubor"],
-    [13.5, "3. Birga o'ynang (6 kishigacha)"], [21, "Havola bio'da 👆"]],
+    [0, "Do'stlar bilan o'ynash: 10 soniya 🎴"], [2.4, "1. Xona yarat"], [6.2, "2. Kodni do'stingga yubor"],
+    [10, "3. Do'sting kod bilan kiradi"], [14.5, "Birga o'ynang (6 kishigacha)"], [22, "Havola bio'da 👆"]],
     run: async (p, h) => {
       const guest = await open(p.context().browser(), 303, 'Madina');
       await h.at(2.5);
