@@ -26,7 +26,7 @@ def test_texts_cover_commands_and_rules():
 
 import asyncio  # noqa: E402
 
-from uno.subs import Channel, Subscriptions  # noqa: E402
+from uno.subs import Channel, Subscriptions, parse_channels  # noqa: E402
 
 
 class FakeMsg:
