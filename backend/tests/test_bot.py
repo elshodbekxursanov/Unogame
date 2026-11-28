@@ -241,3 +241,28 @@ def test_link_sent_as_plain_text_gets_a_ready_command_for_admin_only():
     m = TextMsg(99, "https://t.me/KOSMOS_Akkount_savdo")      # admin emas: oddiy javob
     asyncio.run(bot.link_message(m, admins={1}, subs=s))
     assert "/kanal_qosh" not in last(m) and "tugmani" in last(m)
+
+
+def test_tekshir_shows_member_not_member_and_errors_to_admin_only():
+    async def get(chat, uid):
+        if chat == "@kanal_err":
+            raise RuntimeError("Bad Request: member list is inaccessible")
+        return {1: "creator", 2: "member"}.get(uid, "left")
+    s = Subscriptions(parse_channels("@kanal_a,@kanal_err"), get)
+    m = FakeMsg(1)
+    asyncio.run(bot.check_user(m, cmd("tekshir", "99"), subs=s, admins={1}))
+    t = last(m)
+    assert "<code>99</code>" in t and "left" in t and "to'siladi" in t
+    assert "XATO" in t and "member list is inaccessible" in t
+    m = FakeMsg(1)
+    asyncio.run(bot.check_user(m, cmd("tekshir", "2"), subs=s, admins={1}))
+    assert "member" in last(m) and "o'tkaziladi" in last(m)
+    m = FakeMsg(1)
+    asyncio.run(bot.check_user(m, cmd("tekshir", None), subs=s, admins={1}))      # o'zi
+    assert "<code>1</code>" in last(m) and "creator" in last(m)
+    m = FakeMsg(5)
+    asyncio.run(bot.check_user(m, cmd("tekshir", "2"), subs=s, admins={1}))
+    assert "faqat admin" in last(m)
+    m = FakeMsg(1)
+    asyncio.run(bot.check_user(m, cmd("tekshir", "2"), subs=Subscriptions([], None), admins={1}))
+    assert "o'chiq" in last(m)

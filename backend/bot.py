@@ -7,7 +7,7 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
                            MenuButtonWebApp, Message, WebAppInfo)
 
-from uno.subs import Channel, parse_channels
+from uno.subs import MEMBER_STATUSES, Channel, parse_channels
 
 log = logging.getLogger("uno.bot")
 MAX_CHANNELS = 5
@@ -132,6 +132,7 @@ ADMIN_HELP = (
     "/kanallar: majburiy obuna kanallari\n"
     "/kanal_qosh <code>@kanal</code>: kanal qo'shish (yopiq kanal: <code>/kanal_qosh -100123… https://t.me/+havola</code>)\n"
     "/kanal_ochir <code>@kanal</code> yoki tartib raqami: o'chirish\n"
+    "/tekshir <code>ID</code>: shu foydalanuvchi kanallarga obuna ekanini tekshirish (ID'ni u botga /id yozib bilib beradi)\n"
     "/admin: shu panel\n\n"
     "Muhim: bot kanalda <b>administrator</b> bo'lishi shart. Kanal ID'sini bilish uchun kanaldan biror postni shu botga yo'llang (forward)."
 )
@@ -183,6 +184,31 @@ async def admin_panel(msg: Message, subs=None, store=None, admins=None, stats=No
 async def channels_list(msg: Message, subs=None, admins=None):
     if await admin_only(msg, admins):
         await msg.answer(channels_text(subs), parse_mode="HTML", disable_web_page_preview=True)
+
+
+@dp.message(Command("tekshir"))
+async def check_user(msg: Message, command: CommandObject, subs=None, admins=None):
+    """Diagnostika: berilgan foydalanuvchi har bir kanalda qanday holatda ekanini ko'rsatadi."""
+    if not await admin_only(msg, admins):
+        return
+    arg = (command.args or "").strip()
+    uid = int(arg) if arg.isdigit() else msg.from_user.id
+    lines = [f"🔎 Foydalanuvchi <code>{uid}</code>"]
+    if not subs or not subs.channels:
+        lines.append("Majburiy obuna o'chiq: ro'yxatda kanal yo'q (/kanal_qosh).")
+    elif subs.get_member is None:
+        lines.append("Tekshirib bo'lmaydi: server BOT_TOKEN siz ishga tushgan.")
+    else:
+        for ch in subs.channels:
+            try:
+                st = await subs.get_member(ch.chat, uid)
+                ok = st in MEMBER_STATUSES
+                lines.append(f"{ch.name}: <b>{st}</b> → " + ("obuna ✅ (o'tkaziladi)" if ok else "obuna emas ❌ (to'siladi)"))
+            except Exception as e:
+                lines.append(f"{ch.name}: ⚠️ XATO: {str(e)[:150]}\n(shu sababli bu kanal bo'yicha hamma o'tkaziladi; botni kanalda admin qiling)")
+    if not arg:
+        lines.append("\nBoshqa odamni tekshirish: <code>/tekshir ID</code>")
+    await msg.answer("\n".join(lines), parse_mode="HTML", disable_web_page_preview=True)
 
 
 @dp.message(Command("kanal_qosh"))
