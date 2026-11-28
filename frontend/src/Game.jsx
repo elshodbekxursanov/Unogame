@@ -48,7 +48,7 @@ export default function Game({ state, send }) {
     if (dealt === null) return;
     const need = state.players.length * 7;
     if (dealt >= need) { setDealt(null); return; }
-    const t = setTimeout(() => { sfx.play(); setDealt(dealt + 1); }, 16 + Math.random() * 34);
+    const t = setTimeout(() => { sfx.play(); setDealt(dealt + 1); }, 6 + Math.random() * 20);
     return () => clearTimeout(t);
   }, [dealt]); // eslint-disable-line
   const dealing = dealt !== null;
