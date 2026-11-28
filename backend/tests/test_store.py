@@ -182,3 +182,14 @@ def test_delete_player_removes_profile_and_attribution_and_unlinks_referrals():
     assert s.settle_referral("c") is None
     assert s.delete_player("a") is False                       # ikkinchi marta: topilmadi
     assert s.delete_player("b") is True and s.source_stats() == []
+
+
+def test_start_stats():
+    from uno.store import Store
+    s = Store(":memory:")
+    assert s.record_start("1", now=1_000_000) is True
+    assert s.record_start("1", now=1_000_100) is False     # takroriy /start yangi odam emas
+    assert s.record_start("2", now=1_000_000 - 10 * 86400) is True
+    s.touch("1", "Ali")
+    st = s.start_stats(now=1_000_200)
+    assert st["total"] == 2 and st["week"] == 1 and st["opened"] == 1 and st["played"] == 0

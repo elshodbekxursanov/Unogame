@@ -1,5 +1,6 @@
 """O'yinchilar statistikasi (SQLite): g'alabalar, seriya, tanga, daraja."""
 import os
+import time
 import sqlite3
 import threading
 from pathlib import Path
@@ -34,6 +35,8 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             # qaysi manbadan (reklama) yoki qaysi do'st taklifi bilan kelgan: birinchi marta kirgandagina yoziladi
             self.db.execute("CREATE TABLE IF NOT EXISTS attribution(user_id TEXT PRIMARY KEY, source TEXT, referrer TEXT, paid INTEGER NOT NULL DEFAULT 0)")
+            # /start bosgan har bir odam (Mini App'ni ochmasa ham): birinchi va oxirgi marta, necha marta
+            self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
             for col in ("bot_games", "bot_wins"):
@@ -66,6 +69,30 @@ class Store:
                                   (user_id, source, referrer))
             self.db.commit()
             return cur.rowcount == 1
+
+    def record_start(self, user_id: str, now: int | None = None) -> bool:
+        """/start bosilganini yozadi. Yangi odam bo'lsa True."""
+        now = int(now if now is not None else time.time())
+        with self.lock:
+            cur = self.db.execute("INSERT OR IGNORE INTO starts(user_id, first_at, last_at) VALUES(?,?,?)", (user_id, now, now))
+            if cur.rowcount == 0:
+                self.db.execute("UPDATE starts SET last_at=?, n=n+1 WHERE user_id=?", (now, user_id))
+            self.db.commit()
+            return cur.rowcount == 1
+
+    def start_stats(self, now: int | None = None) -> dict:
+        """/start statistikasi: jami, bugun, 7 kun, Mini App ochganlar va o'ynaganlar."""
+        now = int(now if now is not None else time.time())
+        day = now - now % 86400   # UTC kun boshi
+        with self.lock:
+            q = lambda sql, *a: self.db.execute(sql, a).fetchone()[0]
+            return {
+                "total": q("SELECT COUNT(*) FROM starts"),
+                "today": q("SELECT COUNT(*) FROM starts WHERE first_at >= ?", day),
+                "week": q("SELECT COUNT(*) FROM starts WHERE first_at >= ?", now - 7 * 86400),
+                "opened": q("SELECT COUNT(*) FROM starts s JOIN players p ON p.id = s.user_id"),
+                "played": q("SELECT COUNT(*) FROM starts s JOIN players p ON p.id = s.user_id WHERE p.games + p.bot_games > 0"),
+            }
 
     def source_stats(self, limit: int = 10) -> list[dict]:
         """Manbalar bo'yicha: nechta odam kirgan va nechtasi kamida bir o'yin o'ynagan."""

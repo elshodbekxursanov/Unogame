@@ -120,6 +120,8 @@ def parse_start(args: str | None):
 @dp.message(CommandStart())
 async def start(msg: Message, command: CommandObject, subs=None, store=None):
     room, source, referrer = parse_start(command.args)
+    if store and msg.from_user:
+        store.record_start(str(msg.from_user.id))   # /start statistikasi
     if store and msg.from_user:  # obunadan oldin yozamiz: obuna bo'lgach manba yo'qolmasin
         store.attribute(str(msg.from_user.id), source, referrer)
     if await blocked(msg, subs, room or ""):
@@ -214,10 +216,13 @@ async def admin_panel(msg: Message, subs=None, store=None, admins=None, stats=No
     s = stats() if stats else {}
     total = store.count_players() if store else "?"
     src = store.source_stats(8) if store else []
+    st = store.start_stats() if store else None
+    st_text = (f"▶️ /start bosganlar: <b>{st['total']}</b> (bugun +{st['today']}, 7 kunda +{st['week']})\n"
+               f"📱 Mini App'ni ochgan: <b>{st['opened']}</b> · o'ynagan: <b>{st['played']}</b>\n") if st else ""
     src_text = ("📈 Manbalar (kirgan / o'ynagan):\n" + "\n".join(f"• {r['source']}: {r['users']} / {r['played']}" for r in src) + "\n\n") if src else ""
     await msg.answer(
         "<b>👑 Admin paneli</b>\n"
-        f"Jami foydalanuvchilar: <b>{total}</b>\n"
+        f"Jami foydalanuvchilar: <b>{total}</b>\n{st_text}"
         f"Hozir onlayn: <b>{s.get('online', '?')}</b> · o'yinda: <b>{s.get('playing', '?')}</b> · "
         f"ochiq xonalar: <b>{s.get('open_rooms', '?')}</b>\n\n{src_text}{channels_text(subs)}\n\n{ADMIN_HELP}",
         parse_mode="HTML", disable_web_page_preview=True)
