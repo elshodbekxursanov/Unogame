@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 dist-offline/
 backend/data/
+marketing/assets/raw/

@@ -29,6 +29,7 @@ BOT_DELAY = tuple(float(x) for x in os.getenv("BOT_DELAY", "0.9,1.6").split(",")
 BACKUP_HOURS = float(os.getenv("BACKUP_HOURS", "6"))               # 0 bo'lsa, zaxira nusxa o'chiriladi
 BACKUP_KEEP = int(os.getenv("BACKUP_KEEP", "20"))
 MAX_MSG_BYTES = 4096
+RATE_LIMIT = (20.0, 40.0)  # bitta ulanish: sekundiga xabar, bir zumda ruxsat etilgan eng ko'pi
 manager = RoomManager()
 store = Store()
 tgbot = None  # Telegram Bot API (obunani tekshirish uchun), lifespan'da yaratiladi
@@ -183,15 +184,36 @@ async def _watch(room, delay):
 
 
 def finish(room):
-    """O'yin tugaganda natijani bir marta statistikaga yozadi (faqat odamlar)."""
+    """O'yin tugaganda natijani bir marta statistikaga yozadi (faqat odamlar). Taklif mukofotlari ro'yxatini qaytaradi."""
     g = room.game
     if not g or not g.winner or room.recorded:
-        return
+        return []
     room.recorded = True
     humans = [p for p in g.players if p not in room.bots]
     away = [p for p in humans if p in room.away and p != g.winner]
     players = [p for p in humans if p not in away]
     room.rewards = store.record_game(g.winner, players, away, vs_bots=bool(room.bots))
+    notes = []
+    for pid in players:  # do'st taklifi bilan kelgan odam birinchi o'yinini tugatdi: mukofot
+        bonus = store.settle_referral(pid)
+        if bonus:
+            room.rewards[pid]["bonus"] = bonus["coins_invited"]
+            notes.append(bonus)
+    return notes
+
+
+bg_tasks: set = set()
+
+
+async def notify_referrer(note: dict):
+    """Do'sti birinchi o'yinini tugatganda taklif qilganga botdan xabar (muvaffaqiyatsiz bo'lsa, jim)."""
+    if not tgbot or not str(note["referrer"]).isdigit():
+        return
+    try:
+        await tgbot.send_message(int(note["referrer"]),
+                                 f"🎁 Do'stingiz o'yin o'ynadi! Sizga +{note['coins_referrer']} 🪙 tanga qo'shildi.")
+    except Exception:
+        log.info("taklif xabari yuborilmadi: %s", note["referrer"])
 
 
 async def flush(room=None):
@@ -200,7 +222,10 @@ async def flush(room=None):
     if room is not None and room.code in manager.rooms and room not in rooms:
         rooms.append(room)
     for r in rooms:
-        finish(r)
+        for note in finish(r):
+            task = asyncio.create_task(notify_referrer(note))
+            bg_tasks.add(task)
+            task.add_done_callback(bg_tasks.discard)
         await broadcast(r)
         schedule(r)
 
@@ -226,7 +251,7 @@ async def ws_endpoint(ws: WebSocket):
     room = None
     user = None
     counted = False
-    bucket = Bucket()
+    bucket = Bucket(*RATE_LIMIT)
     try:
         text = await ws.receive_text()
         try:

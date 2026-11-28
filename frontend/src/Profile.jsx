@@ -1,4 +1,5 @@
 import { Avatar, BOT, TopBar, XpBar, shareLink } from "./ui.jsx";
+import { BRAND } from "./brand.js";
 
 export default function Profile({ profile: p, go }) {
   return (
@@ -22,7 +23,11 @@ export default function Profile({ profile: p, go }) {
       <div className="rows">
         <button className="panel row" onClick={() => go("rank")}><span>🏆 Reyting</span><i>›</i></button>
         <button className="panel row" onClick={() => go("settings")}><span>⚙️ Sozlamalar</span><i>›</i></button>
-        {BOT && <button className="panel row" onClick={() => shareLink("UNO o'ynaymiz! Kiring:")}><span>📨 Do'stlarni taklif qilish</span><i>›</i></button>}
+        {BOT && (
+          <button className="panel row" onClick={() => shareLink(`${BRAND.name} o'ynaymiz! Kiring, birinchi o'yinda bonus olasiz:`, `ref_${p?.id}`)}>
+            <span>📨 Do'stni taklif qil<small className="sub"> +200 🪙 har biri uchun{p?.referrals ? ` · taklif qilinganlar: ${p.referrals}` : ""}</small></span><i>›</i>
+          </button>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BRAND } from "./brand.js";
 
 const tg = window.Telegram?.WebApp;
 const COLORS = ["#8e24aa", "#00897b", "#f4511e", "#3949ab", "#c79100", "#d81b60", "#0288d1", "#6d4c41"];
@@ -16,14 +17,23 @@ export function Avatar({ p, size = 48, className = "", style }) {
 }
 
 export function Logo({ size = 220 }) {
+  const fan = [["#d81b10", -24], ["#f7c600", 0], ["#0a63b8", 24]];
   return (
-    <svg viewBox="0 0 300 180" width={size} style={{ display: "block", filter: "drop-shadow(0 8px 14px rgba(0,0,0,.55))" }}>
-      <g transform="rotate(-12 150 90)">
-        <ellipse cx="150" cy="90" rx="138" ry="72" fill="#d81b10" stroke="#fff" strokeWidth="9" />
-        <ellipse cx="150" cy="90" rx="124" ry="58" fill="none" stroke="#ff8a65" strokeOpacity=".5" strokeWidth="3" />
-        <text x="150" y="92" textAnchor="middle" dominantBaseline="central" fontSize="104" fontWeight="900" fontStyle="italic"
-              fontFamily="'Arial Black', Arial, sans-serif" fill="#ffd600" stroke="#1b0a5a" strokeWidth="12" paintOrder="stroke" letterSpacing="2">UNO</text>
+    <svg viewBox="0 0 300 190" width={size} style={{ display: "block", filter: "drop-shadow(0 8px 14px rgba(0,0,0,.55))" }} role="img" aria-label={BRAND.name}>
+      <g transform="translate(150 78)">
+        {fan.map(([c, r]) => (
+          <g key={c} transform={`rotate(${r} 0 44)`}>
+            <rect x="-34" y="-58" width="68" height="96" rx="9" fill="#fff" />
+            <rect x="-29" y="-53" width="58" height="86" rx="6" fill={c} />
+            <circle cx="0" cy="-10" r="19" fill="#fff" />
+            <text x="0" y="-9" textAnchor="middle" dominantBaseline="central" fontSize="22" fontWeight="900" fill={c} fontFamily="Arial Black, Arial, sans-serif">★</text>
+          </g>
+        ))}
       </g>
+      <text x="150" y="150" textAnchor="middle" fontSize="58" fontWeight="900" fontFamily="'Arial Black', Arial, sans-serif"
+            fill="#fff" stroke="#2a0f5e" strokeWidth="11" paintOrder="stroke" letterSpacing="3">{BRAND.word}</text>
+      <text x="150" y="181" textAnchor="middle" fontSize="26" fontWeight="900" fontFamily="'Arial Black', Arial, sans-serif"
+            fill="#ffd84a" stroke="#2a0f5e" strokeWidth="8" paintOrder="stroke" letterSpacing="12">{BRAND.sub}</text>
     </svg>
   );
 }
@@ -46,6 +56,7 @@ export function XpBar({ profile }) {
 export const BOT = import.meta.env.VITE_BOT_USERNAME;
 
 export function shareLink(text, code) {
+  // code: xona kodi yoki "ref_<id>" kabi start parametri
   if (!BOT) return;
   const url = `https://t.me/${BOT}${code ? `?start=${code}` : ""}`;
   const link = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;

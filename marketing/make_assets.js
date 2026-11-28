@@ -1,0 +1,241 @@
+// Reklama rasm va videolarini yaratadi (haqiqiy o'yindan olingan ekranlar asosida).
+//   cd marketing && node make_assets.js
+// Talab: Playwright, ffmpeg, backend uchun Python venv (VENV=/yo'l/venv, standart /tmp/venv).
+// Natija: marketing/assets/*.png va reel-1.mp4
+const { chromium } = require('playwright');
+const { spawn, execSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const OUT = path.join(__dirname, 'assets');
+const RAW = path.join(OUT, 'raw');
+const VENV = process.env.VENV || '/tmp/venv';
+const PORT = 8000;
+fs.mkdirSync(RAW, { recursive: true });
+
+// ---------- server (sinov rejimi, tez botlar) ----------
+let srv;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function startServer() {
+  try { execSync('pkill -f "uvicorn app:app"'); } catch {}
+  await sleep(1000);
+  try { fs.unlinkSync('/tmp/mk-assets.db'); } catch {}
+  srv = spawn(`${VENV}/bin/uvicorn`, ['app:app', '--port', String(PORT)], {
+    cwd: path.join(ROOT, 'backend'),
+    env: { ...process.env, DEV: '1', DB_PATH: '/tmp/mk-assets.db', BOT_DELAY: '0.6,1.0', BACKUP_HOURS: '0', BOT_TOKEN: '' },
+    stdio: 'ignore',
+  });
+  await sleep(3000);
+}
+const stopServer = () => { try { execSync('pkill -f "uvicorn app:app"'); } catch {} };
+
+// ---------- o'yinda yurish (birinchi mos karta, bo'lmasa olish) ----------
+async function myMove(p) {
+  const info = (await p.textContent('.info').catch(() => '')) || '';
+  if (!info.includes('Sizning') && !info.includes('Tortilgan')) return info;
+  const ok = p.locator('.hand .hc .ucard.can');
+  if (await ok.count()) {
+    await ok.first().click({ timeout: 1500 }).catch(() => {});
+    if (await p.locator('.picker').count()) await p.locator('.pick').first().click().catch(() => {});
+  } else if (info.includes('Tortilgan')) await p.click("text=O'tkazish", { timeout: 1500 }).catch(() => {});
+  else await p.click('.stack', { timeout: 1500, force: true }).catch(() => {});
+  if (await p.locator('.catch').count()) await p.click('.catch', { force: true, timeout: 800 }).catch(() => {});
+  return info;
+}
+async function open(browser, id, name, opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, ...opts });
+  const p = await ctx.newPage();
+  await p.goto(`http://localhost:${PORT}/?dev=1&id=${id}&name=${encodeURIComponent(name)}`);
+  await p.waitForSelector('.home', { timeout: 10000 });
+  return p;
+}
+
+// ---------- 1-bosqich: xom ekranlar ----------
+async function captureScreens(browser) {
+  let p = await open(browser, 101, 'Jasur');
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: `${RAW}/home.png` });
+  await p.click("text=Botlar bilan o'ynash"); await p.waitForSelector('.botrow');
+  await p.click('.stepper button >> nth=1'); await p.click('.stepper button >> nth=1');   // 5 ta bot
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: `${RAW}/bots.png` });
+  await p.click('text=Boshlash'); await p.waitForSelector('.hand .hc');
+  // hand serni to'ldirish: bir necha yurishdan keyin, navbat bizda bo'lganda
+  let moves = 0;
+  for (let i = 0; i < 200 && moves < 5; i++) { const info = await myMove(p); if (info.includes('Sizning')) moves++; await p.waitForTimeout(350); }
+  for (let i = 0; i < 100; i++) { const info = (await p.textContent('.info')) || ''; if (info.includes('Sizning') && await p.locator('.hand .hc .ucard.can').count() > 1) break; await p.waitForTimeout(300); }
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: `${RAW}/game.png` });
+  await p.close();
+
+  // g'alaba oynasi: 1 bot bilan, yutguncha
+  p = await open(browser, 102, 'Dilnoza');
+  for (let game = 0; game < 6; game++) {
+    await p.click("text=Botlar bilan o'ynash"); await p.waitForSelector('.botrow');
+    const minus = p.locator('.stepper button >> nth=0');
+    for (let k = 0; k < 6 && (await minus.isEnabled()); k++) await minus.click();   // 1 bot
+    await p.click('text=Boshlash'); await p.waitForSelector('.hand .hc');
+    for (let i = 0; i < 1500; i++) { if (await p.locator('.win').count()) break; await myMove(p); await p.waitForTimeout(250); }
+    await p.waitForSelector('.win');
+    if (((await p.textContent('.ribbon')) || '').includes('YUTDINGIZ')) { await p.waitForTimeout(500); await p.screenshot({ path: `${RAW}/win.png` }); break; }
+    await p.click('text=Bosh sahifa'); await p.waitForSelector('.home');
+  }
+  await p.close();
+}
+
+// ---------- 2-bosqich: rasmlarni yig'ish (HTML shablon) ----------
+const logoSvg = (w) => `<svg viewBox="0 0 300 190" width="${w}" style="display:block;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))">
+  <g transform="translate(150 78)">${[['#d81b10', -24], ['#f7c600', 0], ['#0a63b8', 24]].map(([c, r]) => `<g transform="rotate(${r} 0 44)"><rect x="-34" y="-58" width="68" height="96" rx="9" fill="#fff"/><rect x="-29" y="-53" width="58" height="86" rx="6" fill="${c}"/><circle cx="0" cy="-10" r="19" fill="#fff"/><text x="0" y="-9" text-anchor="middle" dominant-baseline="central" font-size="22" font-weight="900" fill="${c}">★</text></g>`).join('')}</g>
+  <text x="150" y="150" text-anchor="middle" font-size="58" font-weight="900" font-family="Inter,Arial Black,Arial" fill="#fff" stroke="#2a0f5e" stroke-width="11" paint-order="stroke" letter-spacing="3">KARTA</text>
+  <text x="150" y="181" text-anchor="middle" font-size="26" font-weight="900" font-family="Inter,Arial Black,Arial" fill="#ffd84a" stroke="#2a0f5e" stroke-width="8" paint-order="stroke" letter-spacing="12">JANGI</text></svg>`;
+
+const css = `*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,'Segoe UI',Arial,sans-serif;color:#fff}
+.bg{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 12%,#6a2fc4 0%,#3a1578 38%,#12062b 100%)}
+.card{position:absolute;width:150px;height:225px;border-radius:22px;border:8px solid #fff;box-shadow:0 18px 30px rgba(0,0,0,.4);opacity:.9}
+.phone{position:absolute;border-radius:70px;border:16px solid #0b0618;background:#0b0618;box-shadow:0 0 0 3px #5b3aa8,0 40px 80px rgba(0,0,0,.65);overflow:hidden}
+.phone img{display:block;width:100%}
+h1{font-weight:900;line-height:1.14;text-shadow:0 6px 0 rgba(20,5,60,.55)}
+.y{color:#ffd84a}.sub{font-weight:600;color:#e9defc}
+.cta{position:absolute;left:50%;transform:translateX(-50%);background:linear-gradient(#ffd84a,#f5a300);color:#3a2400;font-weight:900;border-radius:999px;box-shadow:0 10px 0 #a96d00,0 22px 40px rgba(0,0,0,.5);white-space:nowrap}
+.chip{display:inline-block;background:rgba(255,255,255,.12);border:3px solid rgba(190,120,255,.6);border-radius:999px;font-weight:800}`;
+
+function deco(items) {
+  return items.map(([c, x, y, r]) => `<div class="card" style="left:${x}px;top:${y}px;background:${c};transform:rotate(${r}deg)"></div>`).join('');
+}
+
+function page(w, h, body) {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${css} body{width:${w}px;height:${h}px}</style></head><body><div class="bg" style="width:${w}px;height:${h}px">${body}</div></body></html>`;
+}
+
+const img = (n) => `file://${RAW}/${n}.png`;
+const phone = (n, w, top, left, rot = 0) => `<div class="phone" style="width:${w}px;top:${top}px;left:${left}px;transform:rotate(${rot}deg)"><img src="${img(n)}"></div>`;
+
+// Telefon kengligi: ichki ekran 390x844 (nisbat 2.164) + 2x16px hoshiya
+const STORY_HEAD = (headline, sub, cta) => `
+    <div style="position:absolute;top:60px;left:0;right:0;display:flex;justify-content:center">${logoSvg(330)}</div>
+    <h1 style="position:absolute;top:300px;left:50px;right:50px;text-align:center;font-size:92px">${headline}</h1>
+    <p class="sub" style="position:absolute;top:545px;left:0;right:0;text-align:center;font-size:40px">${sub}</p>
+    <div class="cta" style="top:640px;font-size:54px;padding:26px 66px">${cta}</div>`;
+
+const DESIGNS = {
+  // 1080x1920 story: do'stlar bilan
+  'story-1-oyna': () => page(1080, 1920, `${deco([['#d81b10', -40, 900, -18], ['#0a63b8', 940, 840, 16], ['#2a9c3f', 950, 1330, 12]])}
+    ${STORY_HEAD("Do'stlaring bilan<br><span class='y'>karta jangi</span> qil!", "Telegram ichida, ilovasiz va bepul", "Havola bio'da 👆")}
+    ${phone('game', 520, 800, 280)}`),
+  // story: botlarga qarshi
+  'story-2-botlar': () => page(1080, 1920, `${deco([['#f7c600', -50, 880, -20], ['#d81b10', 945, 860, 18]])}
+    ${STORY_HEAD("Botlarni<br><span class='y'>yuta olasanmi?</span> 🤖", "1 dan 5 tagacha raqib · mashq qil", "O'ynash: havola bio'da 👆")}
+    ${phone('bots', 520, 800, 280)}`),
+  // story: g'alaba
+  'story-3-galaba': () => page(1080, 1920, `${deco([['#2a9c3f', -50, 900, -16], ['#0a63b8', 945, 850, 18], ['#f7c600', 940, 1380, -10]])}
+    ${STORY_HEAD("Birinchi bo'l,<br><span class='y'>tanga yig'!</span> 🪙", "Daraja, reyting va do'st taklifi bonusi", "Bepul o'yna 👆")}
+    ${phone(fs.existsSync(`${RAW}/win.png`) ? 'win' : 'game', 520, 800, 280)}`),
+  // 1080x1350 feed post: telefon chapda, matn o'ngda
+  'post-1-1080x1350': () => page(1080, 1350, `${deco([['#d81b10', 760, 1020, -16], ['#0a63b8', 900, 880, 14]])}
+    ${phone('game', 470, 340, 50)}
+    <div style="position:absolute;top:50px;left:60px">${logoSvg(250)}</div>
+    <h1 style="position:absolute;top:80px;left:570px;right:40px;font-size:66px">Telegram'da <span class="y">bepul</span> karta o'yini</h1>
+    <div style="position:absolute;top:420px;left:570px;right:40px;display:flex;flex-direction:column;gap:18px;align-items:flex-start">
+      <span class="chip" style="font-size:32px;padding:14px 28px">👥 Do'stlar bilan xona</span>
+      <span class="chip" style="font-size:32px;padding:14px 28px">🤖 Botlarga qarshi</span>
+      <span class="chip" style="font-size:32px;padding:14px 28px">🪙 Daraja va reyting</span></div>
+    <div class="cta" style="top:760px;left:570px;transform:none;font-size:42px;padding:24px 44px">Havola bio'da 👆</div>`),
+  // 1080x1080 kvadrat
+  'post-2-1080x1080': () => page(1080, 1080, `${deco([['#f7c600', 30, 800, -16], ['#2a9c3f', 905, 800, 14], ['#d81b10', 860, 890, 8]])}
+    <div style="position:absolute;top:70px;left:0;right:0;display:flex;justify-content:center">${logoSvg(520)}</div>
+    <div style="position:absolute;top:470px;left:0;right:0;text-align:center;font-size:62px;font-weight:900;line-height:1.35">✅ Bepul · ilovasiz<br>✅ Do'stlar bilan xona<br>✅ Botlarga qarshi mashq<br>✅ Daraja, tanga, reyting</div>
+    <div class="cta" style="bottom:60px;font-size:48px;padding:26px 64px">Havola bio'da 👆</div>`),
+  // reel muqovasi
+  'reel-cover': () => page(1080, 1920, `${deco([['#d81b10', -40, 760, -18], ['#0a63b8', 930, 700, 16]])}
+    <div style="position:absolute;top:180px;left:0;right:0;display:flex;justify-content:center">${logoSvg(620)}</div>
+    <h1 style="position:absolute;top:640px;left:50px;right:50px;text-align:center;font-size:118px">Botni yeng!<br><span class="y">Oxirgi karta</span></h1>
+    ${phone('game', 560, 1060, 260)}`),
+  // YouTube muqovasi (uzun video uchun) 1280x720
+  'youtube-thumb-1280x720': () => page(1280, 720, `${deco([['#d81b10', 40, 470, -14], ['#f7c600', 560, 520, 10]])}
+    <div style="position:absolute;top:34px;left:48px">${logoSvg(250)}</div>
+    <h1 style="position:absolute;top:250px;left:48px;width:700px;font-size:112px;line-height:1.02">BEPUL<br><span class="y">karta o'yini</span></h1>
+    <div class="chip" style="position:absolute;left:52px;top:585px;font-size:40px;padding:12px 30px">Telegram ichida · Do'stlar bilan</div>
+    ${phone('game', 330, 22, 890, 4)}`),
+  // YouTube kanal banneri 2560x1440 (xavfsiz zona: markazdagi 1546x423)
+  'youtube-banner-2560x1440': () => page(2560, 1440, `${deco([['#d81b10', 120, 120, -16], ['#0a63b8', 2290, 90, 14], ['#2a9c3f', 150, 1040, 12], ['#f7c600', 2270, 1060, -12]])}
+    <div style="position:absolute;top:500px;left:760px">${logoSvg(380)}</div>
+    <div style="position:absolute;top:545px;left:1180px;width:640px"><div style="font-size:64px;font-weight:900;line-height:1.1">Telegram'da <span class="y">bepul</span><br>karta o'yini</div><div class="sub" style="font-size:36px;margin-top:14px">Do'stlar bilan yoki botlarga qarshi</div></div>`),
+  // bot profil rasmi 640x640 (Telegram doira qiladi: logotip markazda)
+  'avatar-640': () => page(640, 640, `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-top:20px">${logoSvg(470)}</div>`),
+};
+
+async function compose(browser) {
+  const ctx = await browser.newContext({ deviceScaleFactor: 1 });
+  const p = await ctx.newPage();
+  for (const [name, fn] of Object.entries(DESIGNS)) {
+    const html = fn();
+    const m = html.match(/body\{width:(\d+)px;height:(\d+)px\}/);
+    const file = path.join(OUT, `_${name}.html`);
+    fs.writeFileSync(file, html);
+    await p.setViewportSize({ width: +m[1], height: +m[2] });
+    await p.goto('file://' + file);
+    await p.waitForTimeout(300);
+    const outName = name.replace('ʻ', '').replace('gʻ', 'g');
+    await p.screenshot({ path: path.join(OUT, `${outName}.png`) });
+    fs.unlinkSync(file);
+    console.log('  rasm:', `${outName}.png`);
+  }
+  await ctx.close();
+}
+
+// ---------- 3-bosqich: reel (video) ----------
+const CAPTIONS = [
+  [0, "Telegram'da bepul karta o'yini 🎴"],
+  [3.2, "Botlarga qarshi mashq qil 🤖"],
+  [6, "Mos rang yoki raqamni tashla"],
+  [11, "+2 va +4 bilan hujum qil! ⚔️"],
+  [16, "Oxirgi kartada «OXIRGI!» de"],
+  [20, "Havola bio'da 👆"],
+];
+async function recordReel(browser) {
+  const dir = path.join(RAW, 'video'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 693 }, deviceScaleFactor: 2, recordVideo: { dir, size: { width: 780, height: 1386 } } });
+  const p = await ctx.newPage();
+  await p.goto(`http://localhost:${PORT}/?dev=1&id=201&name=Aziz`);
+  await p.waitForSelector('.home', { timeout: 10000 });
+  await p.evaluate(() => {   // sarlavha: yuqorida, videoning ichida
+    const d = document.createElement('div');
+    d.id = 'cap';
+    d.style.cssText = 'position:fixed;top:6px;left:10px;right:10px;z-index:99999;text-align:center;font:900 19px Inter,Arial;color:#fff;background:rgba(18,6,43,.82);border:2px solid #b97bff;border-radius:14px;padding:8px 10px;white-space:nowrap;overflow:hidden;text-shadow:0 2px 0 #000;pointer-events:none';
+    document.body.appendChild(d);
+  });
+  const t0 = Date.now();
+  const setCap = async (t) => { const c = [...CAPTIONS].reverse().find(([s]) => t >= s); if (c) await p.evaluate((x) => (document.getElementById('cap').textContent = x), c[1]); };
+  const at = async (sec, fn) => { while ((Date.now() - t0) / 1000 < sec) { await setCap((Date.now() - t0) / 1000); await sleep(100); } if (fn) await fn(); };
+  await at(2.6);
+  await p.click("text=Botlar bilan o'ynash"); await p.waitForSelector('.botrow');
+  await at(5);
+  await p.click('.stepper button >> nth=1').catch(() => {});
+  await at(5.8);
+  await p.click('text=Boshlash'); await p.waitForSelector('.hand .hc');
+  while ((Date.now() - t0) / 1000 < 21.5) {
+    await setCap((Date.now() - t0) / 1000);
+    if (await p.locator('.win').count()) break;
+    await myMove(p);
+    await sleep(450);
+  }
+  await at(22.5);
+  const video = p.video();
+  await ctx.close();
+  const webm = await video.path();
+  const mp4 = path.join(OUT, 'reel-1.mp4');
+  execSync(`ffmpeg -y -loglevel error -i "${webm}" -vf "scale=1080:1920:flags=lanczos,fps=30" -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -movflags +faststart -an "${mp4}"`);
+  console.log('  video:', 'reel-1.mp4');
+}
+
+(async () => {
+  const only = process.argv[2];  // "images", "video" yoki "compose" (xom ekranlar tayyor bo'lsa, faqat yig'ish)
+  if (only !== 'compose') await startServer();
+  const browser = await chromium.launch();
+  try {
+    if (only !== 'video') { if (only !== 'compose') { console.log('Ekranlar olinmoqda…'); await captureScreens(browser); } console.log('Rasmlar yig\'ilmoqda…'); await compose(browser); }
+    if (only !== 'images' && only !== 'compose') { console.log('Reel yozilmoqda…'); await recordReel(browser); }
+  } finally { await browser.close(); stopServer(); }
+  console.log('Tayyor:', OUT);
+})().catch((e) => { console.error('XATO', e.message); stopServer(); process.exit(1); });

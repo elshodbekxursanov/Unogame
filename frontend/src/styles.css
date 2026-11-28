@@ -151,7 +151,7 @@ input:focus { border-color:#ffd84a; }
 .felt { position:absolute; inset:4.4% 3.8%; border-radius:50%;
   background:radial-gradient(ellipse at 50% 32%, rgba(255,255,255,.24), transparent 62%), var(--noise), radial-gradient(ellipse at center,#37b556 0%,#238a3d 58%,#16672d 100%);
   box-shadow:inset 0 0 34px rgba(0,0,0,.55), inset 0 0 0 3px rgba(0,0,0,.25); }
-.felt::after { content:"UNO"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-22deg); font:900 italic 96px "Arial Black",Arial,sans-serif; letter-spacing:4px; color:rgba(255,255,255,.07); }
+.felt::after { content:var(--brand-word, "KARTA"); position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-22deg); font:900 italic 96px "Arial Black",Arial,sans-serif; letter-spacing:4px; color:rgba(255,255,255,.07); }
 
 .seat { position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:3px; z-index:3; }
 .avwrap { position:relative; width:60px; height:60px; padding:5px; border-radius:50%; background:rgba(255,255,255,.25); box-shadow:0 3px 8px rgba(0,0,0,.55); }
@@ -182,7 +182,7 @@ input:focus { border-color:#ffd84a; }
 .info { font-size:16px; font-weight:700; text-align:center; min-height:22px; text-shadow:0 1px 3px #000; }
 .actions { display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap; min-height:40px; padding:2px 8px; }
 .catch { padding:8px 16px; border-radius:22px; border:3px solid #fff; background:#111; color:#ffeb3b; font-weight:800; font-size:15px; }
-.calluno { position:absolute; right:10px; bottom:170px; width:74px; height:74px; border-radius:50%; border:4px solid #fff; background:radial-gradient(circle at 32% 25%,#ff7a6e,#b1160d); color:#fff; font-weight:900; font-style:italic; font-size:19px; line-height:1; box-shadow:0 5px 0 #6d0a05, 0 8px 14px #0008; opacity:.8; z-index:7; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.calluno { position:absolute; right:10px; bottom:170px; width:74px; height:74px; border-radius:50%; border:4px solid #fff; background:radial-gradient(circle at 32% 25%,#ff7a6e,#b1160d); color:#fff; font-weight:900; font-style:italic; font-size:14px; line-height:1; box-shadow:0 5px 0 #6d0a05, 0 8px 14px #0008; opacity:.8; z-index:7; display:flex; flex-direction:column; align-items:center; justify-content:center; }
 .calluno small { font-size:9px; font-style:normal; letter-spacing:1px; }
 .calluno.on { opacity:1; box-shadow:0 0 0 3px #ffd84a, 0 5px 0 #6d0a05, 0 8px 14px #0008; }
 .pulse { animation:pulse .8s infinite; }
@@ -232,3 +232,7 @@ input:focus { border-color:#ffd84a; }
 .botnotes b { color:#fff; }
 
 .subrows { width:100%; }
+.sub { display:block; font-size:12px; font-weight:400; color:#fffa; margin-top:2px; }
+
+/* uzun yozuv yumaloq "oxirgi" tugmasi ostiga chiqib ketmasin */
+.game .ticker, .game .info { padding-left:84px; padding-right:84px; }

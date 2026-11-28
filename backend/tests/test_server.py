@@ -16,6 +16,7 @@ import uno.rooms as rooms_module  # noqa: E402
 from uno.subs import Subscriptions, parse_channels  # noqa: E402
 
 app_module.BOT_DELAY = (0.0, 0.01)  # testlarda botlar tez yuradi
+app_module.RATE_LIMIT = (1000.0, 2000.0)  # tez o'ynaydigan testlar cheklovga tushmasin (cheklov alohida testda)
 
 
 @pytest.fixture(scope="module")
@@ -302,6 +303,8 @@ def test_online_counter_drops_after_disconnect(url):
 
 
 def test_message_flood_is_rate_limited(url):
+    app_module.RATE_LIMIT = (20.0, 40.0)   # haqiqiy qiymat
+
     async def run():
         async with websockets.connect(url) as a:
             await send(a, **dev("f9")); await recv(a)
@@ -315,7 +318,10 @@ def test_message_flood_is_rate_limited(url):
                     break
                 seen.add(m.get("message") or m["type"])
             return seen
-    seen = asyncio.run(run())
+    try:
+        seen = asyncio.run(run())
+    finally:
+        app_module.RATE_LIMIT = (1000.0, 2000.0)
     assert "Juda tez, sekinroq" in seen
 
 
@@ -397,3 +403,36 @@ def test_gate_is_off_by_default_and_for_non_telegram_ids(url):
             await send(a, **dev("dev-user"))
             assert (await recv(a))["need_sub"] == []
     asyncio.run(run())
+
+
+def test_referral_bonus_paid_after_first_game_and_referrer_notified(url):
+    sent = []
+
+    class FakeTg:
+        async def send_message(self, chat_id, text):
+            sent.append((chat_id, text))
+
+    app_module.store.touch("880001", "Taklif qiluvchi")
+    app_module.store.attribute("880002", referrer="880001")
+    old = app_module.tgbot
+    app_module.tgbot = FakeTg()
+
+    async def run():
+        async with websockets.connect(url) as a:
+            await send(a, **dev("880002")); await recv(a)
+            await send(a, type="solo", bots=1)
+            st = await next_state(a)
+            while not st["game"]["winner"]:
+                if st["game"]["turn"] == "880002":
+                    await play_turn(a, st, "880002")
+                st = await next_state(a, 20)
+            await asyncio.sleep(0.3)   # xabar yuborish vazifasi
+            return st
+    try:
+        st = asyncio.run(run())
+    finally:
+        app_module.tgbot = old
+    assert st["reward"]["bonus"] == 100
+    ref = app_module.store.profile("880001")
+    assert ref["coins"] == 200 and ref["referrals"] == 1
+    assert sent and sent[0][0] == 880001 and "+200" in sent[0][1]

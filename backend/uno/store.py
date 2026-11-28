@@ -10,6 +10,8 @@ WIN_XP, PLAY_XP = 120, 40
 # Botlarga qarshi o'yin reytingni buzmasligi uchun: kamroq mukofot va alohida hisob
 BOT_WIN_COINS, BOT_PLAY_COINS = 40, 10
 BOT_WIN_XP, BOT_PLAY_XP = 60, 20
+# Do'st taklifi: taklif qilingan odam birinchi o'yinini tugatgach, ikkalasi tanga oladi
+REF_COINS, WELCOME_COINS, REF_CAP = 200, 100, 50
 
 
 class Store:
@@ -30,6 +32,8 @@ class Store:
                     coins INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0)"""
             )
             self.db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            # qaysi manbadan (reklama) yoki qaysi do'st taklifi bilan kelgan: birinchi marta kirgandagina yoziladi
+            self.db.execute("CREATE TABLE IF NOT EXISTS attribution(user_id TEXT PRIMARY KEY, source TEXT, referrer TEXT, paid INTEGER NOT NULL DEFAULT 0)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
             for col in ("bot_games", "bot_wins"):
@@ -51,6 +55,65 @@ class Store:
         with self.lock:
             return self.db.execute("SELECT COUNT(*) FROM players").fetchone()[0]
 
+    def attribute(self, user_id: str, source: str | None = None, referrer: str | None = None) -> bool:
+        """Foydalanuvchi qayerdan kelganini eslab qoladi (faqat birinchi marta). O'zini o'zi taklif qila olmaydi."""
+        if referrer == user_id:
+            referrer = None
+        if not source and not referrer:
+            return False
+        with self.lock:
+            cur = self.db.execute("INSERT OR IGNORE INTO attribution(user_id, source, referrer) VALUES(?,?,?)",
+                                  (user_id, source, referrer))
+            self.db.commit()
+            return cur.rowcount == 1
+
+    def source_stats(self, limit: int = 10) -> list[dict]:
+        """Manbalar bo'yicha: nechta odam kirgan va nechtasi kamida bir o'yin o'ynagan."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT a.source AS source, COUNT(*) AS users, "
+                "SUM(CASE WHEN COALESCE(p.games,0) + COALESCE(p.bot_games,0) > 0 THEN 1 ELSE 0 END) AS played "
+                "FROM attribution a LEFT JOIN players p ON p.id = a.user_id "
+                "WHERE a.source IS NOT NULL GROUP BY a.source ORDER BY users DESC, a.source LIMIT ?", (limit,)
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def delete_player(self, pid: str) -> bool:
+        """Foydalanuvchi so'rovi bo'yicha: profil, statistika va manba ma'lumotini o'chiradi."""
+        with self.lock:
+            a = self.db.execute("DELETE FROM players WHERE id=?", (pid,)).rowcount
+            b = self.db.execute("DELETE FROM attribution WHERE user_id=?", (pid,)).rowcount
+            # u boshqalarni taklif qilgan bo'lsa, ularning yozuvi qoladi, lekin taklif qiluvchi ID olib tashlanadi
+            self.db.execute("UPDATE attribution SET referrer=NULL WHERE referrer=?", (pid,))
+            self.db.commit()
+        return bool(a or b)
+
+    def referrals(self, pid: str) -> int:
+        with self.lock:
+            return self.db.execute("SELECT COUNT(*) FROM attribution WHERE referrer=? AND paid=1", (pid,)).fetchone()[0]
+
+    def settle_referral(self, user_id: str) -> dict | None:
+        """Taklif qilingan odam birinchi o'yinini tugatganda ikkalasiga tanga beradi (bir marta)."""
+        with self.lock:
+            row = self.db.execute("SELECT referrer, paid FROM attribution WHERE user_id=?", (user_id,)).fetchone()
+            if not row or not row["referrer"] or row["paid"]:
+                return None
+            me = self.db.execute("SELECT COALESCE(games,0) + COALESCE(bot_games,0) AS n FROM players WHERE id=?", (user_id,)).fetchone()
+            if not me or me["n"] < 1:
+                return None
+            ref = row["referrer"]
+            exists = self.db.execute("SELECT 1 FROM players WHERE id=?", (ref,)).fetchone()
+            count = self.db.execute("SELECT COUNT(*) FROM attribution WHERE referrer=? AND paid=1", (ref,)).fetchone()[0]
+            if not exists or count >= REF_CAP:  # mavjud emas yoki limitga yetgan: mukofotsiz yopamiz
+                self.db.execute("UPDATE attribution SET paid=2 WHERE user_id=?", (user_id,))
+                self.db.commit()
+                return None
+            self.db.execute("UPDATE players SET coins=coins+? WHERE id=?", (REF_COINS, ref))
+            self.db.execute("UPDATE players SET coins=coins+? WHERE id=?", (WELCOME_COINS, user_id))
+            self.db.execute("UPDATE attribution SET paid=1 WHERE user_id=?", (user_id,))
+            self.db.commit()
+        return {"user": user_id, "referrer": ref, "coins_referrer": REF_COINS, "coins_invited": WELCOME_COINS}
+
     def touch(self, pid: str, name: str, photo: str | None = None):
         with self.lock:
             self.db.execute(
@@ -67,6 +130,7 @@ class Store:
                 return {}
             p = dict(row)
             p["rank"] = 1 + self.db.execute("SELECT COUNT(*) FROM players WHERE wins > ?", (p["wins"],)).fetchone()[0]
+        p["referrals"] = self.referrals(pid)
         p["level"] = 1 + p["xp"] // LEVEL_XP
         p["xp_in"] = p["xp"] % LEVEL_XP
         p["xp_need"] = LEVEL_XP

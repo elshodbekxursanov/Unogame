@@ -1,6 +1,6 @@
-# UNO — Telegram Mini App
+# Karta Jangi: Telegram Mini App
 
-Python (FastAPI + aiogram) + React. Kartalar haqiqiy UNO kartalariga o'xshash (SVG). 2–6 o'yinchi, xonalar kod orqali, real vaqtda (WebSocket).
+Python (FastAPI + aiogram) + React. Kartalar SVG bilan chizilgan. 2–6 o'yinchi, xonalar kod orqali, real vaqtda (WebSocket).
 
 ## Ishga tushirish
 1. @BotFather da bot yarating, tokenni oling.
@@ -21,7 +21,7 @@ Statistika (g'alaba, o'yin, seriya, tanga, XP) SQLite'da saqlanadi (`DB_PATH`, s
 Mukofot: g'alaba +100 tanga / +120 XP, qatnashgan +20 / +40; o'yindan chiqib ketgan mukofot olmaydi. Do'konsiz: tangalar hozircha faqat yig'iladi. 2v2 rejimi hali yo'q.
 - **⚡ Tez o'yin** — tasodifiy o'yinchilar bilan: 5 kishi yig'ilishi bilan xona o'zi boshlanadi. 30 kishi bir vaqtda kirsa, 6 ta alohida xona hosil bo'ladi.
 - **👥 Do'stlar bilan** — xona kodi yoki Telegram taklif havolasi orqali (6 kishigacha).
-- Qoidalar rasmiy UNO bo'yicha: +4 faqat qo'lda hozirgi rangdagi karta bo'lmaganda tashlanadi; bitta karta qolganda UNO demagan o'yinchini boshqalar "✋ ushlash" tugmasi bilan ushlaydi (+2 karta jarima).
+- Qoidalar (klassik karta o'yini): +4 faqat qo'lda hozirgi rangdagi karta bo'lmaganda tashlanadi; bitta karta qolganda «OXIRGI!» demagan o'yinchini boshqalar "✋ ushlash" tugmasi bilan ushlaydi (+2 karta jarima).
 - Har yurishga 40 soniya. Vaqtida yurmagan yoki uzilib qolgan o'yinchi o'rniga server avtomatik yuradi, qaytib kirsa o'yin davom etadi.
 - Sozlamalar (ixtiyoriy, `.env`): `TURN_SECONDS` (40), `AWAY_SECONDS` (2), `GRACE_SECONDS` (120).
 
@@ -31,7 +31,7 @@ Mukofot: g'alaba +100 tanga / +120 XP, qatnashgan +20 / +40; o'yindan chiqib ket
   (`DEV=1` ni productionda ishlatmang.)
 
 ## Tuzilma
-- `backend/uno/engine.py` — o'yin qoidalari (Skip, Reverse, +2, Wild, +4, UNO jarimasi)
+- `backend/uno/engine.py` — o'yin qoidalari (Skip, Reverse, +2, Wild, +4, oxirgi-karta jarimasi)
 - `backend/uno/rooms.py`, `app.py` — xonalar va WebSocket; `uno/auth.py` — Telegram initData tekshiruvi
 - `backend/bot.py` — `/start [KOD]` → "O'ynash" tugmasi
 - `frontend/` — React UI
@@ -53,7 +53,7 @@ cd Unogame && bash deploy/setup.sh
 Skript Docker va Caddy'ni o'rnatadi, `.env` yaratadi va HTTPS'ni sozlaydi. Domen bo'lmasa, `IP.sslip.io` ishlatiladi (masalan `13-50-111-177.sslip.io`). IP o'zgarmasligi uchun Elastic IP ulang.
 
 ## Botlar, onlayn va ishonchlilik
-- **Botlar:** «🤖 Botlar bilan o'ynash» (1–5 bot) yoki xona egasidagi «Bot qo'shish». Botlar o'z navbatida o'ynaydi, ba'zan UNO deyishni unutadi, odam UNO demasa ushlab oladi. Botlarga qarshi o'yin reytingga ta'sir qilmaydi, mukofoti kam (g'alaba +40 tanga/+60 XP, qatnashish +10/+20) va profilda alohida («Botlarga qarshi») hisoblanadi.
+- **Botlar:** «🤖 Botlar bilan o'ynash» (1–5 bot) yoki xona egasidagi «Bot qo'shish». Botlar o'z navbatida o'ynaydi, ba'zan «OXIRGI!» deyishni unutadi, odam demasa ushlab oladi. Botlarga qarshi o'yin reytingga ta'sir qilmaydi, mukofoti kam (g'alaba +40 tanga/+60 XP, qatnashish +10/+20) va profilda alohida («Botlarga qarshi») hisoblanadi.
 - **Onlayn ko'rsatkichlar** (bosh sahifa va ochiq xonalar): nechta o'yinchi onlayn, nechtasi o'yinda, nechta ochiq xona bor.
 - **Aloqa uzilsa** ilova o'zi qayta ulanadi (1, 2, 4, 8 soniya oralig'ida), o'yinchi o'z xonasiga qaytadi. Uzilgan o'yinchiga 15 soniya muhlat beriladi, undan keyin uning o'rniga avtomatik yuriladi.
 - **Zaxira nusxa:** har 6 soatda baza `backups/` papkasiga (`uno-YYYYMMDD-HHMMSS.db`) nusxalanadi, oxirgi 20 tasi saqlanadi. Bu bir xil diskda, shuning uchun muhim nusxani serverdan tashqariga ham oling:
@@ -83,3 +83,10 @@ O'ynashdan oldin foydalanuvchi sizning kanal(lar)ingizga obuna bo'lishi shart bo
 3. Boshqa akkauntdan tekshiring: kanalga obuna bo'lmagan odamga «Kanalga obuna bo'ling» chiqishi kerak.
 
 Qoidalari: obuna bo'lganlar natijasi 5 daqiqa eslab qolinadi, kanalni tark etgan odam keyingi kirishda yana to'siladi. Agar bot kanalda admin emas bo'lsa yoki kanal topilmasa, foydalanuvchilar to'silmaydi (xato jurnalga yoziladi: `sudo docker compose logs | grep kanal`), shunda noto'g'ri sozlash botni butunlay to'xtatib qo'ymaydi.
+
+## Reklama paketi
+`marketing/` papkasida Instagram, TikTok va YouTube reklamasi uchun hamma narsa: 30 kunlik reja, 12 ta reel stsenariysi, tayyor matnlar, kuzatuv havolalari, ishga tushirish ro'yxati, tayyor rasm va video (`marketing/README.md`).
+- **Manbani hisoblash:** `https://t.me/BOT?start=src_NOM` havolasi bilan kirganlar botda `/admin` → "Manbalar" da ko'rinadi.
+- **Do'st taklifi:** profildagi "Do'stni taklif qil" havolasi (`?start=ref_ID`). Taklif qilingan odam birinchi o'yinini tugatsa, taklif qiluvchi +200 🪙, yangi o'yinchi +100 🪙 oladi (bir kishi 50 tagacha taklif uchun mukofot oladi).
+- **Brend:** nom, logotip yozuvi va «oxirgi karta» chaqirig'i `frontend/src/brand.js` da; bot matnlari `BRAND_NAME`, `BRAND_CALL` (`.env`).
+- **Maxfiylik:** `/maxfiylik`; admin: `/ochir_foydalanuvchi ID`.

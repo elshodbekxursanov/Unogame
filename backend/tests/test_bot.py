@@ -21,7 +21,7 @@ def test_room_invite_keyboard_opens_that_room():
 def test_texts_cover_commands_and_rules():
     for cmd in ("/start", "/play", "/bots", "/rules"):
         assert cmd in bot.HELP
-    assert "+4" in bot.RULES and "UNO" in bot.RULES
+    assert "+4" in bot.RULES and bot.CALL in bot.RULES and bot.BRAND in bot.RULES
 
 
 import asyncio  # noqa: E402
@@ -266,3 +266,59 @@ def test_tekshir_shows_member_not_member_and_errors_to_admin_only():
     m = FakeMsg(1)
     asyncio.run(bot.check_user(m, cmd("tekshir", "2"), subs=Subscriptions([], None), admins={1}))
     assert "o'chiq" in last(m)
+
+
+def test_parse_start_variants():
+    p = bot.parse_start
+    assert p("src_ig_bio") == (None, "ig_bio", None)
+    assert p("ref_5328735431") == (None, None, "5328735431")
+    assert p("abcde") == ("ABCDE", None, None)
+    assert p("ABCDE") == ("ABCDE", None, None)
+    for junk in (None, "", "ab", "abcdef", "src_", "ref_abc", "src_a b"):
+        assert p(junk) == (None, None, None), junk
+
+
+def test_start_records_source_even_if_user_is_blocked_by_subscription():
+    st = Store(":memory:")
+    s = make_subs(set())                                   # hech kim obuna emas
+    m = FakeMsg(77)
+    asyncio.run(bot.start(m, cmd("start", "src_ig_reel2"), subs=s, store=st))
+    assert st.source_stats() == [{"source": "ig_reel2", "users": 1, "played": 0}]
+    assert "obuna" in last(m)
+
+
+def test_start_with_referral_shows_bonus_and_remembers_referrer():
+    st = Store(":memory:")
+    m = FakeMsg(77)
+    asyncio.run(bot.start(m, cmd("start", "ref_555"), subs=None, store=st))
+    assert "bonus" in last(m) and "100" in last(m)
+    assert st.attribute("77", referrer="999") is False     # allaqachon yozilgan: birinchisi qoladi
+
+
+def test_admin_panel_lists_sources():
+    st, s = setup_admin()
+    st.attribute("1", "ig_bio"); st.attribute("2", "ig_bio"); st.touch("1", "A")
+    m = FakeMsg(1)
+    asyncio.run(bot.admin_panel(m, subs=s, store=st, admins={1}))
+    assert "ig_bio: 2 / 0" in last(m)
+
+
+def test_privacy_command_and_user_data_deletion_by_admin_only():
+    m = FakeMsg(9)
+    asyncio.run(bot.privacy(m))
+    assert "maxfiylik" in last(m) and "o'chirish" in last(m)
+    st, s = setup_admin()
+    st.touch("555", "Odam")
+    m = FakeMsg(1)
+    asyncio.run(bot.delete_user(m, cmd("ochir_foydalanuvchi", "555"), store=st, admins={1}))
+    assert "o'chirildi" in last(m) and st.profile("555") == {}
+    m = FakeMsg(1)
+    asyncio.run(bot.delete_user(m, cmd("ochir_foydalanuvchi", "555"), store=st, admins={1}))
+    assert "topilmadi" in last(m)
+    m = FakeMsg(1)
+    asyncio.run(bot.delete_user(m, cmd("ochir_foydalanuvchi", "abc"), store=st, admins={1}))
+    assert "ID" in last(m)
+    st.touch("777", "Boshqa")
+    m = FakeMsg(5)
+    asyncio.run(bot.delete_user(m, cmd("ochir_foydalanuvchi", "777"), store=st, admins={1}))
+    assert "faqat admin" in last(m) and st.profile("777")

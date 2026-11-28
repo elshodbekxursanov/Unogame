@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     react(),
     viteSingleFile(),
-    { name: "offline-html", transformIndexHtml: (h) => h.replace(/<script src="https:\/\/telegram.org[^>]*><\/script>/, "").replace("<title>UNO</title>", "<title>UNO Botlar Bilan</title>") },
+    { name: "offline-html", transformIndexHtml: (h) => h.replace(/<script src="https:\/\/telegram.org[^>]*><\/script>/, "").replace("<title>Karta Jangi</title>", "<title>Karta Jangi Demo</title>") },
   ],
   define: { __OFFLINE__: true },
   build: { outDir: "dist-offline", emptyOutDir: true },

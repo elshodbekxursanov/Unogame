@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Avatar, Logo, TopBar } from "./ui.jsx";
+import { BRAND } from "./brand.js";
 
 // Serverdagi bot ismlari bilan bir xil tartibda (backend/uno/rooms.py)
 const NAMES = ["Ali", "Vali", "Sardor", "Bobur", "Jasur"];
@@ -36,8 +37,8 @@ export default function Bots({ go, send }) {
       </div>
 
       <ul className="botnotes">
-        <li>Botlar o'z navbatida o'ynaydi, ba'zan UNO deyishni unutadi: ularni ushlab oling!</li>
-        <li>Siz UNO demasangiz, ular sizni ushlab oladi.</li>
+        <li>Botlar o'z navbatida o'ynaydi, ba'zan «{BRAND.call}» deyishni unutadi: ularni ushlab oling!</li>
+        <li>Siz «{BRAND.call}» demasangiz, ular sizni ushlab oladi.</li>
         <li>Reytingga ta'sir qilmaydi. G'alaba: <b>🪙 +40</b> va <b>✨ +60 XP</b>, qatnashish: +10 / +20.</li>
       </ul>
 

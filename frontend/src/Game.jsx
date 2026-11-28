@@ -3,6 +3,7 @@ import Card from "./Card.jsx";
 import { Avatar } from "./ui.jsx";
 import { Toggles } from "./Settings.jsx";
 import { haptic, sfx } from "./sfx.js";
+import { BRAND } from "./brand.js";
 
 const COLOR_NAMES = { R: "Qizil", Y: "Sariq", G: "Yashil", B: "Ko'k" };
 const VAL = { skip: "Skip", reverse: "Reverse", "+2": "+2", wild: "Wild", "+4": "+4" };
@@ -116,7 +117,7 @@ export default function Game({ state, send }) {
                    style={active ? { background: `conic-gradient(#ffd54f ${pct}%, rgba(255,255,255,.22) 0)` } : undefined}>
                 <Avatar p={p} size={50} />
                 <span className="badge">{cnt}</span>
-                {cnt === 1 && <span className="unotag">UNO!</span>}
+                {cnt === 1 && <span className="unotag">{BRAND.call}</span>}
               </div>
               <div className="pname">{isMe ? "Siz" : `${p.bot ? "🤖 " : ""}${p.name}`}</div>
             </div>
@@ -159,10 +160,10 @@ export default function Game({ state, send }) {
 
       <div className="actions">
         {myTurn && g.drawn !== null && <button className="btn y small" onClick={() => send({ type: "pass" })}>O'tkazish</button>}
-        {canCatch && <button className="catch pulse" onClick={() => send({ type: "catch" })}>✋ {nameOf(g.vulnerable)} UNO demadi!</button>}
+        {canCatch && <button className="catch pulse" onClick={() => send({ type: "catch" })}>✋ {nameOf(g.vulnerable)} {BRAND.call.replace("!", "")} demadi!</button>}
       </div>
 
-      <button className={`calluno ${uno || lastOne ? "on" : ""} ${lastOne ? "pulse" : ""}`} onClick={onUno}><small>CHAQIR</small>UNO!</button>
+      <button className={`calluno ${uno || lastOne ? "on" : ""} ${lastOne ? "pulse" : ""}`} onClick={onUno}><small>{BRAND.callHint}</small>{BRAND.call}</button>
 
       <div className="hand">
         {g.hand.map((c, i) => {
@@ -183,6 +184,7 @@ export default function Game({ state, send }) {
             <div className="crown">👑</div>
             <div className={`ribbon ${iWon ? "" : "lost"}`}>{iWon ? "SIZ YUTDINGIZ!" : `${nameOf(g.winner).toUpperCase()} YUTDI!`}</div>
             {state.reward && <div className="coinchip">🪙 +{state.reward.coins} &nbsp; ✨ +{state.reward.xp} XP</div>}
+            {state.reward?.bonus > 0 && <div className="hint">🎁 Do'st taklifi bonusi: +{state.reward.bonus} 🪙</div>}
             {isHost
               ? <button className="btn y" onClick={() => send({ type: "rematch" })}>▶ Qayta o'ynash</button>
               : <p className="hint">Xona egasi yangi o'yin boshlashini kuting…</p>}

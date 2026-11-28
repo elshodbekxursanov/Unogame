@@ -7,9 +7,12 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
                            MenuButtonWebApp, Message, WebAppInfo)
 
+from uno.store import WELCOME_COINS
 from uno.subs import MEMBER_STATUSES, Channel, parse_channels
 
 log = logging.getLogger("uno.bot")
+BRAND = os.getenv("BRAND_NAME", "Karta Jangi")   # ilova nomi (matnlarda)
+CALL = os.getenv("BRAND_CALL", "OXIRGI!")        # bitta karta qolganda aytiladigan so'z
 MAX_CHANNELS = 5
 # t.me/kanal_nomi havolasi (ochiq kanal); t.me/+xxx va joinchat yopiq kanal havolasi
 TME_PUBLIC = re.compile(r"^(?:https?://)?(?:t\.me|telegram\.me)/([A-Za-z][A-Za-z0-9_]{4,31})/?(?:\?.*)?$")
@@ -25,21 +28,33 @@ def normalize_chat(arg: str) -> str:
 dp = Dispatcher()
 
 RULES = (
-    "<b>UNO qoidalari</b>\n"
+    f"<b>{BRAND} qoidalari</b>\n"
     "• Maqsad: qo'lingizdagi barcha kartalardan birinchi bo'lib qutulish.\n"
     "• Karta rangi, raqami yoki belgisi ochiq karta bilan mos kelishi kerak. Mos karta bo'lmasa, to'plamdan bittasini olasiz.\n"
     "• <b>Skip</b> keyingi o'yinchini o'tkazadi, <b>Reverse</b> yo'nalishni almashtiradi, <b>+2</b> keyingisiga 2 karta beradi.\n"
     "• <b>Wild</b> rangni o'zgartiradi. <b>+4</b> keyingisiga 4 karta beradi, uni faqat qo'lingizda hozirgi rangdagi karta bo'lmaganda tashlash mumkin.\n"
-    "• Bitta karta qolganda <b>UNO!</b> tugmasini bosing. Aytmasangiz, raqib sizni ushlab olsa, 2 karta olasiz.\n"
+    f"• Bitta karta qolganda <b>{CALL}</b> tugmasini bosing. Aytmasangiz, raqib sizni ushlab olsa, 2 karta olasiz.\n"
     "• Har yurishga 40 soniya. Kechiksangiz, sizning o'rningizga avtomatik yuriladi."
 )
 HELP = (
-    "Men <b>UNO</b> botman 🎴\n\n"
+    f"Men <b>{BRAND}</b> botman 🎴\n\n"
     "/start: o'yinni boshlash\n"
     "/play: boshqa odamlar bilan tez o'yin (5 kishi yig'ilganda boshlanadi)\n"
     "/bots: kompyuter raqiblar bilan o'ynash\n"
-    "/rules: o'yin qoidalari\n\n"
+    "/rules: o'yin qoidalari\n"
+    "/maxfiylik: ma'lumotlaringiz haqida\n\n"
     "Do'stlar bilan o'ynash uchun: «O'ynash» → «Xona yaratish» → kodni yoki havolani yuboring."
+)
+
+
+PRIVACY = (
+    f"<b>{BRAND}: maxfiylik</b>\n"
+    "• Biz saqlaymiz: Telegram ID, ismingiz, profil rasmingiz havolasi, o'yin statistikasi (g'alabalar, tanga, daraja) "
+    "va qaysi havola orqali kelganingiz.\n"
+    "• Maqsad: o'yinni ishlatish, reyting va mukofotlar, botni yaxshilash. Ma'lumotlar sotilmaydi va reklama uchun uchinchi tomonga berilmaydi.\n"
+    "• Ma'lumotlar bizning serverda saqlanadi (Telegram va hosting provayderi orqali o'tadi).\n"
+    "• O'chirish: ma'lumotlaringizni o'chirishni so'rang, admin 7 kun ichida o'chiradi (ID'ingiz: /id).\n"
+    "• O'yin xonalarida ismingiz va rasmingiz o'sha xonadagi boshqa o'yinchilarga ko'rinadi."
 )
 
 
@@ -90,13 +105,33 @@ async def check_sub(cb: CallbackQuery, subs=None):
     await cb.answer()
 
 
+def parse_start(args: str | None):
+    """/start parametri: xona kodi (5 harf), reklama manbasi (src_nom) yoki do'st taklifi (ref_ID). -> (room, source, referrer)"""
+    a = (args or "").strip()
+    if re.fullmatch(r"src_[A-Za-z0-9_-]{1,40}", a):
+        return None, a[4:], None
+    if re.fullmatch(r"ref_\d{1,15}", a):
+        return None, None, a[4:]
+    if re.fullmatch(r"[A-Za-z]{5}", a):
+        return a.upper(), None, None
+    return None, None, None
+
+
 @dp.message(CommandStart())
-async def start(msg: Message, command: CommandObject, subs=None):
-    room = (command.args or "").strip().upper()[:5] or None
+async def start(msg: Message, command: CommandObject, subs=None, store=None):
+    room, source, referrer = parse_start(command.args)
+    if store and msg.from_user:  # obunadan oldin yozamiz: obuna bo'lgach manba yo'qolmasin
+        store.attribute(str(msg.from_user.id), source, referrer)
     if await blocked(msg, subs, room or ""):
         return
-    text = (f"Xona <b>{room}</b> ga qo'shilish uchun tugmani bosing 👇" if room
-            else "Salom! Men <b>UNO</b> botman 🎴\nO'ynash, tez o'yin yoki botlar bilan mashq qilish uchun tugmani bosing.\nQoidalar: /rules")
+    if room:
+        text = f"Xona <b>{room}</b> ga qo'shilish uchun tugmani bosing 👇"
+    elif referrer:
+        text = (f"Salom! Do'stingiz sizni <b>{BRAND}</b> o'yiniga taklif qildi 🎴\n"
+                f"Birinchi o'yiningizni tugatsangiz, <b>+{WELCOME_COINS} 🪙</b> bonus olasiz.")
+    else:
+        text = (f"Salom! Men <b>{BRAND}</b> botman 🎴\nO'ynash, tez o'yin yoki botlar bilan mashq qilish "
+                "uchun tugmani bosing.\nQoidalar: /rules")
     await msg.answer(text, reply_markup=webapp_kb(room), parse_mode="HTML")
 
 
@@ -121,6 +156,11 @@ async def rules(msg: Message):
     await msg.answer(RULES, parse_mode="HTML")
 
 
+@dp.message(Command("maxfiylik"))
+async def privacy(msg: Message):
+    await msg.answer(PRIVACY, parse_mode="HTML")
+
+
 @dp.message(Command("help"))
 async def help_(msg: Message):
     await msg.answer(HELP, reply_markup=webapp_kb(), parse_mode="HTML")
@@ -133,6 +173,7 @@ ADMIN_HELP = (
     "/kanal_qosh <code>@kanal</code>: kanal qo'shish (yopiq kanal: <code>/kanal_qosh -100123… https://t.me/+havola</code>)\n"
     "/kanal_ochir <code>@kanal</code> yoki tartib raqami: o'chirish\n"
     "/tekshir <code>ID</code>: shu foydalanuvchi kanallarga obuna ekanini tekshirish (ID'ni u botga /id yozib bilib beradi)\n"
+    "/ochir_foydalanuvchi <code>ID</code>: foydalanuvchi so'rovi bo'yicha uning ma'lumotini o'chirish\n"
     "/admin: shu panel\n\n"
     "Muhim: bot kanalda <b>administrator</b> bo'lishi shart. Kanal ID'sini bilish uchun kanaldan biror postni shu botga yo'llang (forward)."
 )
@@ -172,11 +213,13 @@ async def admin_panel(msg: Message, subs=None, store=None, admins=None, stats=No
         return
     s = stats() if stats else {}
     total = store.count_players() if store else "?"
+    src = store.source_stats(8) if store else []
+    src_text = ("📈 Manbalar (kirgan / o'ynagan):\n" + "\n".join(f"• {r['source']}: {r['users']} / {r['played']}" for r in src) + "\n\n") if src else ""
     await msg.answer(
         "<b>👑 Admin paneli</b>\n"
         f"Jami foydalanuvchilar: <b>{total}</b>\n"
         f"Hozir onlayn: <b>{s.get('online', '?')}</b> · o'yinda: <b>{s.get('playing', '?')}</b> · "
-        f"ochiq xonalar: <b>{s.get('open_rooms', '?')}</b>\n\n{channels_text(subs)}\n\n{ADMIN_HELP}",
+        f"ochiq xonalar: <b>{s.get('open_rooms', '?')}</b>\n\n{src_text}{channels_text(subs)}\n\n{ADMIN_HELP}",
         parse_mode="HTML", disable_web_page_preview=True)
 
 
@@ -184,6 +227,19 @@ async def admin_panel(msg: Message, subs=None, store=None, admins=None, stats=No
 async def channels_list(msg: Message, subs=None, admins=None):
     if await admin_only(msg, admins):
         await msg.answer(channels_text(subs), parse_mode="HTML", disable_web_page_preview=True)
+
+
+@dp.message(Command("ochir_foydalanuvchi"))
+async def delete_user(msg: Message, command: CommandObject, store=None, admins=None):
+    """Foydalanuvchi o'z ma'lumotini o'chirishni so'raganda: admin shu buyruq bilan o'chiradi."""
+    if not await admin_only(msg, admins):
+        return
+    arg = (command.args or "").strip()
+    if not arg.isdigit():
+        await msg.answer("Foydalanuvchi Telegram ID'sini yozing: <code>/ochir_foydalanuvchi 123456789</code>", parse_mode="HTML")
+        return
+    ok = store.delete_player(arg) if store else False
+    await msg.answer(f"🗑 <code>{arg}</code> ma'lumotlari o'chirildi." if ok else f"<code>{arg}</code> bo'yicha ma'lumot topilmadi.", parse_mode="HTML")
 
 
 @dp.message(Command("tekshir"))

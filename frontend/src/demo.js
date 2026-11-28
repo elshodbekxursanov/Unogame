@@ -129,7 +129,7 @@ export class Game {
     this.turn = this.next();
   }
   sayUno(pid) {
-    if (this.vulnerable !== pid) throw new GameError("hozir UNO deyish shart emas");
+    if (this.vulnerable !== pid) throw new GameError("hozir buni aytish shart emas");
     this.vulnerable = null;
   }
   catchUno(pid) {
@@ -259,7 +259,7 @@ export class Table {
   botMove(pid) {
     const g = this.g;
     const human = g.vulnerable && !this.isBot(g.vulnerable);
-    if (human && Math.random() < 0.6) {  // botlar UNO demagan odamni ushlab olishi mumkin
+    if (human && Math.random() < 0.6) {  // botlar oxirgi kartani aytmagan odamni ushlab olishi mumkin
       g.catchUno(pid);
       this.later(700, () => this.fire());
       this.onChange();

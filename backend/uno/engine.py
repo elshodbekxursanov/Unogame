@@ -1,4 +1,4 @@
-"""Uno o'yin mantiqi (tarmoqdan mustaqil)."""
+"""Karta o'yini mantiqi (tarmoqdan mustaqil)."""
 import random
 from collections import Counter
 from dataclasses import dataclass, field
@@ -177,7 +177,7 @@ class Game:
     def say_uno(self, pid: str):
         """Kechikib bo'lsa ham, ushlanishdan oldin UNO deyish."""
         if self.vulnerable != pid:
-            raise GameError("hozir UNO deyish shart emas")
+            raise GameError("hozir buni aytish shart emas")
         self.vulnerable = None
 
     def catch(self, pid: str):

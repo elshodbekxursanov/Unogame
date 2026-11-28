@@ -122,3 +122,63 @@ def test_settings_roundtrip_and_player_count():
     s.set_setting("empty", "")
     assert s.get_setting("empty") == ""     # bo'sh qiymat ham saqlanadi (o'chirilgan degani)
     assert s.count_players() == 3
+
+
+def test_attribution_first_touch_wins_and_self_referral_ignored():
+    s = make()
+    assert s.attribute("a", source="ig_bio") is True
+    assert s.attribute("a", source="boshqa") is False     # birinchi manba saqlanadi
+    assert s.attribute("b", referrer="b") is False        # o'zini taklif qila olmaydi
+    assert s.attribute("c") is False                      # manbasiz yozilmaydi
+    assert s.source_stats() == [{"source": "ig_bio", "users": 1, "played": 0}]
+
+
+def test_source_stats_counts_people_who_actually_played():
+    s = make()
+    s.attribute("a", "ig_reel1"); s.attribute("b", "ig_reel1"); s.attribute("c", "ig_story1")
+    s.record_game("a", ["a"])                         # odamlar bilan o'ynadi
+    s.record_game("bot-1", ["b"], vs_bots=True)       # botlar bilan o'ynadi: ham hisobga olinadi
+    st = {r["source"]: (r["users"], r["played"]) for r in s.source_stats()}
+    assert st == {"ig_reel1": (2, 2), "ig_story1": (1, 0)}
+
+
+def test_referral_pays_both_once_after_first_finished_game():
+    s = make()
+    s.attribute("b", referrer="a")
+    assert s.settle_referral("b") is None                 # hali o'ynamagan
+    s.record_game("b", ["b"], vs_bots=True)
+    r = s.settle_referral("b")
+    assert r == {"user": "b", "referrer": "a", "coins_referrer": 200, "coins_invited": 100}
+    assert s.profile("a")["coins"] == 200 and s.profile("b")["coins"] == 40 + 100
+    assert s.settle_referral("b") is None                 # ikkinchi marta to'lanmaydi
+    assert s.profile("a")["referrals"] == 1 and s.profile("b")["referrals"] == 0
+
+
+def test_referral_unknown_referrer_and_cap():
+    import uno.store as store_module
+    s = make()
+    s.attribute("b", referrer="yoq-odam")
+    s.record_game("b", ["b"])
+    assert s.settle_referral("b") is None and s.profile("b")["coins"] == 100   # faqat o'yin mukofoti
+    old = store_module.REF_CAP
+    store_module.REF_CAP = 1
+    try:
+        for u in ("u1", "u2"):
+            s.touch(u, u); s.attribute(u, referrer="a"); s.record_game(u, [u])
+        assert s.settle_referral("u1") is not None
+        assert s.settle_referral("u2") is None            # limitga yetdi
+        assert s.profile("a")["coins"] == 200 and s.profile("a")["referrals"] == 1
+    finally:
+        store_module.REF_CAP = old
+
+
+def test_delete_player_removes_profile_and_attribution_and_unlinks_referrals():
+    s = make()
+    s.attribute("b", "ig_bio"); s.attribute("c", referrer="a")
+    s.record_game("a", ["a", "b"])
+    assert s.delete_player("a") is True
+    assert s.profile("a") == {} and s.count_players() == 2
+    assert s.attribute("c", referrer="z") is False            # c ning yozuvi qoldi, lekin taklif qiluvchi olib tashlandi
+    assert s.settle_referral("c") is None
+    assert s.delete_player("a") is False                       # ikkinchi marta: topilmadi
+    assert s.delete_player("b") is True and s.source_stats() == []
