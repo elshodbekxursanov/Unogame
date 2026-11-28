@@ -9,6 +9,7 @@ Bu papkada botni Instagram, TikTok va YouTube orqali targ'ib qilish uchun hamma 
 | `03-matnlar.md` | Bio variantlari, post va story matnlari, bloggerga xat, izohlarga javoblar, reklama matnlari |
 | `04-start-havolalari.md` | Har bir reklama uchun alohida havola va natijani botda ko'rish |
 | `05-ishga-tushirish-royxati.md` | Reklamadan OLDIN qilinadigan ishlar (BotFather, server, huquqiy) |
+| `voice/` | **Ovozlashtirish:** o'zbekcha ovoz matnlari (vaqtlari bilan), ovozni videoga qo'shish dasturi (`add_voice.py`) va qo'llanma |
 | `maxfiylik-siyosati.md` | Maxfiylik siyosati shabloni |
 | `06-youtube-tiktok.md` | YouTube Shorts va TikTok: formatlar, captionlar, sarlavhalar, havolalar, 2 haftalik jadval |
 | `assets/` | Tayyor rasmlar (story, post, muqova, bot rasmi, YouTube muqovasi va banneri) va `reel-1.mp4` (hamma platformaga mos 9:16 video) |

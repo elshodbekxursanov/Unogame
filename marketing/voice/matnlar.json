@@ -1,0 +1,24 @@
+{
+  "reel-1": [
+    {"start": 0.6,  "text": "Telegram ichida bepul karta o'yini!"},
+    {"start": 3.4,  "text": "Botlarga qarshi mashq qil."},
+    {"start": 6.2,  "text": "Rangi yoki raqami mos kartani tashla."},
+    {"start": 11.2, "text": "Plyus ikki va plyus to'rt bilan hujum qil!"},
+    {"start": 16.2, "text": "Oxirgi kartada «oxirgi» deyishni unutma!"},
+    {"start": 20.2, "text": "Havola profilda. Hoziroq o'yna!"}
+  ],
+  "reel-2-ilovasiz": [
+    {"start": 0.4,  "text": "Ilova yuklash shart emas!"},
+    {"start": 3.2,  "text": "Telegram ichida bir bosishda ochiladi."},
+    {"start": 6.2,  "text": "Bepul. Do'stlar bilan yoki botlarga qarshi."},
+    {"start": 11.2, "text": "Havola profilda. O'yna!"}
+  ],
+  "reel-3-xona": [
+    {"start": 0.4,  "text": "Do'stlar bilan o'ynash atigi o'n soniya!"},
+    {"start": 2.6,  "text": "Birinchi: xona yarating."},
+    {"start": 6.4,  "text": "Ikkinchi: kodni do'stingizga yuboring."},
+    {"start": 10.2, "text": "Uchinchi: do'stingiz kod bilan kiradi."},
+    {"start": 14.7, "text": "Oltita odamgacha birga o'ynang. Botlar ham qo'shiladi!"},
+    {"start": 22.2, "text": "Havola profilda. Hoziroq boshlang!"}
+  ]
+}
