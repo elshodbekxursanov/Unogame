@@ -30,7 +30,7 @@ def main():
     ap.add_argument("--butun", help="hamma matn bitta uzluksiz ovoz fayli")
     ap.add_argument("--boshlanish", type=float, default=0.5, help="--butun uchun: ovoz boshlanadigan soniya (standart 0.5)")
     ap.add_argument("--musiqa", type=float, default=0.55, help="musiqa balandligi 0..1 (standart 0.75)")
-    ap.add_argument("--tovush", type=float, default=0.8, help="ovoz balandligi, yarim tonda (manfiy = chuqurroq, masalan -1.5)")
+    ap.add_argument("--tovush", type=float, default=-0.7, help="ovoz balandligi, yarim tonda (manfiy = chuqurroq, masalan -1.5)")
     ap.add_argument("--tozalamasdan", action="store_true", help="ovozni tozalash/yaxshilashni o'chirish")
     ap.add_argument("--eski-musiqa", action="store_true", help="videodagi asl musiqa va effektlarni saqlash (\"ting\" tovushlari bilan)")
     a = ap.parse_args()

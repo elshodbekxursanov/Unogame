@@ -13,9 +13,9 @@ def chain(polish: bool = True, pitch: float = 0.0, trim: bool = True) -> str:
             "anlmdn=s=0.0004:p=0.008:r=0.012",     # qolgan shitirlashni ikkinchi marta tozalash
             "agate=threshold=0.012:ratio=3:attack=5:release=120:range=0.08",  # so'zlar orasidagi shovqinni o'chirish
             "lowpass=f=11000",
-            "equalizer=f=220:t=q:w=1:g=-2.5",      # "bochka" aks-sadosi, xonadagi gumburlash
-            "equalizer=f=3000:t=q:w=1:g=4",        # aniqlik, so'zlar tushunarli bo'lsin
-            "equalizer=f=9500:t=h:w=0.7:g=2",      # yengillik ("havo")
+            "equalizer=f=250:t=q:w=1:g=-3.5",      # "bochka" aks-sadosi, xonadagi gumburlash
+            "equalizer=f=3200:t=q:w=1:g=5",        # aniqlik, so'zlar tushunarli bo'lsin
+            "equalizer=f=8000:t=h:w=0.7:g=3",      # yengillik ("havo")
             "deesser=i=0.35",                      # o'tkir "s", "sh" tovushlarini yumshatish
         ]
     if trim:   # shovqin kamaytirilgandan KEYIN: boshidagi sukunatni kesamiz
