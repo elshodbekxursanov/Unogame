@@ -4,6 +4,7 @@ import { DemoSocket } from "./demo.js";
 import Splash from "./Splash.jsx";
 import Home from "./Home.jsx";
 import Rooms from "./Rooms.jsx";
+import Bots from "./Bots.jsx";
 import CreateRoom from "./CreateRoom.jsx";
 import Waiting from "./Waiting.jsx";
 import Game from "./Game.jsx";
@@ -29,6 +30,7 @@ export default function App() {
   const tries = useRef(0);
   const first = useRef(true);
   const [state, setState] = useState(null);       // xona holati (xonada bo'lsa)
+  const inRoom = useRef(false);                   // qayta ulanishda: xona yo'qolganini bilish uchun
   const [screen, setScreen] = useState("home");
   const [profile, setProfile] = useState(null);
   const [rooms, setRooms] = useState(null);
@@ -37,6 +39,8 @@ export default function App() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("connecting"); // connecting | open | reconnecting | closed | fatal
   const [minSplash, setMinSplash] = useState(false);
+
+  inRoom.current = !!state;
 
   const send = (m) => {
     if (ws.current?.readyState === 1) { ws.current.send(JSON.stringify(m)); return true; }
@@ -68,7 +72,7 @@ export default function App() {
           first.current = false;
           const code = params.get("room") || tg?.initDataUnsafe?.start_param;
           if (code) sock.send(JSON.stringify({ type: "join", code: code.toUpperCase() }));
-          else if (params.get("solo")) sock.send(JSON.stringify({ type: "solo" }));
+          else if (params.get("solo")) setScreen("bots");
           else if (params.get("quick")) sock.send(JSON.stringify({ type: "quick" }));
         }
       };
@@ -77,7 +81,7 @@ export default function App() {
         if (m.type === "hello") {
           setProfile(m.profile);
           if (m.stats) setStats(m.stats);
-          if (m.in_room === false) { setState(null); setScreen((s) => (s === "rooms" || s === "create" ? s : "home")); }
+          if (m.in_room === false && inRoom.current) { setState(null); setScreen("home"); }  // xona yo'qolgan (masalan server qayta ishga tushgan)
         } else if (m.type === "profile") setProfile(m.profile);
         else if (m.type === "state") { setState(m); setError(""); }
         else if (m.type === "rooms") { setRooms(m.rooms); if (m.stats) setStats(m.stats); }
@@ -134,6 +138,7 @@ export default function App() {
   if (state?.started) view = <Game state={state} send={send} />;
   else if (state) view = <Waiting state={state} send={send} />;
   else if (screen === "rooms") view = <Rooms rooms={rooms} stats={stats} send={send} go={go} />;
+  else if (screen === "bots") view = <Bots go={go} send={send} />;
   else if (screen === "create") view = <CreateRoom go={go} send={send} defaultName={profile.name} />;
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;
   else if (screen === "rank") view = <Rank rank={rank} send={send} go={go} me={profile.id} />;

@@ -220,3 +220,13 @@ input:focus { border-color:#ffd84a; }
 .online b { color:#fff; font-variant-numeric:tabular-nums; }
 .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#4cff6a; margin-right:6px; box-shadow:0 0 8px #4cff6a; }
 .reconnect { position:fixed; top:0; left:0; right:0; z-index:60; text-align:center; padding:6px; background:#c8160b; font-weight:700; font-size:14px; }
+
+/* ---- Botlar bilan o'ynash oynasi ---- */
+.btn small { display:block; font-size:12px; font-weight:600; opacity:.75; margin-top:2px; text-shadow:none; }
+.botrow { display:flex; align-items:center; gap:10px; padding:14px 12px; }
+.botme, .botone { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; }
+.botme small, .botone small { color:#fffd; }
+.vs { font-weight:900; font-style:italic; color:#ffd84a; text-shadow:0 2px 0 #7a4a00; }
+.botlist { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; flex:1; }
+.botnotes { margin:0; padding-left:20px; color:#fffc; font-size:14px; line-height:1.6; }
+.botnotes b { color:#fff; }

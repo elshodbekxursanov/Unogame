@@ -303,7 +303,7 @@ function buildState(meta, game, timing, pid, people) {
 
 const STATS_KEY = "uno-demo-stats";
 function loadStats() {
-  const base = { games: 0, wins: 0, streak: 0, best_streak: 0, coins: 0, xp: 0 };
+  const base = { games: 0, wins: 0, streak: 0, best_streak: 0, coins: 0, xp: 0, bot_games: 0, bot_wins: 0 };
   try { return { ...base, ...JSON.parse(localStorage.getItem(STATS_KEY) || "{}") }; } catch { return base; }
 }
 
@@ -343,11 +343,18 @@ export class DemoSocket {
       level: 1 + Math.floor(st.xp / 1000), xp_in: st.xp % 1000, xp_need: 1000, rank: 1,
     };
   }
-  applyResult(won) {
+  applyResult(won, vsBots) {
     const st = this.stats;
-    st.games += 1;
-    if (won) { st.wins += 1; st.streak += 1; st.best_streak = Math.max(st.best_streak, st.streak); } else st.streak = 0;
-    const r = { coins: won ? 100 : 20, xp: won ? 120 : 40 };
+    let r;
+    if (vsBots) {  // botlarga qarshi: kam mukofot, reytingga ta'sir qilmaydi
+      st.bot_games += 1;
+      if (won) st.bot_wins += 1;
+      r = { coins: won ? 40 : 10, xp: won ? 60 : 20 };
+    } else {
+      st.games += 1;
+      if (won) { st.wins += 1; st.streak += 1; st.best_streak = Math.max(st.best_streak, st.streak); } else st.streak = 0;
+      r = { coins: won ? 100 : 20, xp: won ? 120 : 40 };
+    }
     st.coins += r.coins; st.xp += r.xp;
     try { localStorage.setItem(STATS_KEY, JSON.stringify(st)); } catch { /* xotira yopiq */ }
     return r;
@@ -365,7 +372,7 @@ export class DemoSocket {
     switch (m.type) {
       case "profile": this.emit({ type: "profile", profile: this.profile(net) }); return;
       case "rank": this.emit({ type: "rank", rows: [], me: this.profile(net) }); return;
-      case "quick": case "solo": await this.dropCurrent(); this.startLocal(); return;
+      case "quick": case "solo": await this.dropCurrent(); this.startLocal(Number(m.bots) || 3); return;
       case "rooms": await this.listRooms(net); return;
       case "create": await this.createRoom(net, m); return;
       case "join": await this.joinRoom(net, String(m.code || "")); return;
@@ -378,17 +385,18 @@ export class DemoSocket {
   }
 
   // ----- yakka o'yin (botlar bilan, bazasiz) -----
-  startLocal() {
-    const bots = { b1: "Ali", b2: "Vali", b3: "Sardor", b4: "Bobur" };
-    const meta = { code: "DEMO", name: "Botlar bilan", size: 5, listed: false, hostId: ME, status: "playing", players: [ME, ...Object.keys(bots)], bots, gameId: Date.now() };
+  startLocal(n = 3) {
+    n = Math.max(1, Math.min(5, n));
+    const bots = Object.fromEntries(BOT_NAMES.slice(0, n).map((name, i) => [`b${i + 1}`, name]));
+    const meta = { code: "DEMO", name: "Botlar bilan", size: n + 1, listed: false, hostId: ME, status: "playing", players: [ME, ...Object.keys(bots)], bots, gameId: Date.now() };
     const table = new Table({ ids: meta.players, bots, onChange: () => this.render() });
-    this.cur = { kind: "local", uid: ME, host: true, meta, table, tok: 0 };
+    this.cur = { kind: "local", uid: ME, host: true, meta, table, tok: 0, nBots: n };
     table.schedule();
     this.render();
   }
   localAction(m) {
     const c = this.cur;
-    if (m.type === "rematch") { this.dropCurrent().then(() => this.startLocal()); return; }
+    if (m.type === "rematch") { const n = c.nBots; this.dropCurrent().then(() => this.startLocal(n)); return; }
     c.table.act(ME, m);
   }
 
@@ -417,7 +425,7 @@ export class DemoSocket {
     const msg = buildState(meta, game, timing, c.uid, people);
     if (game?.winner) {
       const key = `${meta.code}:${meta.gameId}`;
-      if (this.recKey !== key) { this.recKey = key; this.reward = this.applyResult(game.winner === c.uid); }
+      if (this.recKey !== key) { this.recKey = key; this.reward = this.applyResult(game.winner === c.uid, Object.keys(meta.bots || {}).length > 0); }
       msg.reward = this.reward;
     }
     this.emit(msg);

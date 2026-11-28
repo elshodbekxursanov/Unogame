@@ -34,14 +34,14 @@ export default function Home({ profile, stats, go, send, demo }) {
 
       <div className="menu">
         {demo
-          ? <button className="btn y big" onClick={() => send({ type: "solo" })}>▶ O'ynash</button>
+          ? <button className="btn y big" onClick={() => go("bots")}>🤖 Botlar bilan o'ynash</button>
           : <>
-              <button className="btn y big" onClick={() => send({ type: "quick" })}>⚡ Tez o'yin</button>
-              <button className="btn p" onClick={() => send({ type: "solo" })}>🤖 Botlar bilan o'ynash</button>
+              <button className="btn y big" onClick={() => send({ type: "quick" })}>▶ O'ynash<small>Onlayn, boshqa o'yinchilar bilan</small></button>
+              <button className="btn p" onClick={() => go("bots")}>🤖 Botlar bilan o'ynash</button>
             </>}
         {rooms && <button className="btn b" onClick={() => go("create")}>🏠 Xona yaratish</button>}
         {rooms && <button className="btn b" onClick={() => go("rooms")}>🚪 Xonaga kirish</button>}
-        {demo && <small className="hint">{rooms ? "«O'ynash» — 4 ta kompyuter raqib bilan" : "Demo: 4 ta kompyuter raqib bilan. Xonalar uchun hisob bilan kiring"}</small>}
+        {demo && <small className="hint">{rooms ? "Kompyuter raqiblar bilan yoki do'stlar xonasida o'ynang" : "Demo: kompyuter raqiblar bilan. Xonalar uchun hisob bilan kiring"}</small>}
       </div>
 
       <div className="nav">
