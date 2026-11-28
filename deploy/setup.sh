@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 
 read -rsp "BotFather tokeni (yozganingiz ko'rinmaydi): " BOT_TOKEN; echo
 read -rp "Bot username (@ belgisisiz): " BOT_USERNAME
+BOT_USERNAME=${BOT_USERNAME#@}   # @ yozilgan bo'lsa, olib tashlaymiz
 
 IP=$(curl -fsS https://checkip.amazonaws.com | tr -d '\n')
 DEFAULT_DOMAIN="${IP//./-}.sslip.io"   # domen bo'lmasa: IP'ga yo'naltirilgan bepul nom
