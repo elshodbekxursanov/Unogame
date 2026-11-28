@@ -176,6 +176,7 @@ ADMIN_HELP = (
     "/kanal_ochir <code>@kanal</code> yoki tartib raqami: o'chirish\n"
     "/tekshir <code>ID</code>: shu foydalanuvchi kanallarga obuna ekanini tekshirish (ID'ni u botga /id yozib bilib beradi)\n"
     "/ochir_foydalanuvchi <code>ID</code>: foydalanuvchi so'rovi bo'yicha uning ma'lumotini o'chirish\n"
+    "/statistika (yoki /stat): statistika — /start bosganlar, onlayn, manbalar\n"
     "/admin: shu panel\n\n"
     "Muhim: bot kanalda <b>administrator</b> bo'lishi shart. Kanal ID'sini bilish uchun kanaldan biror postni shu botga yo'llang (forward)."
 )
@@ -209,7 +210,7 @@ async def my_id(msg: Message):
     await msg.answer(f"Sizning Telegram ID'ingiz: <code>{msg.from_user.id}</code>", parse_mode="HTML")
 
 
-@dp.message(Command("admin"))
+@dp.message(Command("admin", "statistika", "stat"))
 async def admin_panel(msg: Message, subs=None, store=None, admins=None, stats=None):
     if not await admin_only(msg, admins):
         return
