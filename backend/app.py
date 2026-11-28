@@ -15,6 +15,7 @@ from uno.auth import validate_init_data
 from uno.engine import GameError
 from uno.rooms import RoomManager
 from uno.store import Store, prune_backups
+from uno.subs import Subscriptions, parse_channels
 
 load_dotenv()
 log = logging.getLogger("uno")
@@ -30,6 +31,17 @@ BACKUP_KEEP = int(os.getenv("BACKUP_KEEP", "20"))
 MAX_MSG_BYTES = 4096
 manager = RoomManager()
 store = Store()
+tgbot = None  # Telegram Bot API (obunani tekshirish uchun), lifespan'da yaratiladi
+
+
+async def _get_member(chat, user_id: int) -> str:
+    m = await tgbot.get_chat_member(chat, user_id)
+    if m.status == "restricted":
+        return "member" if getattr(m, "is_member", False) else "left"
+    return m.status
+
+
+subs = Subscriptions(parse_channels(os.getenv("REQUIRED_CHANNELS", "")), _get_member if BOT_TOKEN else None)
 online: dict[str, int] = {}  # o'yinchi -> ochiq ulanishlar soni (onlayn hisobi uchun)
 
 
@@ -52,10 +64,15 @@ async def backup_loop():
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
+    global tgbot
     tasks = [asyncio.create_task(backup_loop())]
     if BOT_TOKEN:
+        from aiogram import Bot
         from bot import run_bot
-        tasks.append(asyncio.create_task(run_bot(BOT_TOKEN)))
+        tgbot = Bot(BOT_TOKEN)
+        if subs.channels:
+            log.info("majburiy obuna: %s", ", ".join(c.name for c in subs.channels))
+        tasks.append(asyncio.create_task(run_bot(tgbot, subs)))
     yield
     for t in tasks:
         t.cancel()
@@ -89,6 +106,13 @@ def stats() -> dict:
         "games": len(playing),
         "open_rooms": sum(1 for r in rooms if r.listed and r.game is None and len(r.order) < r.size),
     }
+
+
+async def need_sub(pid: str, fresh: bool = False) -> list[dict]:
+    """Obuna bo'lmagan kanallar (majburiy obuna yoqilmagan yoki dev rejimda: bo'sh)."""
+    if not subs.enabled or not pid.isdigit():
+        return []
+    return await subs.missing(int(pid), fresh)
 
 
 async def broadcast(room):
@@ -217,7 +241,8 @@ async def ws_endpoint(ws: WebSocket):
         counted = True
         store.touch(pid, user["name"], user.get("photo"))
         room = manager.current(pid)  # sahifa qayta ochilsa yoki aloqa tiklansa, o'yinga qaytadi
-        await ws.send_json({"type": "hello", "profile": store.profile(pid), "in_room": bool(room), "stats": stats()})
+        await ws.send_json({"type": "hello", "profile": store.profile(pid), "in_room": bool(room), "stats": stats(),
+                            "need_sub": await need_sub(pid)})
         if room:
             await attach(room, pid, ws)
             await flush(room)
@@ -232,7 +257,14 @@ async def ws_endpoint(ws: WebSocket):
             try:
                 msg = json.loads(text)
                 t = msg.get("type")
+                if t == "check_sub":
+                    await ws.send_json({"type": "sub", "need_sub": await need_sub(pid, fresh=True)})
+                    continue
                 if t in ("create", "join", "quick", "solo"):
+                    missing = await need_sub(pid)
+                    if missing:  # obuna bo'lmaguncha o'yinga kirib bo'lmaydi
+                        await ws.send_json({"type": "sub", "need_sub": missing})
+                        continue
                     if t == "create":
                         room = manager.create(user, str(msg.get("name", "")), int(msg.get("size", 4)), bool(msg.get("listed")))
                     elif t == "join":

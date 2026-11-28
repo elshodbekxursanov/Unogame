@@ -1,9 +1,9 @@
 import logging
 import os
 
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import (BotCommand, InlineKeyboardButton, InlineKeyboardMarkup,
+from aiogram.types import (BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
                            MenuButtonWebApp, Message, WebAppInfo)
 
 log = logging.getLogger("uno.bot")
@@ -45,22 +45,58 @@ def webapp_kb(room: str | None = None) -> InlineKeyboardMarkup:
     ])
 
 
+SUB_TEXT = "O'ynash uchun avval quyidagi kanallarga obuna bo'ling, so'ng «✅ Tekshirish» tugmasini bosing 👇"
+
+
+def sub_kb(missing: list[dict], payload: str = "") -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text=f"📢 {c['name']}", url=c["url"])] for c in missing]
+    rows.append([InlineKeyboardButton(text="✅ Tekshirish", callback_data=f"chk:{payload}"[:64])])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def blocked(msg: Message, subs, payload: str = "") -> bool:
+    """Obuna bo'lmagan bo'lsa, so'rovni to'xtatib, obuna tugmalarini ko'rsatadi."""
+    missing = await subs.missing(msg.from_user.id) if subs and msg.from_user else []
+    if missing:
+        await msg.answer(SUB_TEXT, reply_markup=sub_kb(missing, payload))
+        return True
+    return False
+
+
+@dp.callback_query(F.data.startswith("chk:"))
+async def check_sub(cb: CallbackQuery, subs=None):
+    missing = await subs.missing(cb.from_user.id, fresh=True) if subs else []
+    if missing:
+        await cb.answer("Hali hamma kanalga obuna bo'lmagansiz", show_alert=True)
+        return
+    room = cb.data[4:] or None
+    if cb.message:
+        await cb.message.edit_text("✅ Rahmat! Endi o'ynashingiz mumkin 👇", reply_markup=webapp_kb(room))
+    await cb.answer()
+
+
 @dp.message(CommandStart())
-async def start(msg: Message, command: CommandObject):
+async def start(msg: Message, command: CommandObject, subs=None):
     room = (command.args or "").strip().upper()[:5] or None
+    if await blocked(msg, subs, room or ""):
+        return
     text = (f"Xona <b>{room}</b> ga qo'shilish uchun tugmani bosing 👇" if room
             else "Salom! Men <b>UNO</b> botman 🎴\nO'ynash, tez o'yin yoki botlar bilan mashq qilish uchun tugmani bosing.\nQoidalar: /rules")
     await msg.answer(text, reply_markup=webapp_kb(room), parse_mode="HTML")
 
 
 @dp.message(Command("play"))
-async def play(msg: Message):
+async def play(msg: Message, subs=None):
+    if await blocked(msg, subs):
+        return
     await msg.answer("Tez o'yin: 5 kishi yig'ilishi bilan boshlanadi 👇",
                      reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn("⚡ Tez o'yin", "/?quick=1")]]))
 
 
 @dp.message(Command("bots"))
-async def bots(msg: Message):
+async def bots(msg: Message, subs=None):
+    if await blocked(msg, subs):
+        return
     await msg.answer("Kompyuter raqiblar bilan o'ynang 👇",
                      reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn("🤖 Botlar bilan", "/?solo=1")]]))
 
@@ -76,7 +112,9 @@ async def help_(msg: Message):
 
 
 @dp.message()
-async def fallback(msg: Message):
+async def fallback(msg: Message, subs=None):
+    if await blocked(msg, subs):
+        return
     await msg.answer("O'ynash uchun tugmani bosing 👇 (yordam: /help)", reply_markup=webapp_kb())
 
 
@@ -95,7 +133,6 @@ async def setup(bot: Bot):
         log.exception("buyruqlar yoki menyu tugmasini sozlab bo'lmadi")
 
 
-async def run_bot(token: str):
-    bot = Bot(token)
+async def run_bot(bot: Bot, subs=None):
     await setup(bot)
-    await dp.start_polling(bot, handle_signals=False)
+    await dp.start_polling(bot, handle_signals=False, subs=subs)

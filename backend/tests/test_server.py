@@ -13,6 +13,7 @@ os.environ["DEV"] = "1"
 os.environ["DB_PATH"] = ":memory:"
 import app as app_module  # noqa: E402
 import uno.rooms as rooms_module  # noqa: E402
+from uno.subs import Subscriptions, parse_channels  # noqa: E402
 
 app_module.BOT_DELAY = (0.0, 0.01)  # testlarda botlar tez yuradi
 
@@ -352,4 +353,47 @@ def test_room_limit_protects_the_server(url):
             finally:
                 rooms_module.MAX_ROOMS = old
             assert m["type"] == "error" and "band" in m["message"]
+    asyncio.run(run())
+
+
+def test_channel_subscription_gate_blocks_until_user_joins(url):
+    members = set()
+
+    async def fake_member(chat, uid):
+        return "member" if uid in members else "left"
+
+    old = app_module.subs
+    app_module.subs = Subscriptions(parse_channels("@kanalim"), fake_member, ttl_missing=0)
+
+    async def run():
+        async with websockets.connect(url) as a:
+            await send(a, **dev("777001"))
+            hello = await recv(a)
+            assert hello["need_sub"] == [{"name": "@kanalim", "url": "https://t.me/kanalim"}]
+            for t in ("create", "quick", "solo"):           # obuna bo'lmaguncha o'yinga kirib bo'lmaydi
+                await send(a, type=t)
+                m = await recv(a)
+                assert m["type"] == "sub" and m["need_sub"], t
+            await send(a, type="check_sub")
+            assert (await recv(a))["need_sub"]              # hali obuna emas
+            members.add(777001)                             # kanalga obuna bo'ldi
+            await send(a, type="check_sub")
+            m = await recv(a)
+            assert m["type"] == "sub" and m["need_sub"] == []
+            await send(a, type="solo", bots=2)
+            assert (await next_state(a))["started"] is True  # endi o'ta oladi
+            await send(a, type="leave")
+    try:
+        asyncio.run(run())
+    finally:
+        app_module.subs = old
+
+
+def test_gate_is_off_by_default_and_for_non_telegram_ids(url):
+    assert not app_module.subs.enabled
+
+    async def run():
+        async with websockets.connect(url) as a:
+            await send(a, **dev("dev-user"))
+            assert (await recv(a))["need_sub"] == []
     asyncio.run(run())

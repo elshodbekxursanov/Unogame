@@ -11,6 +11,7 @@ import Game from "./Game.jsx";
 import Profile from "./Profile.jsx";
 import Rank from "./Rank.jsx";
 import Settings from "./Settings.jsx";
+import Subscribe from "./Subscribe.jsx";
 import { haptic, sfx } from "./sfx.js";
 
 const tg = window.Telegram?.WebApp;
@@ -30,12 +31,14 @@ export default function App() {
   const tries = useRef(0);
   const first = useRef(true);
   const [state, setState] = useState(null);       // xona holati (xonada bo'lsa)
+  const entry = useRef(null);                     // obuna to'sib qo'ygan amal: obuna bo'lgach o'zi bajariladi
   const inRoom = useRef(false);                   // qayta ulanishda: xona yo'qolganini bilish uchun
   const [screen, setScreen] = useState("home");
   const [profile, setProfile] = useState(null);
   const [rooms, setRooms] = useState(null);
   const [rank, setRank] = useState(null);
   const [stats, setStats] = useState(null);       // onlayn ko'rsatkichlar
+  const [needSub, setNeedSub] = useState([]);      // majburiy obuna: hali obuna bo'linmagan kanallar
   const [error, setError] = useState("");
   const [status, setStatus] = useState("connecting"); // connecting | open | reconnecting | closed | fatal
   const [minSplash, setMinSplash] = useState(false);
@@ -43,7 +46,11 @@ export default function App() {
   inRoom.current = !!state;
 
   const send = (m) => {
-    if (ws.current?.readyState === 1) { ws.current.send(JSON.stringify(m)); return true; }
+    if (ws.current?.readyState === 1) {
+      if (["create", "join", "quick", "solo"].includes(m.type)) entry.current = m;
+      ws.current.send(JSON.stringify(m));
+      return true;
+    }
     setError("Aloqa tiklanmoqda, biroz kuting…");
     return false;
   };
@@ -71,9 +78,9 @@ export default function App() {
         if (first.current) {  // havola yoki tugma bilan kelgan bo'lsa, shu amalni bajaramiz
           first.current = false;
           const code = params.get("room") || tg?.initDataUnsafe?.start_param;
-          if (code) sock.send(JSON.stringify({ type: "join", code: code.toUpperCase() }));
+          if (code) { entry.current = { type: "join", code: code.toUpperCase() }; sock.send(JSON.stringify(entry.current)); }
           else if (params.get("solo")) setScreen("bots");
-          else if (params.get("quick")) sock.send(JSON.stringify({ type: "quick" }));
+          else if (params.get("quick")) { entry.current = { type: "quick" }; sock.send(JSON.stringify(entry.current)); }
         }
       };
       sock.onmessage = (e) => {
@@ -81,9 +88,15 @@ export default function App() {
         if (m.type === "hello") {
           setProfile(m.profile);
           if (m.stats) setStats(m.stats);
+          setNeedSub(m.need_sub || []);
           if (m.in_room === false && inRoom.current) { setState(null); setScreen("home"); }  // xona yo'qolgan (masalan server qayta ishga tushgan)
         } else if (m.type === "profile") setProfile(m.profile);
-        else if (m.type === "state") { setState(m); setError(""); }
+        else if (m.type === "state") { setState(m); setError(""); entry.current = null; }
+        else if (m.type === "sub") {
+          setNeedSub(m.need_sub || []);
+          if (m.need_sub?.length) setError("Hali obuna bo'lmagansiz");
+          else if (entry.current) { sock.send(JSON.stringify(entry.current)); entry.current = null; }  // obuna bo'ldi: kutilgan amalni bajaramiz
+        }
         else if (m.type === "rooms") { setRooms(m.rooms); if (m.stats) setStats(m.stats); }
         else if (m.type === "rank") setRank(m);
         else if (m.type === "stats") setStats(m.stats);
@@ -133,6 +146,14 @@ export default function App() {
     );
   }
   if (!profile || !minSplash) return <Splash />;
+  if (needSub.length) {
+    return (
+      <>
+        <Subscribe channels={needSub} send={send} />
+        {error && <div className="toast">{error}</div>}
+      </>
+    );
+  }
 
   let view;
   if (state?.started) view = <Game state={state} send={send} />;

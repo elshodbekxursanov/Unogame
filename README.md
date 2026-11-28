@@ -67,3 +67,11 @@ Skript Docker va Caddy'ni o'rnatadi, `.env` yaratadi va HTTPS'ni sozlaydi. Domen
 Serverda bir marta: `cd ~/Unogame && git pull && bash deploy/install-autoupdate.sh`
 Shundan keyin GitHub'dagi branchga yuklangan yangi kod ~2 daqiqada o'zi o'rnatiladi (cron har 2 daqiqada tekshiradi). Jurnal: `tail -f ~/uno-autoupdate.log`.
 Yig'ish xato bersa, eski versiya ishlashda qoladi va o'sha commit uchun qayta urinilmaydi. Server qaysi branchda bo'lsa, o'shani kuzatadi.
+
+## Majburiy kanal obunasi
+O'ynashdan oldin foydalanuvchi sizning kanal(lar)ingizga obuna bo'lishi shart bo'ladi: botda ham (`/start`, `/play`, `/bots`), ilovada ham (server tekshiradi, havolani to'g'ridan-to'g'ri ochib o'tib bo'lmaydi).
+1. **Botni kanalga ADMIN qiling** (kanal → Administratorlar → botni qo'shing; boshqa huquq shart emas). Bo'lmasa, bot a'zolikni tekshira olmaydi.
+2. Serverda: `bash deploy/set-channel.sh @kanalim` (bir nechta: `@k1,@k2`; yopiq kanal: `-1001234567890|https://t.me/+havola`; o'chirish: `bash deploy/set-channel.sh ""`).
+3. Boshqa akkauntdan tekshiring: kanalga obuna bo'lmagan odamga «Kanalga obuna bo'ling» chiqishi kerak.
+
+Qoidalari: obuna bo'lganlar natijasi 5 daqiqa eslab qolinadi, kanalni tark etgan odam keyingi kirishda yana to'siladi. Agar bot kanalda admin emas bo'lsa yoki kanal topilmasa, foydalanuvchilar to'silmaydi (xato jurnalga yoziladi: `sudo docker compose logs | grep kanal`), shunda noto'g'ri sozlash botni butunlay to'xtatib qo'ymaydi.
