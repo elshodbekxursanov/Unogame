@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandObject, CommandStart
@@ -10,6 +11,17 @@ from uno.subs import Channel, parse_channels
 
 log = logging.getLogger("uno.bot")
 MAX_CHANNELS = 5
+# t.me/kanal_nomi havolasi (ochiq kanal); t.me/+xxx va joinchat yopiq kanal havolasi
+TME_PUBLIC = re.compile(r"^(?:https?://)?(?:t\.me|telegram\.me)/([A-Za-z][A-Za-z0-9_]{4,31})/?(?:\?.*)?$")
+TME_ANY = re.compile(r"(?:t\.me|telegram\.me)/")
+PRIVATE_LINK = re.compile(r"(?:t\.me|telegram\.me)/(?:\+|joinchat/)")
+
+
+def normalize_chat(arg: str) -> str:
+    """https://t.me/kanal_nomi -> @kanal_nomi (boshqa qiymatlar o'zgarmaydi)."""
+    m = TME_PUBLIC.match(arg.strip())
+    return "@" + m.group(1) if m else arg
+
 dp = Dispatcher()
 
 RULES = (
@@ -185,7 +197,11 @@ async def channel_add(msg: Message, command: CommandObject, bot: Bot, subs=None,
     if len(subs.channels) >= MAX_CHANNELS:
         await msg.answer(f"❌ Ko'pi bilan {MAX_CHANNELS} ta kanal qo'shish mumkin. Avval /kanal_ochir bilan olib tashlang.")
         return
-    first = args[0]
+    first = normalize_chat(args[0])
+    if PRIVATE_LINK.search(args[0]):
+        await msg.answer("Yopiq kanal havolasidan kanal ID'sini aniqlab bo'lmaydi. Kanaldan biror postni shu botga yo'llang "
+                         "(forward): bot ID'ni va tayyor buyruqni ko'rsatadi.")
+        return
     try:
         chat_ref = first if first.startswith("@") else int(first)
         if isinstance(chat_ref, str):
@@ -246,6 +262,23 @@ async def channel_remove(msg: Message, command: CommandObject, subs=None, admins
     removed = chans.pop(idx)
     subs.set_channels(chans)
     await msg.answer(f"🗑 O'chirildi: <b>{removed.name}</b>\n\n{channels_text(subs)}", parse_mode="HTML", disable_web_page_preview=True)
+
+
+@dp.message(F.text.regexp(TME_ANY))
+async def link_message(msg: Message, admins=None, subs=None):
+    """Admin kanal havolasini oddiy xabar qilib yuborsa: tayyor buyruqni ko'rsatamiz."""
+    if not (msg.from_user and is_admin(msg.from_user.id, admins)):
+        return await fallback(msg, subs=subs)
+    text = msg.text or ""
+    if PRIVATE_LINK.search(text):
+        await msg.answer("Bu yopiq kanal havolasi. Kanal ID'sini bilish uchun kanaldan biror postni shu botga yo'llang (forward).")
+        return
+    for word in text.split():
+        chat = normalize_chat(word)
+        if chat.startswith("@"):
+            await msg.answer(f"Kanalni majburiy obunaga qo'shish uchun (bot kanalda admin bo'lsin):\n<code>/kanal_qosh {chat}</code>", parse_mode="HTML")
+            return
+    await fallback(msg, subs=subs)
 
 
 @dp.message(F.forward_origin.chat.type == "channel")

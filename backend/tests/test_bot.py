@@ -196,3 +196,48 @@ def test_admin_panel_shows_counts_and_id_command_works_for_anyone():
     m = FakeMsg(9)
     asyncio.run(bot.admin_panel(m, subs=s, store=st, admins={1}))
     assert "faqat admin" in last(m)
+
+
+def test_normalize_chat_turns_public_links_into_usernames():
+    n = bot.normalize_chat
+    assert n("https://t.me/KOSMOS_Akkount_savdo") == "@KOSMOS_Akkount_savdo"
+    assert n("t.me/kanal_nomi") == "@kanal_nomi"
+    assert n("http://telegram.me/kanal_nomi/") == "@kanal_nomi"
+    assert n("https://t.me/kanal_nomi?start=1") == "@kanal_nomi"
+    assert n("@kanal_nomi") == "@kanal_nomi" and n("-100123") == "-100123"
+    assert n("https://t.me/+AbCd") == "https://t.me/+AbCd"        # yopiq havola: o'zgarmaydi
+    assert n("https://t.me/ab") == "https://t.me/ab"             # 5 belgidan qisqa: nom emas
+
+
+def test_admin_can_paste_a_channel_link_in_the_command():
+    st, s = setup_admin()
+    fb = FakeBot()
+    asyncio.run(bot.channel_add(FakeMsg(1), cmd("kanal_qosh", "https://t.me/KOSMOS_Akkount_savdo"), bot=fb, subs=s, admins={1}))
+    assert fb.asked == ["@KOSMOS_Akkount_savdo"]
+    assert s.channels[0].chat == "@KOSMOS_Akkount_savdo" and s.channels[0].url == "https://t.me/KOSMOS_Akkount_savdo"
+
+
+def test_private_invite_link_in_command_explains_what_to_do():
+    st, s = setup_admin()
+    m = FakeMsg(1)
+    asyncio.run(bot.channel_add(m, cmd("kanal_qosh", "https://t.me/+AbCdEf"), bot=FakeBot(), subs=s, admins={1}))
+    assert "forward" in last(m) and s.channels == []
+
+
+class TextMsg(FakeMsg):
+    def __init__(self, uid, text):
+        super().__init__(uid)
+        self.text = text
+
+
+def test_link_sent_as_plain_text_gets_a_ready_command_for_admin_only():
+    st, s = setup_admin()
+    m = TextMsg(1, "https://t.me/KOSMOS_Akkount_savdo")
+    asyncio.run(bot.link_message(m, admins={1}, subs=s))
+    assert "/kanal_qosh @KOSMOS_Akkount_savdo" in last(m)
+    m = TextMsg(1, "mana https://t.me/+AbCdEf")
+    asyncio.run(bot.link_message(m, admins={1}, subs=s))
+    assert "forward" in last(m)
+    m = TextMsg(99, "https://t.me/KOSMOS_Akkount_savdo")      # admin emas: oddiy javob
+    asyncio.run(bot.link_message(m, admins={1}, subs=s))
+    assert "/kanal_qosh" not in last(m) and "tugmani" in last(m)
