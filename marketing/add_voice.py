@@ -45,7 +45,14 @@ def main():
         lines = json.load(open(os.path.join(HERE, "voice", "matnlar.json")))[a.nom]
         if len(a.jumlalar) != len(lines):
             sys.exit(f"{a.nom} uchun {len(lines)} ta jumla fayli kerak, {len(a.jumlalar)} ta berildi. Matnlar: voice/matnlar.json")
-        voices = [(f, ln["start"]) for f, ln in zip(a.jumlalar, lines)]
+        voices = []
+        prev_end = 0.0
+        for f, ln in zip(a.jumlalar, lines):
+            dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f],
+                                       capture_output=True, text=True).stdout.strip() or 0)
+            st = max(ln["start"], prev_end + 0.1)  # jumlalar bir-birining ustiga tushmasin
+            voices.append((f, st))
+            prev_end = st + dur - 0.1
     for f, _ in voices:
         if not os.path.exists(f):
             sys.exit(f"Ovoz fayli topilmadi: {f}")
