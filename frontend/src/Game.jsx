@@ -118,7 +118,7 @@ export default function Game({ state, send }) {
                 <span className="badge">{cnt}</span>
                 {cnt === 1 && <span className="unotag">UNO!</span>}
               </div>
-              <div className="pname">{isMe ? "Siz" : p.name}</div>
+              <div className="pname">{isMe ? "Siz" : `${p.bot ? "🤖 " : ""}${p.name}`}</div>
             </div>
           );
         })}

@@ -7,6 +7,8 @@ from .engine import Game, GameError
 
 QUICK_SIZE = 5     # "Tez o'yin" xonasi shuncha kishi yig'ilganda o'zi boshlanadi
 MAX_PLAYERS = 6
+MAX_ROOMS = 300    # server xotirasini suiiste'moldan himoya
+BOT_NAMES = ["Ali", "Vali", "Sardor", "Bobur", "Jasur", "Dilnoza"]
 
 
 @dataclass(eq=False)
@@ -17,6 +19,8 @@ class Room:
     size: int = MAX_PLAYERS
     listed: bool = False        # ochiq xonalar ro'yxatida ko'rinadimi
     quick: bool = False         # "Tez o'yin" xonasi
+    solo: bool = False          # "Botlar bilan" xonasi (bitta odam + botlar)
+    bots: dict = field(default_factory=dict)     # bot id -> ism
     names: dict = field(default_factory=dict)    # id -> ism
     photos: dict = field(default_factory=dict)   # id -> rasm havolasi
     order: list = field(default_factory=list)
@@ -38,7 +42,9 @@ class Room:
             "size": self.size,
             "quick": self.quick,
             "listed": self.listed,
-            "players": [{"id": p, "name": self.names[p], "photo": self.photos.get(p)} for p in self.order],
+            "solo": self.solo,
+            "canBots": pid == self.host and self.game is None and not self.quick,
+            "players": [{"id": p, "name": self.names[p], "photo": self.photos.get(p), "bot": p in self.bots} for p in self.order],
             "started": self.game is not None,
         }
         if self.game:
@@ -85,6 +91,8 @@ class RoomManager:
 
     # --- ichki ---
     def _new(self, host: str, **kw) -> Room:
+        if len(self.rooms) >= MAX_ROOMS:
+            raise GameError("Server hozir band, birozdan keyin urinib ko'ring")
         while True:
             code = "".join(random.choices(string.ascii_uppercase, k=5))
             if code not in self.rooms:
@@ -122,11 +130,17 @@ class RoomManager:
         if room.host == pid and room.order:
             room.host = room.order[0]
 
+    def humans(self, room: Room) -> list[str]:
+        return [p for p in room.order if p not in room.bots]
+
     def _after(self, room: Room):
         g = room.game
         idle = g is None or g.winner
-        if idle and (not room.sockets or not room.order):
+        humans = self.humans(room)
+        if idle and (not room.sockets or not humans):
             self.destroy(room)
+        elif g and not g.winner and humans and all(p in room.away for p in humans):
+            self.destroy(room)  # hamma odam chiqib ketdi: botlar o'zicha o'ynab yotmasin
         else:
             self.dirty.add(room.code)
 
@@ -172,6 +186,36 @@ class RoomManager:
             self._begin(room)
         return room
 
+    def _add_bot(self, room: Room):
+        used = set(room.bots.values())
+        name = next((n for n in BOT_NAMES if n not in used), f"Bot {len(used) + 1}")
+        bid = f"bot-{len(room.bots) + 1}"
+        room.bots[bid] = name
+        room.order.append(bid)
+        room.names[bid] = name
+        room.photos[bid] = None
+
+    def add_bot(self, room: Room, pid: str):
+        if pid != room.host:
+            raise GameError("faqat xona egasi bot qo'shadi")
+        if room.game or room.quick:
+            raise GameError("bot qo'shib bo'lmaydi")
+        if len(room.order) >= room.size:
+            raise GameError("xona to'la")
+        self._add_bot(room)
+        self.dirty.add(room.code)
+
+    def solo(self, user: dict, bots: int = 3) -> Room:
+        """Botlar bilan o'ynash: odam + 1..5 bot, darhol boshlanadi."""
+        bots = max(1, min(MAX_PLAYERS - 1, int(bots)))
+        self._free(user["id"])
+        room = self._new(user["id"], name="Botlar bilan", size=bots + 1, listed=False, solo=True)
+        self._enter(room, user)
+        for _ in range(bots):
+            self._add_bot(room)
+        self._begin(room)
+        return room
+
     def _begin(self, room: Room):
         room.away.clear()
         room.recorded = False
@@ -195,7 +239,7 @@ class RoomManager:
             raise GameError("faqat xona egasi boshlaydi")
         if not room.game or not room.game.winner:
             raise GameError("o'yin tugamagan")
-        room.order = [p for p in room.order if p not in room.away and p in room.sockets]
+        room.order = [p for p in room.order if p in room.bots or (p not in room.away and p in room.sockets)]
         if room.host not in room.order:
             raise GameError("xona egasi chiqib ketgan")
         room.game = None

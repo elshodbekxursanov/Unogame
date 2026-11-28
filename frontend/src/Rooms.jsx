@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Avatar, TopBar } from "./ui.jsx";
+import { Avatar, Online, TopBar } from "./ui.jsx";
 
 const TABS = [["all", "Hammasi"], ["quick", "Tez o'yin"], ["custom", "Do'stlar xonasi"]];
 
-export default function Rooms({ rooms, send, go }) {
+export default function Rooms({ rooms, stats, send, go }) {
   const [tab, setTab] = useState("all");
   const [code, setCode] = useState("");
 
@@ -18,6 +18,7 @@ export default function Rooms({ rooms, send, go }) {
   return (
     <div className="screen">
       <TopBar title="Ochiq xonalar" onBack={() => go("home")} right={<button className="iconbtn" onClick={() => send({ type: "rooms" })} aria-label="Yangilash">⟳</button>} />
+      <Online stats={stats} />
       <div className="tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       <div className="row codeRow">

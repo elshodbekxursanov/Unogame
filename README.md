@@ -51,3 +51,14 @@ git clone -b ccr-864d12b2-3e42hm https://github.com/elshodbekxursanov/Unogame.gi
 cd Unogame && bash deploy/setup.sh
 ```
 Skript Docker va Caddy'ni o'rnatadi, `.env` yaratadi va HTTPS'ni sozlaydi. Domen bo'lmasa, `IP.sslip.io` ishlatiladi (masalan `13-50-111-177.sslip.io`). IP o'zgarmasligi uchun Elastic IP ulang.
+
+## Botlar, onlayn va ishonchlilik
+- **Botlar:** «🤖 Botlar bilan o'ynash» (1–5 bot) yoki xona egasidagi «Bot qo'shish». Botlar o'z navbatida o'ynaydi, ba'zan UNO deyishni unutadi, odam UNO demasa ushlab oladi. Botlarga qarshi o'yin reytingga ta'sir qilmaydi, mukofoti kam (g'alaba +40 tanga/+60 XP, qatnashish +10/+20) va profilda alohida («Botlarga qarshi») hisoblanadi.
+- **Onlayn ko'rsatkichlar** (bosh sahifa va ochiq xonalar): nechta o'yinchi onlayn, nechtasi o'yinda, nechta ochiq xona bor.
+- **Aloqa uzilsa** ilova o'zi qayta ulanadi (1, 2, 4, 8 soniya oralig'ida), o'yinchi o'z xonasiga qaytadi. Uzilgan o'yinchiga 15 soniya muhlat beriladi, undan keyin uning o'rniga avtomatik yuriladi.
+- **Zaxira nusxa:** har 6 soatda baza `backups/` papkasiga (`uno-YYYYMMDD-HHMMSS.db`) nusxalanadi, oxirgi 20 tasi saqlanadi. Bu bir xil diskda, shuning uchun muhim nusxani serverdan tashqariga ham oling:
+  `sudo docker compose cp uno:/app/backend/data/backups ./backups && scp -r ./backups kompyuteringiz:`
+- **Cheklovlar:** bitta ulanishdan sekundiga ~20 xabar, xabar hajmi 4 KB, serverda ko'pi bilan 300 xona.
+- **Bot buyruqlari:** `/start`, `/play`, `/bots`, `/rules`, `/help` va chat menyusidagi «O'ynash» tugmasi.
+- **Sozlamalar (`.env`, ixtiyoriy):** `TURN_SECONDS` (40), `DISCONNECT_SECONDS` (15), `AWAY_SECONDS` (2), `BOT_DELAY` (0.9,1.6), `BACKUP_HOURS` (6, 0 = o'chirish), `BACKUP_KEEP` (20).
+- **Yangilash (server):** `bash deploy/update.sh`

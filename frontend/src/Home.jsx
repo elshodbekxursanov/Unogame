@@ -1,12 +1,19 @@
-import { Avatar, Logo, XpBar } from "./ui.jsx";
+import { useEffect } from "react";
+import { Avatar, Logo, Online, XpBar } from "./ui.jsx";
 
 const NAV = [
   ["rooms", "🚪", "Xonalar"], ["rank", "🏆", "Reyting"], ["profile", "👤", "Profil"], ["settings", "⚙️", "Sozlamalar"],
 ];
 
-export default function Home({ profile, go, send, demo }) {
+export default function Home({ profile, stats, go, send, demo }) {
   // Demoda reyting yo'q; xonalar faqat hisob bilan kirilganda (umumiy baza bor) ishlaydi
   const rooms = !demo || profile?.online;
+  useEffect(() => {
+    if (demo) return;
+    send({ type: "stats" });
+    const t = setInterval(() => send({ type: "stats" }), 10000);
+    return () => clearInterval(t);
+  }, []); // eslint-disable-line
   const nav = NAV.filter(([k]) => (k !== "rank" || !demo) && (k !== "rooms" || rooms));
   return (
     <div className="screen home">
@@ -23,9 +30,15 @@ export default function Home({ profile, go, send, demo }) {
       </div>
 
       <div className="hero"><Logo size={290} /></div>
+      {!demo && <Online stats={stats} />}
 
       <div className="menu">
-        <button className="btn y big" onClick={() => send({ type: "quick" })}>▶ O'ynash</button>
+        {demo
+          ? <button className="btn y big" onClick={() => send({ type: "solo" })}>▶ O'ynash</button>
+          : <>
+              <button className="btn y big" onClick={() => send({ type: "quick" })}>⚡ Tez o'yin</button>
+              <button className="btn p" onClick={() => send({ type: "solo" })}>🤖 Botlar bilan o'ynash</button>
+            </>}
         {rooms && <button className="btn b" onClick={() => go("create")}>🏠 Xona yaratish</button>}
         {rooms && <button className="btn b" onClick={() => go("rooms")}>🚪 Xonaga kirish</button>}
         {demo && <small className="hint">{rooms ? "«O'ynash» — 4 ta kompyuter raqib bilan" : "Demo: 4 ta kompyuter raqib bilan. Xonalar uchun hisob bilan kiring"}</small>}

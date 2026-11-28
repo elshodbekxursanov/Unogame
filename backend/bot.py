@@ -1,35 +1,101 @@
+import logging
 import os
 
 from aiogram import Bot, Dispatcher
-from aiogram.filters import CommandStart, CommandObject
-from aiogram.types import (InlineKeyboardButton, InlineKeyboardMarkup,
-                           Message, WebAppInfo)
+from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.types import (BotCommand, InlineKeyboardButton, InlineKeyboardMarkup,
+                           MenuButtonWebApp, Message, WebAppInfo)
 
+log = logging.getLogger("uno.bot")
 dp = Dispatcher()
+
+RULES = (
+    "<b>UNO qoidalari</b>\n"
+    "• Maqsad: qo'lingizdagi barcha kartalardan birinchi bo'lib qutulish.\n"
+    "• Karta rangi, raqami yoki belgisi ochiq karta bilan mos kelishi kerak. Mos karta bo'lmasa, to'plamdan bittasini olasiz.\n"
+    "• <b>Skip</b> keyingi o'yinchini o'tkazadi, <b>Reverse</b> yo'nalishni almashtiradi, <b>+2</b> keyingisiga 2 karta beradi.\n"
+    "• <b>Wild</b> rangni o'zgartiradi. <b>+4</b> keyingisiga 4 karta beradi, uni faqat qo'lingizda hozirgi rangdagi karta bo'lmaganda tashlash mumkin.\n"
+    "• Bitta karta qolganda <b>UNO!</b> tugmasini bosing. Aytmasangiz, raqib sizni ushlab olsa, 2 karta olasiz.\n"
+    "• Har yurishga 40 soniya. Kechiksangiz, sizning o'rningizga avtomatik yuriladi."
+)
+HELP = (
+    "Men <b>UNO</b> botman 🎴\n\n"
+    "/start: o'yinni boshlash\n"
+    "/play: boshqa odamlar bilan tez o'yin (5 kishi yig'ilganda boshlanadi)\n"
+    "/bots: kompyuter raqiblar bilan o'ynash\n"
+    "/rules: o'yin qoidalari\n\n"
+    "Do'stlar bilan o'ynash uchun: «O'ynash» → «Xona yaratish» → kodni yoki havolani yuboring."
+)
+
+
+def base_url() -> str:
+    return os.environ["WEBAPP_URL"].rstrip("/")
+
+
+def _btn(text: str, path: str = "") -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=f"{base_url()}{path}"))
 
 
 def webapp_kb(room: str | None = None) -> InlineKeyboardMarkup:
-    base = os.environ["WEBAPP_URL"].rstrip("/")
-    url = f"{base}/?room={room}" if room else base
-    rows = [[InlineKeyboardButton(text="🎴 O'ynash", web_app=WebAppInfo(url=url))]]
-    if not room:
-        rows.append([InlineKeyboardButton(text="⚡ Tez o'yin", web_app=WebAppInfo(url=f"{base}/?quick=1"))])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    if room:
+        return InlineKeyboardMarkup(inline_keyboard=[[_btn("🎴 O'ynash", f"/?room={room}")]])
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [_btn("🎴 O'ynash")],
+        [_btn("⚡ Tez o'yin", "/?quick=1"), _btn("🤖 Botlar bilan", "/?solo=1")],
+    ])
 
 
 @dp.message(CommandStart())
 async def start(msg: Message, command: CommandObject):
     room = (command.args or "").strip().upper()[:5] or None
     text = (f"Xona <b>{room}</b> ga qo'shilish uchun tugmani bosing 👇" if room
-            else "Salom! Men <b>UNO</b> botman 🎴\nYangi o'yin boshlash yoki do'stlaringiz xonasiga qo'shilish uchun tugmani bosing.")
+            else "Salom! Men <b>UNO</b> botman 🎴\nO'ynash, tez o'yin yoki botlar bilan mashq qilish uchun tugmani bosing.\nQoidalar: /rules")
     await msg.answer(text, reply_markup=webapp_kb(room), parse_mode="HTML")
+
+
+@dp.message(Command("play"))
+async def play(msg: Message):
+    await msg.answer("Tez o'yin: 5 kishi yig'ilishi bilan boshlanadi 👇",
+                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn("⚡ Tez o'yin", "/?quick=1")]]))
+
+
+@dp.message(Command("bots"))
+async def bots(msg: Message):
+    await msg.answer("Kompyuter raqiblar bilan o'ynang 👇",
+                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn("🤖 Botlar bilan", "/?solo=1")]]))
+
+
+@dp.message(Command("rules"))
+async def rules(msg: Message):
+    await msg.answer(RULES, parse_mode="HTML")
+
+
+@dp.message(Command("help"))
+async def help_(msg: Message):
+    await msg.answer(HELP, reply_markup=webapp_kb(), parse_mode="HTML")
 
 
 @dp.message()
 async def fallback(msg: Message):
-    await msg.answer("O'ynash uchun tugmani bosing 👇", reply_markup=webapp_kb())
+    await msg.answer("O'ynash uchun tugmani bosing 👇 (yordam: /help)", reply_markup=webapp_kb())
+
+
+async def setup(bot: Bot):
+    """Buyruqlar ro'yxati va chat menyusidagi «O'ynash» tugmasi. Xato bo'lsa, bot baribir ishlaydi."""
+    try:
+        await bot.set_my_commands([
+            BotCommand(command="start", description="O'yinni boshlash"),
+            BotCommand(command="play", description="Tez o'yin (odamlar bilan)"),
+            BotCommand(command="bots", description="Botlar bilan o'ynash"),
+            BotCommand(command="rules", description="O'yin qoidalari"),
+            BotCommand(command="help", description="Yordam"),
+        ])
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="🎴 O'ynash", web_app=WebAppInfo(url=base_url())))
+    except Exception:
+        log.exception("buyruqlar yoki menyu tugmasini sozlab bo'lmadi")
 
 
 async def run_bot(token: str):
     bot = Bot(token)
+    await setup(bot)
     await dp.start_polling(bot, handle_signals=False)

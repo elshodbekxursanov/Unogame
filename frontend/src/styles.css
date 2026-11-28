@@ -213,3 +213,10 @@ input:focus { border-color:#ffd84a; }
 .ribbon.lost { background:linear-gradient(#5a3a99,#2d1a5e); color:#fff; text-shadow:0 2px 0 #12082b; border-color:#9b5cff; font-size:22px; }
 .coinchip { font-size:24px; font-weight:800; text-shadow:0 2px 4px #000; }
 .win .btn { width:100%; }
+
+/* ---- Onlayn ko'rsatkichlar va qayta ulanish ---- */
+.online { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 12px; font-size:13px; color:#fffc; }
+.online span { background:rgba(0,0,0,.3); border:1px solid var(--line); border-radius:14px; padding:4px 10px; }
+.online b { color:#fff; font-variant-numeric:tabular-nums; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#4cff6a; margin-right:6px; box-shadow:0 0 8px #4cff6a; }
+.reconnect { position:fixed; top:0; left:0; right:0; z-index:60; text-align:center; padding:6px; background:#c8160b; font-weight:700; font-size:14px; }

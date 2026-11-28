@@ -17,6 +17,7 @@ export default function Profile({ profile: p, go }) {
       <div className="stats panel two">
         <div><b>🪙 {(p?.coins ?? 0).toLocaleString()}</b><small>Tangalar</small></div>
         <div><b>🥇 #{p?.rank ?? "-"}</b><small>Reyting</small></div>
+        <div><b>🤖 {p?.bot_wins ?? 0}/{p?.bot_games ?? 0}</b><small>Botlarga qarshi</small></div>
       </div>
       <div className="rows">
         <button className="panel row" onClick={() => go("rank")}><span>🏆 Reyting</span><i>›</i></button>

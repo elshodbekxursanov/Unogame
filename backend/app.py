@@ -1,7 +1,9 @@
 import asyncio
 import contextlib
 import json
+import logging
 import os
+import random
 import time
 from pathlib import Path
 
@@ -12,30 +14,81 @@ from fastapi.staticfiles import StaticFiles
 from uno.auth import validate_init_data
 from uno.engine import GameError
 from uno.rooms import RoomManager
-from uno.store import Store
+from uno.store import Store, prune_backups
 
 load_dotenv()
+log = logging.getLogger("uno")
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 DEV = os.getenv("DEV") == "1"  # Telegramsiz brauzerda sinash uchun
-TURN_SECONDS = float(os.getenv("TURN_SECONDS", "40"))    # bitta yurish uchun vaqt
-AWAY_SECONDS = float(os.getenv("AWAY_SECONDS", "2"))     # chiqib ketgan o'yinchi o'rniga avto-yurish
-GRACE_SECONDS = float(os.getenv("GRACE_SECONDS", "120")) # hamma uzilsa, xonani shuncha kutib turadi
+TURN_SECONDS = float(os.getenv("TURN_SECONDS", "40"))              # bitta yurish uchun vaqt
+DISCONNECT_SECONDS = float(os.getenv("DISCONNECT_SECONDS", "15"))  # aloqasi uzilgan o'yinchiga muhlat (qayta ulansin)
+AWAY_SECONDS = float(os.getenv("AWAY_SECONDS", "2"))               # chiqib ketgan/javobsiz o'yinchi o'rniga avto-yurish
+GRACE_SECONDS = float(os.getenv("GRACE_SECONDS", "120"))           # hamma uzilsa, xonani shuncha kutib turadi
+BOT_DELAY = tuple(float(x) for x in os.getenv("BOT_DELAY", "0.9,1.6").split(","))  # botning o'ylash vaqti (soniya)
+BACKUP_HOURS = float(os.getenv("BACKUP_HOURS", "6"))               # 0 bo'lsa, zaxira nusxa o'chiriladi
+BACKUP_KEEP = int(os.getenv("BACKUP_KEEP", "20"))
+MAX_MSG_BYTES = 4096
 manager = RoomManager()
 store = Store()
+online: dict[str, int] = {}  # o'yinchi -> ochiq ulanishlar soni (onlayn hisobi uchun)
+
+
+def run_backup():
+    if store.path == ":memory:":
+        return
+    folder = Path(os.getenv("BACKUP_DIR", str(Path(store.path).parent / "backups")))
+    store.backup(str(folder / time.strftime("uno-%Y%m%d-%H%M%S.db")))
+    prune_backups(str(folder), BACKUP_KEEP)
+
+
+async def backup_loop():
+    while BACKUP_HOURS > 0:
+        try:
+            await asyncio.to_thread(run_backup)
+        except Exception:
+            log.exception("zaxira nusxa olinmadi")
+        await asyncio.sleep(BACKUP_HOURS * 3600)
 
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
-    task = None
+    tasks = [asyncio.create_task(backup_loop())]
     if BOT_TOKEN:
         from bot import run_bot
-        task = asyncio.create_task(run_bot(BOT_TOKEN))
+        tasks.append(asyncio.create_task(run_bot(BOT_TOKEN)))
     yield
-    if task:
-        task.cancel()
+    for t in tasks:
+        t.cancel()
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+class Bucket:
+    """Bitta ulanish uchun so'rovlar tezligini cheklaydi (suiiste'moldan himoya)."""
+    def __init__(self, rate: float = 20.0, burst: float = 40.0):
+        self.rate, self.burst, self.tokens, self.t = rate, burst, burst, time.monotonic()
+
+    def take(self) -> bool:
+        now = time.monotonic()
+        self.tokens = min(self.burst, self.tokens + (now - self.t) * self.rate)
+        self.t = now
+        if self.tokens >= 1:
+            self.tokens -= 1
+            return True
+        return False
+
+
+def stats() -> dict:
+    """Onlayn ko'rsatkichlar: nechta o'yinchi kirgan, nechtasi o'ynayapti, nechta ochiq xona bor."""
+    rooms = list(manager.rooms.values())
+    playing = [r for r in rooms if r.game and not r.game.winner]
+    return {
+        "online": len(online),
+        "playing": sum(len(manager.humans(r)) for r in playing),
+        "games": len(playing),
+        "open_rooms": sum(1 for r in rooms if r.listed and r.game is None and len(r.order) < r.size),
+    }
 
 
 async def broadcast(room):
@@ -45,7 +98,7 @@ async def broadcast(room):
 
 
 def schedule(room):
-    """Yurish taymerini qayta o'rnatadi (avto-yurish uchun)."""
+    """Navbat taymerini qayta o'rnatadi: bot, uzilgan va javobsiz o'yinchi uchun avto-yurish."""
     if room.task:
         room.task.cancel()
         room.task = None
@@ -57,10 +110,29 @@ def schedule(room):
         delay, room.deadline = GRACE_SECONDS, 0
     else:
         pid = g.current
-        present = pid in room.sockets and pid not in room.away
-        delay = TURN_SECONDS if present else AWAY_SECONDS
+        if pid in room.bots:
+            delay = random.uniform(*BOT_DELAY)
+        elif pid in room.away:
+            delay = AWAY_SECONDS
+        elif pid not in room.sockets:
+            delay = DISCONNECT_SECONDS
+        else:
+            delay = TURN_SECONDS
         room.turn_total, room.deadline = delay, time.time() + delay
     room.task = asyncio.create_task(_watch(room, delay))
+
+
+def bot_turn(room, g, pid):
+    """Botning bitta harakati. UNO'ni ba'zan 'unutadi', odam UNO demasa ushlab oladi."""
+    human_vulnerable = g.vulnerable and g.vulnerable not in room.bots
+    if human_vulnerable and random.random() < 0.6:
+        g.catch(pid)
+        return
+    hand = g.hands[pid]
+    if g.drawn is None and not any(g.playable(c, hand) for c in hand):
+        g.draw(pid)  # tortilgan karta mos kelsa, keyingi qadamda o'ynaydi
+    else:
+        g.auto_move(pid, uno=random.random() < 0.8)
 
 
 async def _watch(room, delay):
@@ -76,22 +148,25 @@ async def _watch(room, delay):
         manager.destroy(room)
         return
     pid = g.current
-    if pid in room.sockets:
-        room.away.add(pid)  # vaqtida yurmadi: qaytguncha tez avto-yurish
     with contextlib.suppress(GameError):
-        g.auto_move(pid)
+        if pid in room.bots:
+            bot_turn(room, g, pid)
+        else:
+            room.away.add(pid)  # vaqtida yurmadi: qaytguncha tez avto-yurish
+            g.auto_move(pid)
     await flush(room)
 
 
 def finish(room):
-    """O'yin tugaganda natijani bir marta statistikaga yozadi."""
+    """O'yin tugaganda natijani bir marta statistikaga yozadi (faqat odamlar)."""
     g = room.game
     if not g or not g.winner or room.recorded:
         return
     room.recorded = True
-    away = [p for p in g.players if p in room.away and p != g.winner]
-    players = [p for p in g.players if p not in away]
-    room.rewards = store.record_game(g.winner, players, away)
+    humans = [p for p in g.players if p not in room.bots]
+    away = [p for p in humans if p in room.away and p != g.winner]
+    players = [p for p in humans if p not in away]
+    room.rewards = store.record_game(g.winner, players, away, vs_bots=bool(room.bots))
 
 
 async def flush(room=None):
@@ -125,27 +200,45 @@ async def ws_endpoint(ws: WebSocket):
     await ws.accept()
     room = None
     user = None
+    counted = False
+    bucket = Bucket()
     try:
-        user = await authenticate(json.loads(await ws.receive_text()))
+        text = await ws.receive_text()
+        try:
+            user = await authenticate(json.loads(text[:MAX_MSG_BYTES]))
+        except ValueError:
+            user = None
         if not user:
-            await ws.send_json({"type": "error", "message": "autentifikatsiya xatosi"})
+            await ws.send_json({"type": "error", "code": "auth",
+                                "message": "Sessiya eskirgan yoki noto'g'ri. Ilovani Telegram'dan qayta oching"})
             return await ws.close()
         pid = user["id"]
+        online[pid] = online.get(pid, 0) + 1
+        counted = True
         store.touch(pid, user["name"], user.get("photo"))
-        await ws.send_json({"type": "hello", "profile": store.profile(pid)})
-        room = manager.current(pid)  # sahifa qayta ochilsa, o'yinga qaytadi
+        room = manager.current(pid)  # sahifa qayta ochilsa yoki aloqa tiklansa, o'yinga qaytadi
+        await ws.send_json({"type": "hello", "profile": store.profile(pid), "in_room": bool(room), "stats": stats()})
         if room:
             await attach(room, pid, ws)
             await flush(room)
         while True:
-            msg = json.loads(await ws.receive_text())
-            t = msg.get("type")
+            text = await ws.receive_text()
+            if not bucket.take():
+                await ws.send_json({"type": "error", "message": "Juda tez, sekinroq"})
+                continue
+            if len(text) > MAX_MSG_BYTES:
+                await ws.send_json({"type": "error", "message": "Xabar juda katta"})
+                continue
             try:
-                if t in ("create", "join", "quick"):
+                msg = json.loads(text)
+                t = msg.get("type")
+                if t in ("create", "join", "quick", "solo"):
                     if t == "create":
                         room = manager.create(user, str(msg.get("name", "")), int(msg.get("size", 4)), bool(msg.get("listed")))
                     elif t == "join":
                         room = manager.join(str(msg["code"]), user)
+                    elif t == "solo":
+                        room = manager.solo(user, int(msg.get("bots", 3)))
                     else:
                         room = manager.quick(user)
                     await attach(room, pid, ws)
@@ -155,7 +248,10 @@ async def ws_endpoint(ws: WebSocket):
                         room = None
                     await ws.send_json({"type": "left"})
                 elif t == "rooms":
-                    await ws.send_json({"type": "rooms", "rooms": manager.listing()})
+                    await ws.send_json({"type": "rooms", "rooms": manager.listing(), "stats": stats()})
+                    continue
+                elif t == "stats":
+                    await ws.send_json({"type": "stats", "stats": stats()})
                     continue
                 elif t == "profile":
                     await ws.send_json({"type": "profile", "profile": store.profile(pid)})
@@ -167,6 +263,8 @@ async def ws_endpoint(ws: WebSocket):
                     raise GameError("avval xonaga kiring")
                 elif t == "start":
                     manager.start(room, pid)
+                elif t == "addbot":
+                    manager.add_bot(room, pid)
                 elif t == "rematch":
                     manager.rematch(room, pid)
                 elif t in ("play", "draw", "pass", "uno", "catch"):
@@ -188,11 +286,19 @@ async def ws_endpoint(ws: WebSocket):
                 else:
                     raise GameError("noma'lum buyruq")
                 await flush(room)
-            except (GameError, KeyError, AttributeError, ValueError, TypeError) as e:
+            except GameError as e:
                 await ws.send_json({"type": "error", "message": str(e)})
-    except WebSocketDisconnect:
-        pass
+            except (KeyError, AttributeError, ValueError, TypeError):
+                await ws.send_json({"type": "error", "message": "Noto'g'ri so'rov"})
+    except (WebSocketDisconnect, RuntimeError):
+        pass  # mijoz ketdi (RuntimeError: yopilgan ulanishga yozishga urinish)
     finally:
+        if counted:
+            n = online.get(user["id"], 1) - 1
+            if n > 0:
+                online[user["id"]] = n
+            else:
+                online.pop(user["id"], None)
         if user and room and room.sockets.get(user["id"]) is ws:
             manager.disconnect(room, user["id"])
             await flush()

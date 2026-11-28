@@ -195,8 +195,9 @@ class Game:
         cnt = Counter(c["c"] for c in hand if c["c"] != "W" and c is not card)
         return cnt.most_common(1)[0][0] if cnt else self.rng.choice(COLORS)
 
-    def auto_move(self, pid: str):
-        """Vaqt tugaganda yoki o'yinchi uzilganda: avtomatik yurish."""
+    def auto_move(self, pid: str, uno: bool = True):
+        """Vaqt tugaganda, o'yinchi uzilganda yoki bot navbatida: avtomatik yurish.
+        uno=False: bitta karta qolganda UNO demaydi (raqib ushlab olishi mumkin)."""
         self._check_turn(pid)
         hand = self.hands[pid]
 
@@ -215,7 +216,7 @@ class Game:
             i = pick()
         card = hand[i]
         color = self._best_color(hand, card) if card["c"] == "W" else None
-        self.play(pid, i, color, True)
+        self.play(pid, i, color, uno)
 
     def view(self, pid: str) -> dict:
         """Berilgan o'yinchi uchun holat (boshqalarning kartalari yashirin)."""

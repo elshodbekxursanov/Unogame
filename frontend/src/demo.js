@@ -286,6 +286,7 @@ function buildState(meta, game, timing, pid, people) {
     id,
     name: meta.bots?.[id] ?? people[id]?.name ?? "O'yinchi",
     photo: meta.bots?.[id] ? null : people[id]?.photo ?? null,
+    bot: !!meta.bots?.[id],
   }));
   const m = {
     type: "state", code: meta.code, host: meta.hostId, me: pid, name: meta.name, size: meta.size,
@@ -364,7 +365,7 @@ export class DemoSocket {
     switch (m.type) {
       case "profile": this.emit({ type: "profile", profile: this.profile(net) }); return;
       case "rank": this.emit({ type: "rank", rows: [], me: this.profile(net) }); return;
-      case "quick": await this.dropCurrent(); this.startLocal(); return;
+      case "quick": case "solo": await this.dropCurrent(); this.startLocal(); return;
       case "rooms": await this.listRooms(net); return;
       case "create": await this.createRoom(net, m); return;
       case "join": await this.joinRoom(net, String(m.code || "")); return;

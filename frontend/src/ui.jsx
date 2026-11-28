@@ -52,3 +52,14 @@ export function shareLink(text, code) {
   if (tg?.openTelegramLink) tg.openTelegramLink(link);
   else window.open(link, "_blank");
 }
+
+export function Online({ stats }) {
+  if (!stats) return null;
+  return (
+    <div className="online">
+      <span title="Hozir ilovada"><i className="dot" />Onlayn: <b>{stats.online}</b></span>
+      <span title="Hozir o'yinda">🎮 O'yinda: <b>{stats.playing}</b></span>
+      <span title="Qo'shilish mumkin bo'lgan xonalar">🚪 Ochiq xonalar: <b>{stats.open_rooms}</b></span>
+    </div>
+  );
+}
