@@ -71,7 +71,7 @@ def webapp_kb(room: str | None = None) -> InlineKeyboardMarkup:
         return InlineKeyboardMarkup(inline_keyboard=[[_btn("🎴 O'ynash", f"/?room={room}")]])
     return InlineKeyboardMarkup(inline_keyboard=[
         [_btn("🎴 O'ynash")],
-        [_btn("⚡ Tez o'yin", "/?quick=1"), _btn("🤖 Botlar bilan", "/?solo=1")],
+        [_btn("⚡ Tez o'yin", "/?quick=1"), _btn("🎴 Klassik", "/?solo=1")],
     ])
 
 
@@ -132,7 +132,7 @@ async def start(msg: Message, command: CommandObject, subs=None, store=None):
         text = (f"Salom! Do'stingiz sizni <b>{BRAND}</b> o'yiniga taklif qildi 🎴\n"
                 f"Birinchi o'yiningizni tugatsangiz, <b>+{WELCOME_COINS} 🪙</b> bonus olasiz.")
     else:
-        text = (f"Salom! Men <b>{BRAND}</b> botman 🎴\nO'ynash, tez o'yin yoki botlar bilan mashq qilish "
+        text = (f"Salom! Men <b>{BRAND}</b> botman 🎴\nO'ynash, tez o'yin yoki klassik rejimda mashq qilish "
                 "uchun tugmani bosing.\nQoidalar: /rules")
     await msg.answer(text, reply_markup=webapp_kb(room), parse_mode="HTML")
 
@@ -150,7 +150,7 @@ async def bots(msg: Message, subs=None):
     if await blocked(msg, subs):
         return
     await msg.answer("Kompyuter raqiblar bilan o'ynang 👇",
-                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn("🤖 Botlar bilan", "/?solo=1")]]))
+                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn("🎴 Klassik", "/?solo=1")]]))
 
 
 @dp.message(Command("rules"))
@@ -394,7 +394,7 @@ async def setup(bot: Bot):
         await bot.set_my_commands([
             BotCommand(command="start", description="O'yinni boshlash"),
             BotCommand(command="play", description="Tez o'yin (odamlar bilan)"),
-            BotCommand(command="bots", description="Botlar bilan o'ynash"),
+            BotCommand(command="bots", description="Klassik: kompyuterga qarshi"),
             BotCommand(command="rules", description="O'yin qoidalari"),
             BotCommand(command="help", description="Yordam"),
         ])

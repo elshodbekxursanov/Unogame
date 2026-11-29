@@ -199,7 +199,7 @@ export class Game {
 }
 
 
-const BOT_NAMES = ["Ali", "Vali", "Sardor", "Bobur", "Jasur", "Dilnoza"];
+const BOT_NAMES = ["Ali", "Vali", "Sardor", "Bobur", "Jasur", "Dilnoza", "Aziz", "Madina", "Otabek", "Zilola", "Sherzod", "Nigora", "Javohir", "Malika", "Doston", "Shahzod", "Gulnora", "Behzod", "Kamola", "Rustam", "Nodira", "Umid", "Sevara", "Anvar", "Lola", "Farrux", "Muhlisa", "Temur", "Dildora", "Akmal", "Sitora", "Islom", "Mohira", "Jahongir", "Barno", "Eldor", "Zarina", "Sanjar", "Shahlo", "Abbos", "Laylo", "Ulug'bek", "Feruza", "Hamid", "Aziza", "Bekzod", "Munisa", "Nodir", "Ra'no", "Oybek"];
 const ME = "me";
 const NEED_ACCOUNT = "Xonalar uchun hisobingiz bilan kirgan bo'lishingiz kerak";
 const code5 = () => Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
@@ -387,8 +387,8 @@ export class DemoSocket {
   // ----- yakka o'yin (botlar bilan, bazasiz) -----
   startLocal(n = 3) {
     n = Math.max(1, Math.min(5, n));
-    const bots = Object.fromEntries(BOT_NAMES.slice(0, n).map((name, i) => [`b${i + 1}`, name]));
-    const meta = { code: "DEMO", name: "Botlar bilan", size: n + 1, listed: false, hostId: ME, status: "playing", players: [ME, ...Object.keys(bots)], bots, gameId: Date.now() };
+    const bots = Object.fromEntries([...BOT_NAMES].sort(() => Math.random() - 0.5).slice(0, n).map((name, i) => [`b${i + 1}`, name]));
+    const meta = { code: "DEMO", name: "Klassik", size: n + 1, listed: false, hostId: ME, status: "playing", players: [ME, ...Object.keys(bots)], bots, gameId: Date.now() };
     const table = new Table({ ids: meta.players, bots, onChange: () => this.render() });
     this.cur = { kind: "local", uid: ME, host: true, meta, table, tok: 0, nBots: n };
     table.schedule();
@@ -528,7 +528,8 @@ export class DemoSocket {
           if (uid !== meta.hostId || meta.status !== "lobby") throw new GameError("bot qo'shib bo'lmaydi");
           if (meta.players.length >= meta.size) throw new GameError("xona to'la");
           const used = new Set(Object.values(meta.bots));
-          const name = BOT_NAMES.find((n) => !used.has(n)) ?? `Bot ${used.size + 1}`;
+          const free = BOT_NAMES.filter((n) => !used.has(n));
+          const name = free.length ? free[Math.floor(Math.random() * free.length)] : `Bot ${used.size + 1}`;
           const id = `bot-${Date.now().toString(36)}`;
           meta.bots[id] = name;
           meta.players.push(id);
