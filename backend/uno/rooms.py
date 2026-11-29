@@ -23,6 +23,7 @@ class Room:
     bots: dict = field(default_factory=dict)     # bot id -> ism
     names: dict = field(default_factory=dict)    # id -> ism
     photos: dict = field(default_factory=dict)   # id -> rasm havolasi
+    deco: dict = field(default_factory=dict)     # id -> {"frame", "title"} (do'kondan olingan bezaklar)
     order: list = field(default_factory=list)
     sockets: dict = field(default_factory=dict)  # id -> websocket
     away: set = field(default_factory=set)       # chiqib ketgan / javob bermayotganlar (avto-yurish)
@@ -44,7 +45,8 @@ class Room:
             "listed": self.listed,
             "solo": self.solo,
             "canBots": pid == self.host and self.game is None and not self.quick,
-            "players": [{"id": p, "name": self.names[p], "photo": self.photos.get(p), "bot": p in self.bots} for p in self.order],
+            "players": [{"id": p, "name": self.names[p], "photo": self.photos.get(p), "bot": p in self.bots,
+                         "frame": self.deco.get(p, {}).get("frame"), "title": self.deco.get(p, {}).get("title")} for p in self.order],
             "started": self.game is not None,
         }
         if self.game:
@@ -111,6 +113,7 @@ class RoomManager:
             room.order.append(pid)
         room.names[pid] = user["name"]
         room.photos[pid] = user.get("photo")
+        room.deco[pid] = user.get("deco") or {}
         room.away.discard(pid)
         self.by_player[pid] = room.code
         self.dirty.add(room.code)

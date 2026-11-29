@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from uno.auth import validate_init_data
 from uno.engine import GameError
+from uno import shop
 from uno.rooms import RoomManager
 from uno.store import Store, prune_backups
 from uno.subs import Subscriptions, load_channels
@@ -251,6 +252,7 @@ async def ws_endpoint(ws: WebSocket):
     room = None
     user = None
     counted = False
+    last_react = 0.0
     bucket = Bucket(*RATE_LIMIT)
     try:
         text = await ws.receive_text()
@@ -266,6 +268,7 @@ async def ws_endpoint(ws: WebSocket):
         online[pid] = online.get(pid, 0) + 1
         counted = True
         store.touch(pid, user["name"], user.get("photo"))
+        user["deco"] = store.deco(pid)
         room = manager.current(pid)  # sahifa qayta ochilsa yoki aloqa tiklansa, o'yinga qaytadi
         await ws.send_json({"type": "hello", "profile": store.profile(pid), "in_room": bool(room), "stats": stats(),
                             "admin": pid.isdigit() and int(pid) in ADMIN_IDS, "need_sub": await need_sub(pid)})
@@ -316,6 +319,22 @@ async def ws_endpoint(ws: WebSocket):
                         await ws.send_json({"type": "admin_stats", "stats": stats(), "starts": store.start_stats(),
                                             "players": store.count_players(), "sources": store.source_stats(10)})
                     continue
+                elif t == "shop":
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "profile": store.profile(pid)})
+                    continue
+                elif t in ("buy", "equip"):
+                    try:
+                        (store.buy if t == "buy" else store.equip)(pid, str(msg.get("item", "")))
+                    except ValueError as e:
+                        await ws.send_json({"type": "error", "message": str(e)})
+                        continue
+                    user["deco"] = store.deco(pid)
+                    if room:
+                        room.deco[pid] = user["deco"]
+                        manager.dirty.add(room.code)
+                        await flush(room)
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "profile": store.profile(pid)})
+                    continue
                 elif t == "profile":
                     await ws.send_json({"type": "profile", "profile": store.profile(pid)})
                     continue
@@ -324,6 +343,18 @@ async def ws_endpoint(ws: WebSocket):
                     continue
                 elif room is None:
                     raise GameError("avval xonaga kiring")
+                elif t == "react":   # o'yin paytida emoji-reaksiya (faqat sotib olingan to'plamlardan)
+                    e = str(msg.get("e", ""))[:8]
+                    if e not in store.profile(pid).get("emojis", []):
+                        raise GameError("bu reaksiya sizda yo'q")
+                    now = time.time()
+                    if now - last_react < 1.2:
+                        continue
+                    last_react = now
+                    for ws2 in list(room.sockets.values()):
+                        with contextlib.suppress(Exception):
+                            await ws2.send_json({"type": "react", "from": pid, "e": e})
+                    continue
                 elif t == "start":
                     manager.start(room, pid)
                 elif t == "addbot":

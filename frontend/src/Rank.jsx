@@ -1,5 +1,8 @@
 import { useEffect } from "react";
 import { Avatar, TopBar } from "./ui.jsx";
+import { TITLES } from "./cosmetics.js";
+
+const Ti = ({ id }) => (id && id !== "title_new" && TITLES[id] ? <small className="rtitle">{TITLES[id].icon} {TITLES[id].name}</small> : null);
 
 export default function Rank({ rank, send, go, me }) {
   useEffect(() => { send({ type: "rank" }); }, []); // eslint-disable-line
@@ -15,13 +18,13 @@ export default function Rank({ rank, send, go, me }) {
           <div key={r.id} className={`panel rankrow ${r.id === me ? "me" : ""}`}>
             <b className="place">{["🥇", "🥈", "🥉"][i] ?? i + 1}</b>
             <Avatar p={r} size={38} />
-            <span className="rn">{r.name}</span>
+            <span className="rn">{r.name}<Ti id={r.title} /></span>
             <span className="rw">🏆 {r.wins}<small>/{r.games}</small></span>
           </div>
         ))}
         {rank && !inTop && mine?.games > 0 && (
           <div className="panel rankrow me">
-            <b className="place">{mine.rank}</b><Avatar p={mine} size={38} /><span className="rn">{mine.name}</span>
+            <b className="place">{mine.rank}</b><Avatar p={mine} size={38} /><span className="rn">{mine.name}<Ti id={mine.equip?.title} /></span>
             <span className="rw">🏆 {mine.wins}<small>/{mine.games}</small></span>
           </div>
         )}

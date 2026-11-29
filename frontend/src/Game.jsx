@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { TITLES } from "./cosmetics.js";
 import Card from "./Card.jsx";
 import { Avatar } from "./ui.jsx";
 import { Toggles } from "./Settings.jsx";
@@ -28,7 +29,7 @@ function tickerText(last, nameOf) {
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s % 60) % 60).padStart(2, "0")}`;
 
-export default function Game({ state, send }) {
+export default function Game({ state, send, emojis = [] }) {
   const g = state.game;
   const me = state.me;
   const isHost = state.host === me;
@@ -39,6 +40,18 @@ export default function Game({ state, send }) {
   const [left, setLeft] = useState(0);
   const [w, setW] = useState(window.innerWidth);
   const prevN = useRef(g.discard_n);
+  const [bubbles, setBubbles] = useState({});    // o'yinchi -> {e, k}: tepasida ko'rinadigan emoji-reaksiya
+  const [emBar, setEmBar] = useState(false);
+  useEffect(() => {
+    const on = (ev) => {
+      const { from, e } = ev.detail;
+      const k = Date.now() + Math.random();
+      setBubbles((b) => ({ ...b, [from]: { e, k } }));
+      setTimeout(() => setBubbles((b) => (b[from]?.k === k ? Object.fromEntries(Object.entries(b).filter(([x]) => x !== from)) : b)), 2300);
+    };
+    window.addEventListener("kj-react", on);
+    return () => window.removeEventListener("kj-react", on);
+  }, []);
 
   // o'yin boshida kartalar birdan emas, bittalab (tez, notekis ritmda) tarqatiladi
   const total0 = Object.values(g.counts).reduce((a, b) => a + b, 0);
@@ -134,13 +147,14 @@ export default function Game({ state, send }) {
                   {Array.from({ length: Math.min(cnt, ring.length > 6 ? 4 : 8) }).map((_, i) => <Card key={i} back small className="mini" />)}
                 </div>
               )}
+              {bubbles[p.id] && <div key={bubbles[p.id].k} className="react">{bubbles[p.id].e}</div>}
               <div className={`avwrap ${active ? "active" : ""} ${p.id === state.host ? "host" : ""}`}
                    style={active ? { background: `conic-gradient(#ffd54f ${pct}%, rgba(255,255,255,.22) 0)` } : undefined}>
                 <Avatar p={p} size={50} />
                 <span className="badge">{cnt}</span>
                 {cnt === 1 && <span className="unotag">{BRAND.call}</span>}
               </div>
-              <div className="pname">{isMe ? "Siz" : `${p.bot ? "🤖 " : ""}${p.name}`}</div>
+              <div className="pname">{p.title && p.title !== "title_new" && TITLES[p.title] && <span className="ti">{TITLES[p.title].icon}</span>}{isMe ? "Siz" : `${p.bot ? "🤖 " : ""}${p.name}`}</div>
             </div>
           );
         })}
@@ -183,6 +197,13 @@ export default function Game({ state, send }) {
         {myTurn && g.drawn !== null && <button className="btn y small" onClick={() => send({ type: "pass" })}>O'tkazish</button>}
         {canCatch && <button className="catch pulse" onClick={() => send({ type: "catch" })}>✋ {nameOf(g.vulnerable)} {BRAND.call.replace("!", "")} demadi!</button>}
       </div>
+
+      {!g.winner && emojis.length > 0 && (
+        <>
+          <button className="reactbtn" onClick={() => setEmBar(!emBar)} aria-label="Reaksiya">😀</button>
+          {emBar && <div className="reactbar">{emojis.map((e) => <button key={e} onClick={() => { send({ type: "react", e }); setEmBar(false); }}>{e}</button>)}</div>}
+        </>
+      )}
 
       <button className={`calluno ${uno || lastOne ? "on" : ""} ${lastOne ? "pulse" : ""}`} onClick={onUno}><small>{BRAND.callHint}</small>{BRAND.call}</button>
 

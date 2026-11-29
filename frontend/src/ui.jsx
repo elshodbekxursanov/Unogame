@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { BRAND } from "./brand.js";
+import { frameStyle } from "./cosmetics.js";
 
 const tg = window.Telegram?.WebApp;
 const COLORS = ["#8e24aa", "#00897b", "#f4511e", "#3949ab", "#c79100", "#d81b60", "#0288d1", "#6d4c41"];
@@ -9,7 +10,7 @@ export function Avatar({ p, size = 48, className = "", style }) {
   const [bad, setBad] = useState(false);
   const name = p?.name || "?";
   return (
-    <div className={`av ${className}`} style={{ width: size, height: size, fontSize: size * 0.42, background: COLORS[hash(p?.id ?? name) % COLORS.length], ...style }}>
+    <div className={`av ${className}`} style={{ width: size, height: size, fontSize: size * 0.42, background: COLORS[hash(p?.id ?? name) % COLORS.length], ...frameStyle(p?.frame ?? p?.equip?.frame), ...style }}>
       <span>{name.slice(0, 1).toUpperCase()}</span>
       {p?.photo && !bad && <img src={p.photo} alt="" draggable={false} onError={() => setBad(true)} />}
     </div>

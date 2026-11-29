@@ -8,7 +8,7 @@
 html, body { margin:0; height:100%; }
 body {
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#fff; overscroll-behavior:none; user-select:none;
-  background:radial-gradient(ellipse at 50% -8%, #5a2aa8 0%, transparent 55%), linear-gradient(#1a0836,#0d0420);
+  background:radial-gradient(ellipse at 50% -8%, var(--bg-top,#5a2aa8) 0%, transparent 55%), linear-gradient(var(--bg-a,#1a0836),var(--bg-b,#0d0420));
   background-attachment:fixed;
 }
 button { font-family:inherit; color:inherit; cursor:pointer; }
@@ -147,9 +147,9 @@ input:focus { border-color:#ffd84a; }
 .gname { font-weight:700; color:#fffc; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gear { width:38px; height:38px; border-radius:50%; background:rgba(0,0,0,.45); border:1.5px solid var(--line); font-size:18px; padding:0; }
 .tablewrap { position:relative; flex:1; width:100%; min-height:0; }
-.rim { position:absolute; inset:2% 0; border-radius:50%; background:linear-gradient(145deg,#2c8f55,#0d4a2a 45%,#1d7a45 70%,#0a3a20); box-shadow:0 0 0 3px rgba(160,255,190,.22), 0 0 44px rgba(130,80,255,.55), 0 24px 36px rgba(0,0,0,.6), inset 0 3px 4px rgba(255,255,255,.3); }
+.rim { position:absolute; inset:2% 0; border-radius:50%; background:linear-gradient(145deg,var(--rim1,#2c8f55),var(--rim2,#0d4a2a) 45%,var(--rim3,#1d7a45) 70%,var(--rim4,#0a3a20)); box-shadow:0 0 0 3px rgba(160,255,190,.22), 0 0 44px rgba(130,80,255,.55), 0 24px 36px rgba(0,0,0,.6), inset 0 3px 4px rgba(255,255,255,.3); }
 .felt { position:absolute; inset:4.4% 3.8%; border-radius:50%;
-  background:radial-gradient(ellipse at 50% 32%, rgba(255,255,255,.24), transparent 62%), var(--noise), radial-gradient(ellipse at center,#37b556 0%,#238a3d 58%,#16672d 100%);
+  background:radial-gradient(ellipse at 50% 32%, rgba(255,255,255,.24), transparent 62%), var(--noise), radial-gradient(ellipse at center,var(--felt1,#37b556) 0%,var(--felt2,#238a3d) 58%,var(--felt3,#16672d) 100%);
   box-shadow:inset 0 0 34px rgba(0,0,0,.55), inset 0 0 0 3px rgba(0,0,0,.25); }
 .felt::after { content:var(--brand-word, "KARTA"); position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-22deg); font:900 italic 96px "Arial Black",Arial,sans-serif; letter-spacing:4px; color:rgba(255,255,255,.07); }
 
@@ -239,3 +239,29 @@ input:focus { border-color:#ffd84a; }
 
 .hc.dealt { animation: dealin .35s cubic-bezier(.2,.9,.3,1.1); }
 @keyframes dealin { from { opacity:0; margin-top:-260px; transform:scale(.55) rotate(-25deg); } }
+
+/* do'kon */
+.shop-tabs { display:flex; gap:6px; overflow-x:auto; padding:2px 0 8px; flex:none; }
+.shop-tabs button { flex:none; padding:7px 12px; border-radius:16px; border:1px solid var(--line); background:var(--panel); font-weight:700; font-size:13px; }
+.shop-tabs button.on { background:#ffd84a; color:#2a0f5e; border-color:#ffd84a; }
+.shopgrid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+.shopitem { display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 8px; text-align:center; }
+.shopitem .pv { height:78px; display:flex; align-items:center; justify-content:center; gap:4px; flex-wrap:wrap; }
+.shopitem b { font-size:13px; }
+.shopitem .pbtn { width:100%; padding:7px 4px; border-radius:12px; border:0; font-weight:800; font-size:13px; background:#ffd84a; color:#2a0f5e; }
+.shopitem .pbtn.on { background:#2e9d5b; color:#fff; }
+.shopitem .pbtn.own { background:rgba(255,255,255,.14); color:#fff; }
+.shopitem .pbtn:disabled { opacity:.45; }
+.tablepv { width:72px; height:72px; border-radius:50%; box-shadow:inset 0 0 12px rgba(0,0,0,.5), 0 0 0 4px rgba(255,255,255,.15); }
+.bgpv { width:72px; height:72px; border-radius:14px; border:1px solid var(--line); }
+.emojipv { font-size:20px; letter-spacing:2px; }
+.titlepv { font-weight:800; font-size:15px; }
+.coinbar { font-weight:800; padding:6px 12px; background:rgba(0,0,0,.35); border-radius:14px; }
+.rtitle { display:block; font-size:11px; color:#ffd84a; font-weight:600; }
+.pname .ti { margin-right:3px; }
+/* reaksiyalar */
+.react { position:absolute; left:50%; top:-34px; transform:translateX(-50%); font-size:30px; animation:reactup 2.2s ease-out forwards; pointer-events:none; z-index:9; filter:drop-shadow(0 2px 4px #0008); }
+@keyframes reactup { 0% { opacity:0; transform:translate(-50%,10px) scale(.4); } 15% { opacity:1; transform:translate(-50%,0) scale(1.25); } 80% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-26px) scale(1); } }
+.reactbtn { position:absolute; left:14px; bottom:calc(var(--hand-h,150px) + 44px); width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:rgba(0,0,0,.45); font-size:22px; z-index:20; }
+.reactbar { position:absolute; left:14px; bottom:calc(var(--hand-h,150px) + 96px); display:flex; gap:6px; flex-wrap:wrap; max-width:calc(100% - 28px); padding:8px; border-radius:16px; background:rgba(20,6,50,.92); border:1px solid var(--line); z-index:21; }
+.reactbar button { font-size:26px; background:none; border:0; padding:2px 4px; }

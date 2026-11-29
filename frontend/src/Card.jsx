@@ -85,13 +85,13 @@ export default function Card({ card, onClick, disabled, small, back, style, clas
         <rect x="1" y="1" width="98" height="148" rx="10" fill="#fff" />
         <defs>
           <linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".3" /><stop offset=".55" stopColor="#fff" stopOpacity="0" /></linearGradient>
-          <pattern id="bk" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H14M0 0V14" stroke="#ffd84a" strokeOpacity=".28" strokeWidth="1.4" fill="none" /></pattern>
+          <pattern id="bk" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H14M0 0V14" style={{ stroke: "var(--bk-ac, #ffd84a)" }} strokeOpacity=".3" strokeWidth="1.4" fill="none" /></pattern>
         </defs>
-        <rect x="6" y="6" width="88" height="138" rx="7" fill="#2b1466" />
+        <rect x="6" y="6" width="88" height="138" rx="7" style={{ fill: "var(--bk-bg, #2b1466)" }} />
         <rect x="6" y="6" width="88" height="138" rx="7" fill="url(#bk)" />
         <rect x="6" y="6" width="88" height="138" rx="7" fill="url(#gl)" />
-        <circle cx="50" cy="75" r="27" fill="#f7c600" stroke="#fff" strokeWidth="3" />
-        <text x="50" y="76" textAnchor="middle" dominantBaseline="central" fontSize="25" fontWeight="900" fill="#2b1466" stroke="#fff" strokeWidth=".8" paintOrder="stroke" fontFamily="Arial Black, Arial, sans-serif">{BRAND.mono}</text>
+        <circle cx="50" cy="75" r="27" style={{ fill: "var(--bk-ac, #f7c600)" }} stroke="#fff" strokeWidth="3" />
+        <text x="50" y="76" textAnchor="middle" dominantBaseline="central" fontSize="25" fontWeight="900" style={{ fill: "var(--bk-bg, #2b1466)" }} stroke="#fff" strokeWidth=".8" paintOrder="stroke" fontFamily="Arial Black, Arial, sans-serif">{BRAND.mono}</text>
       </svg>
     );
   }

@@ -193,3 +193,24 @@ def test_start_stats():
     s.touch("1", "Ali")
     st = s.start_stats(now=1_000_200)
     assert st["total"] == 2 and st["week"] == 1 and st["opened"] == 1 and st["played"] == 0
+
+
+def test_shop_buy_equip():
+    import pytest
+    from uno.store import Store
+    s = Store(":memory:")
+    s.touch("1", "Ali")
+    p = s.profile("1")
+    assert p["equip"]["frame"] == "frame_none" and "👍" in p["emojis"] and "🤣" not in p["emojis"]
+    with pytest.raises(ValueError):
+        s.buy("1", "frame_gold")            # tanga yo'q
+    s.db.execute("UPDATE players SET coins=1000 WHERE id='1'"); s.db.commit()
+    s.buy("1", "frame_gold"); s.buy("1", "emoji_fun")
+    assert s.profile("1")["coins"] == 1000 - 300 - 200
+    with pytest.raises(ValueError):
+        s.buy("1", "frame_gold")            # ikki marta emas
+    with pytest.raises(ValueError):
+        s.equip("1", "frame_rainbow")       # sotib olinmagan
+    s.equip("1", "frame_gold")
+    assert s.deco("1")["frame"] == "frame_gold" and "🤣" in s.profile("1")["emojis"]
+    assert s.top(5) == [] or "frame" in s.top(5)[0]

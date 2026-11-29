@@ -5,6 +5,8 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from . import shop
+
 LEVEL_XP = 1000
 WIN_COINS, PLAY_COINS = 100, 20
 WIN_XP, PLAY_XP = 120, 40
@@ -39,6 +41,9 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
+            for col, typ in (("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
+                if col not in cols:
+                    self.db.execute(f"ALTER TABLE players ADD COLUMN {col} {typ}")
             for col in ("bot_games", "bot_wins"):
                 if col not in cols:
                     self.db.execute(f"ALTER TABLE players ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
@@ -150,6 +155,58 @@ class Store:
             )
             self.db.commit()
 
+    # --- do'kon ---
+    def _owned_equip(self, row) -> tuple[set, dict]:
+        owned = set(filter(None, (row["owned"] or "").split(","))) | shop.FREE
+        equip = dict(shop.DEFAULTS)
+        for it in filter(None, (row["equip"] or "").split(",")):
+            item = shop.BY_ID.get(it)
+            if item and it in owned:
+                equip[item["cat"]] = it
+        return owned, equip
+
+    def buy(self, pid: str, item_id: str) -> None:
+        item = shop.BY_ID.get(item_id)
+        if not item:
+            raise ValueError("buyum topilmadi")
+        with self.lock:
+            row = self.db.execute("SELECT * FROM players WHERE id=?", (pid,)).fetchone()
+            if not row:
+                raise ValueError("profil topilmadi")
+            owned, _ = self._owned_equip(row)
+            if item_id in owned:
+                raise ValueError("bu buyum sizda bor")
+            if row["coins"] < item["price"]:
+                raise ValueError(f"tanga yetmaydi (kerak: {item['price']})")
+            owned.add(item_id)
+            self.db.execute("UPDATE players SET coins=coins-?, owned=? WHERE id=?",
+                            (item["price"], ",".join(sorted(owned - shop.FREE)), pid))
+            self.db.commit()
+
+    def equip(self, pid: str, item_id: str) -> None:
+        item = shop.BY_ID.get(item_id)
+        if not item:
+            raise ValueError("buyum topilmadi")
+        with self.lock:
+            row = self.db.execute("SELECT * FROM players WHERE id=?", (pid,)).fetchone()
+            if not row:
+                raise ValueError("profil topilmadi")
+            owned, equip = self._owned_equip(row)
+            if item_id not in owned:
+                raise ValueError("avval sotib oling")
+            equip[item["cat"]] = item_id
+            self.db.execute("UPDATE players SET equip=? WHERE id=?", (",".join(v for v in equip.values()), pid))
+            self.db.commit()
+
+    def deco(self, pid: str) -> dict:
+        """Boshqalar ko'radigan bezaklar: ramka va unvon."""
+        with self.lock:
+            row = self.db.execute("SELECT owned, equip FROM players WHERE id=?", (pid,)).fetchone()
+        if not row:
+            return {}
+        _, eq = self._owned_equip(row)
+        return {"frame": eq["frame"], "title": eq["title"]}
+
     def profile(self, pid: str) -> dict:
         with self.lock:
             row = self.db.execute("SELECT * FROM players WHERE id=?", (pid,)).fetchone()
@@ -157,6 +214,9 @@ class Store:
                 return {}
             p = dict(row)
             p["rank"] = 1 + self.db.execute("SELECT COUNT(*) FROM players WHERE wins > ?", (p["wins"],)).fetchone()[0]
+        owned, equip = self._owned_equip(p)
+        p["owned"], p["equip"] = sorted(owned), equip
+        p["emojis"] = [e for it in shop.ITEMS if it["cat"] == "emoji" and it["id"] in owned for e in it["emojis"]]
         p["referrals"] = self.referrals(pid)
         p["level"] = 1 + p["xp"] // LEVEL_XP
         p["xp_in"] = p["xp"] % LEVEL_XP
@@ -200,10 +260,17 @@ class Store:
     def top(self, n: int = 10) -> list[dict]:
         with self.lock:
             rows = self.db.execute(
-                "SELECT id, name, photo, wins, games FROM players WHERE games > 0 "
+                "SELECT id, name, photo, wins, games, owned, equip FROM players WHERE games > 0 "
                 "ORDER BY wins DESC, games ASC, name ASC LIMIT ?", (n,)
             ).fetchall()
-        return [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            d = dict(r)
+            _, eq = self._owned_equip(r)
+            d.pop("owned"); d.pop("equip")
+            d["frame"], d["title"] = eq["frame"], eq["title"]
+            out.append(d)
+        return out
 
     # --- zaxira nusxa ---
     def backup(self, dest: str) -> str:

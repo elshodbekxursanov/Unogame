@@ -11,6 +11,8 @@ import Game from "./Game.jsx";
 import Profile from "./Profile.jsx";
 import Admin from "./Admin.jsx";
 import Rank from "./Rank.jsx";
+import Shop from "./Shop.jsx";
+import { applyTheme } from "./cosmetics.js";
 import Settings from "./Settings.jsx";
 import Subscribe from "./Subscribe.jsx";
 import { haptic, sfx } from "./sfx.js";
@@ -39,9 +41,11 @@ export default function App() {
   const [rooms, setRooms] = useState(null);
   const [rank, setRank] = useState(null);
   const [adminStats, setAdminStats] = useState(null);
+  const [shop, setShop] = useState(null);
   const [stats, setStats] = useState(null);       // onlayn ko'rsatkichlar
   const [needSub, setNeedSub] = useState([]);      // majburiy obuna: hali obuna bo'linmagan kanallar
   const [error, setError] = useState("");
+  useEffect(() => { applyTheme(profile?.equip); }, [profile?.equip]);   // do'kondan tanlangan karta orqasi, stol, fon
   const [status, setStatus] = useState("connecting"); // connecting | open | reconnecting | closed | fatal
   const [minSplash, setMinSplash] = useState(false);
 
@@ -101,6 +105,8 @@ export default function App() {
         }
         else if (m.type === "rooms") { setRooms(m.rooms); if (m.stats) setStats(m.stats); }
         else if (m.type === "rank") setRank(m);
+        else if (m.type === "shop") { setShop(m); setProfile(m.profile); }
+        else if (m.type === "react") window.dispatchEvent(new CustomEvent("kj-react", { detail: m }));
         else if (m.type === "admin_stats") setAdminStats(m);
         else if (m.type === "stats") setStats(m.stats);
         else if (m.type === "left") { setState(null); setScreen("home"); sock.send(JSON.stringify({ type: "profile" })); }
@@ -159,7 +165,7 @@ export default function App() {
   }
 
   let view;
-  if (state?.started) view = <Game state={state} send={send} />;
+  if (state?.started) view = <Game state={state} send={send} emojis={profile?.emojis} />;
   else if (state) view = <Waiting state={state} send={send} />;
   else if (screen === "rooms") view = <Rooms rooms={rooms} stats={stats} send={send} go={go} />;
   else if (screen === "bots") view = <Bots go={go} send={send} />;
@@ -167,6 +173,7 @@ export default function App() {
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;
   else if (screen === "rank") view = <Rank rank={rank} send={send} go={go} me={profile.id} />;
   else if (screen === "admin") view = <Admin data={adminStats} send={send} go={go} />;
+  else if (screen === "shop") view = <Shop data={shop} send={send} go={go} />;
   else if (screen === "settings") view = <Settings go={go} />;
   else view = <Home profile={profile} stats={stats} go={go} send={send} demo={__OFFLINE__} />;
 

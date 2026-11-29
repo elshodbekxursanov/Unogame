@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Avatar, Logo, Online, XpBar } from "./ui.jsx";
 
 const NAV = [
-  ["rooms", "🚪", "Xonalar"], ["rank", "🏆", "Reyting"], ["profile", "👤", "Profil"], ["settings", "⚙️", "Sozlamalar"],
+  ["rooms", "🚪", "Xonalar"], ["rank", "🏆", "Reyting"], ["shop", "🛍", "Do'kon"], ["profile", "👤", "Profil"], ["settings", "⚙️", "Sozlamalar"],
 ];
 
 export default function Home({ profile, stats, go, send, demo }) {
@@ -14,7 +14,7 @@ export default function Home({ profile, stats, go, send, demo }) {
     const t = setInterval(() => send({ type: "stats" }), 10000);
     return () => clearInterval(t);
   }, []); // eslint-disable-line
-  const nav = [...NAV, ...(profile?.admin ? [["admin", "📊", "Statistika"]] : [])].filter(([k]) => (k !== "rank" || !demo) && (k !== "rooms" || rooms));
+  const nav = [...NAV, ...(profile?.admin ? [["admin", "📊", "Statistika"]] : [])].filter(([k]) => (k !== "rank" || !demo) && (k !== "shop" || !demo) && (k !== "rooms" || rooms));
   return (
     <div className="screen home">
       <div className="hbar">
