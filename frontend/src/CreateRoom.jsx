@@ -24,7 +24,7 @@ export default function CreateRoom({ go, send, defaultName }) {
       <div className="stepper">
         <button onClick={() => setSize(Math.max(2, size - 1))} disabled={size <= 2}>‹</button>
         <span>{size} o'yinchi</span>
-        <button onClick={() => setSize(Math.min(6, size + 1))} disabled={size >= 6}>›</button>
+        <button onClick={() => setSize(Math.min(8, size + 1))} disabled={size >= 8}>›</button>
       </div>
 
       <label className="switchrow panel" htmlFor="listed">

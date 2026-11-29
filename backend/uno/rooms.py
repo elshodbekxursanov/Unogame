@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from .engine import Game, GameError
 
 QUICK_SIZE = 5     # "Tez o'yin" xonasi shuncha kishi yig'ilganda o'zi boshlanadi
-MAX_PLAYERS = 6
+MAX_PLAYERS = 8
 MAX_ROOMS = 300    # server xotirasini suiiste'moldan himoya
 BOT_NAMES = ["Ali", "Vali", "Sardor", "Bobur", "Jasur", "Dilnoza", "Aziz", "Madina", "Otabek", "Zilola", "Sherzod", "Nigora", "Javohir", "Malika", "Doston", "Shahzod", "Gulnora", "Behzod", "Kamola", "Rustam", "Nodira", "Umid", "Sevara", "Anvar", "Lola", "Farrux", "Muhlisa", "Temur", "Dildora", "Akmal", "Sitora", "Islom", "Mohira", "Jahongir", "Barno", "Eldor", "Zarina", "Sanjar", "Shahlo", "Abbos", "Laylo", "Ulug'bek", "Feruza", "Hamid", "Aziza", "Bekzod", "Munisa", "Nodir", "Ra'no", "Oybek"]
 
@@ -208,7 +208,7 @@ class RoomManager:
 
     def solo(self, user: dict, bots: int = 3) -> Room:
         """Botlar bilan o'ynash: odam + 1..5 bot, darhol boshlanadi."""
-        bots = max(1, min(MAX_PLAYERS - 1, int(bots)))
+        bots = max(1, min(5, int(bots)))
         self._free(user["id"])
         room = self._new(user["id"], name="Klassik", size=bots + 1, listed=False, solo=True)
         self._enter(room, user)

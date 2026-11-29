@@ -1,6 +1,6 @@
 # Karta Jangi: Telegram Mini App
 
-Python (FastAPI + aiogram) + React. Kartalar SVG bilan chizilgan. 2–6 o'yinchi, xonalar kod orqali, real vaqtda (WebSocket).
+Python (FastAPI + aiogram) + React. Kartalar SVG bilan chizilgan. 2–8 o'yinchi, xonalar kod orqali, real vaqtda (WebSocket).
 
 ## Ishga tushirish
 1. @BotFather da bot yarating, tokenni oling.
@@ -16,11 +16,11 @@ Python (FastAPI + aiogram) + React. Kartalar SVG bilan chizilgan. 2–6 o'yinchi
    Bot ham shu jarayonda ishga tushadi. Telegramda botga `/start` yuboring.
 
 ## O'yin
-Ekranlar: yuklanish, bosh sahifa (daraja va tangalar), ochiq xonalar ro'yxati, xona yaratish (nom, 2–6 o'yinchi, ochiq/yopiq), o'yin stoli, g'alaba oynasi, profil, reyting, sozlamalar (tovush, vibratsiya).
+Ekranlar: yuklanish, bosh sahifa (daraja va tangalar), ochiq xonalar ro'yxati, xona yaratish (nom, 2–8 o'yinchi, ochiq/yopiq), o'yin stoli, g'alaba oynasi, profil, reyting, sozlamalar (tovush, vibratsiya).
 Statistika (g'alaba, o'yin, seriya, tanga, XP) SQLite'da saqlanadi (`DB_PATH`, standart `backend/data/uno.db`; Docker'da `uno-data` hajmida).
 Mukofot: g'alaba +100 tanga / +120 XP, qatnashgan +20 / +40; o'yindan chiqib ketgan mukofot olmaydi. Do'konsiz: tangalar hozircha faqat yig'iladi. 2v2 rejimi hali yo'q.
 - **⚡ Tez o'yin** — tasodifiy o'yinchilar bilan: 5 kishi yig'ilishi bilan xona o'zi boshlanadi. 30 kishi bir vaqtda kirsa, 6 ta alohida xona hosil bo'ladi.
-- **👥 Do'stlar bilan** — xona kodi yoki Telegram taklif havolasi orqali (6 kishigacha).
+- **👥 Do'stlar bilan** — xona kodi yoki Telegram taklif havolasi orqali (8 kishigacha).
 - Qoidalar (klassik karta o'yini): +4 faqat qo'lda hozirgi rangdagi karta bo'lmaganda tashlanadi; bitta karta qolganda «OXIRGI!» demagan o'yinchini boshqalar "✋ ushlash" tugmasi bilan ushlaydi (+2 karta jarima).
 - Har yurishga 40 soniya. Vaqtida yurmagan yoki uzilib qolgan o'yinchi o'rniga server avtomatik yuradi, qaytib kirsa o'yin davom etadi.
 - Sozlamalar (ixtiyoriy, `.env`): `TURN_SECONDS` (40), `AWAY_SECONDS` (2), `GRACE_SECONDS` (120).

@@ -202,7 +202,7 @@ def test_room_size_is_clamped(url):
             await send(a, **dev("z1")); await recv(a)
             await send(a, type="create", name="", size=99)
             st = await next_state(a)
-            assert st["size"] == 6 and st["name"] == "Uz1 xonasi"
+            assert st["size"] == 8 and st["name"] == "Uz1 xonasi"
     asyncio.run(run())
 
 

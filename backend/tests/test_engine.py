@@ -148,9 +148,9 @@ def test_reshuffle():
 
 
 def test_player_limits():
-    make(6)
+    make(8)
     with pytest.raises(GameError):
-        make(7)
+        make(9)
     g = make(6)
     g.hands["p0"] = [{"c": g.color, "v": "skip"}] * 3
     g.play("p0", 0)
@@ -165,3 +165,12 @@ def test_log_n_is_penalty_count_not_sequence():
     g.hands["p1"] = [{"c": g.color, "v": "+2"}] * 3
     g.play("p1", 0)
     assert g.log[-1]["n"] == 2 and g.log[-1]["victim"] == "p2"
+
+
+def test_eight_players_play():
+    import pytest
+    ids = [f"p{i}" for i in range(8)]
+    g = Game(ids)
+    assert all(len(g.hands[p]) == 7 for p in ids)
+    with pytest.raises(GameError):
+        Game([f"p{i}" for i in range(9)])

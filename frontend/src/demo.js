@@ -452,7 +452,7 @@ export class DemoSocket {
     const { db, uid } = net;
     let code = code5();
     for (let i = 0; i < 5 && (await db.doc(`rooms/${code}`).get()).exists; i++) code = code5();
-    const size = Math.max(2, Math.min(6, Number(m.size) || 4));
+    const size = Math.max(2, Math.min(8, Number(m.size) || 4));
     const name = String(m.name || "").trim().slice(0, 24) || `${net.me.name || "Mening"} xonasi`;
     const meta = { code, name, size, listed: !!m.listed, hostId: uid, status: "lobby", players: [uid], bots: {}, gameId: 0, ts: Date.now() };
     await db.doc(`rooms/${code}`).set(meta);

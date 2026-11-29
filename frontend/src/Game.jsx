@@ -131,7 +131,7 @@ export default function Game({ state, send }) {
             <div key={p.id} className="seat" style={{ left: `${50 + 40 * cos}%`, top: `${50 + 41 * sin}%` }}>
               {!isMe && (
                 <div className="fan" style={{ transform: `translate(calc(-50% + ${-cos * 54}px), calc(-50% + ${-sin * 54}px)) rotate(${a + 90}deg)` }}>
-                  {Array.from({ length: Math.min(cnt, 8) }).map((_, i) => <Card key={i} back small className="mini" />)}
+                  {Array.from({ length: Math.min(cnt, ring.length > 6 ? 4 : 8) }).map((_, i) => <Card key={i} back small className="mini" />)}
                 </div>
               )}
               <div className={`avwrap ${active ? "active" : ""} ${p.id === state.host ? "host" : ""}`}
