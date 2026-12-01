@@ -589,21 +589,39 @@ async def fallback(msg: Message, subs=None, store=None):
     await msg.answer(tr("fallback", lang), reply_markup=webapp_kb(lang=lang))
 
 
-async def setup(bot: Bot):
-    """Buyruqlar ro'yxati va chat menyusidagi «O'ynash» tugmasi. Xato bo'lsa, bot baribir ishlaydi."""
+USER_COMMANDS = {
+    "uz": [("start", "O'yinni boshlash"), ("play", "Tez o'yin (odamlar bilan)"), ("bots", "Klassik: kompyuterga qarshi"),
+           ("rules", "O'yin qoidalari"), ("help", "Yordam"), ("maxfiylik", "Ma'lumotlar haqida"), ("id", "Mening Telegram ID'im")],
+    "ru": [("start", "Начать игру"), ("play", "Быстрая игра (с людьми)"), ("bots", "Классика: против компьютера"),
+           ("rules", "Правила игры"), ("help", "Помощь"), ("maxfiylik", "О ваших данных"), ("id", "Мой Telegram ID")],
+    "en": [("start", "Start the game"), ("play", "Quick match (with people)"), ("bots", "Classic: versus the computer"),
+           ("rules", "Game rules"), ("help", "Help"), ("maxfiylik", "About your data"), ("id", "My Telegram ID")],
+}
+# faqat adminlarga ko'rinadigan qo'shimcha buyruqlar ("/" bosganda ro'yxatda chiqadi)
+ADMIN_COMMANDS = [
+    ("admin", "Admin paneli"), ("statistika", "Statistika"), ("kanallar", "Majburiy obuna kanallari"),
+    ("kanal_qosh", "Kanal qo'shish: @kanal"), ("kanal_ochir", "Kanalni o'chirish"), ("tekshir", "Obunani tekshirish: ID"),
+    ("yechish", "Kutilayotgan pul yechish so'rovlari"), ("karta", "To'lov kartasi: raqam Ism"), ("tanga_ber", "Tanga berish: ID SON"),
+    ("ruxsat", "Do'st shartisiz yechish: ID"), ("ruxsat_ochir", "Ruxsatni bekor qilish: ID"), ("ochir_foydalanuvchi", "Foydalanuvchini o'chirish: ID"),
+]
+
+
+async def setup(bot: Bot, admins=frozenset()):
+    """Buyruqlar ro'yxati ("/" bosganda), adminlarga to'liq ro'yxat va chat menyusidagi «O'ynash» tugmasi. Xato bo'lsa, bot baribir ishlaydi."""
+    from aiogram.types import BotCommandScopeChat
     try:
-        await bot.set_my_commands([
-            BotCommand(command="start", description="O'yinni boshlash"),
-            BotCommand(command="play", description="Tez o'yin (odamlar bilan)"),
-            BotCommand(command="bots", description="Klassik: kompyuterga qarshi"),
-            BotCommand(command="rules", description="O'yin qoidalari"),
-            BotCommand(command="help", description="Yordam"),
-        ])
+        for lang, cmds in USER_COMMANDS.items():
+            await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in cmds], language_code=None if lang == "uz" else lang)
         await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="🎴 O'ynash", web_app=WebAppInfo(url=base_url())))
     except Exception:
         log.exception("buyruqlar yoki menyu tugmasini sozlab bo'lmadi")
+    for admin in admins or ():   # adminga: o'yinchi buyruqlari + hamma admin buyruqlari (admin botni /start qilgan bo'lishi kerak)
+        try:
+            await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in ADMIN_COMMANDS + USER_COMMANDS["uz"]], scope=BotCommandScopeChat(chat_id=admin))
+        except Exception:
+            log.warning("admin %s uchun buyruqlar menyusi o'rnatilmadi (botga /start bosmagan bo'lishi mumkin)", admin)
 
 
 async def run_bot(bot: Bot, subs=None, store=None, admins=frozenset(), stats=None):
-    await setup(bot)
+    await setup(bot, admins)
     await dp.start_polling(bot, handle_signals=False, subs=subs, store=store, admins=admins, stats=stats)

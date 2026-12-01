@@ -20,6 +20,14 @@ S = {"bot": None, "main": None, "store": None, "admins": frozenset(), "awaiting"
 CLEAN_AFTER = 24 * 3600
 
 
+COMMANDS = [
+    ("menu", "Menyu"), ("soat", "So'rovlar soat oralig'i bo'yicha"), ("kunlik", "Kunlik kirim-chiqim"), ("hafta", "7 kunlik hisobot"),
+    ("eksport", "Bazani CSV qilib olish"), ("user", "Foydalanuvchi ma'lumoti: ID"), ("chek", "Foydalanuvchiga chek yuborish: ID"),
+    ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("karta", "To'lov kartasi: raqam Ism"),
+    ("ruxsat", "Do'st shartisiz yechish: ID"), ("ruxsat_ochir", "Ruxsatni bekor qilish: ID"), ("tozalash", "Eski xabarlarni o'chirish"),
+]
+
+
 def kb(*rows):
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t, callback_data=d) for t, d in row] for row in rows])
 
@@ -366,6 +374,12 @@ async def wd_allow(msg: Message, command: CommandObject):
     await say(msg.chat.id, f"✅ {arg}: do'st taklif qilmasdan pul yechish {'ruxsat etildi' if on else 'bekor qilindi'}.")
 
 
+@pdp.message(Command("tozalash"))
+async def clean_cmd(msg: Message):
+    n = await cleanup(force=True)
+    await say(msg.chat.id, f"🧹 {n} ta eski xabar o'chirildi (baza yozuvlari saqlanadi).")
+
+
 # ---------------- asosiy bot bilan aloqa ----------------
 async def notify_withdrawal(w: dict, name: str):
     for admin in S["admins"]:
@@ -422,12 +436,7 @@ async def maintenance_loop():
 async def run_paybot(pay_bot: Bot, main_bot: Bot, store, admins):
     S.update(bot=pay_bot, main=main_bot, store=store, admins=frozenset(admins))
     with contextlib.suppress(Exception):
-        await pay_bot.set_my_commands([BotCommand(command="menu", description="Menyu"), BotCommand(command="soat", description="So'rovlar soat bo'yicha"),
-                                       BotCommand(command="kunlik", description="Kunlik kirim-chiqim"), BotCommand(command="hafta", description="7 kunlik hisobot"),
-                                       BotCommand(command="eksport", description="Bazani CSV qilib olish"), BotCommand(command="user", description="Foydalanuvchi ma'lumoti"),
-                                       BotCommand(command="chek", description="Foydalanuvchiga chek yuborish"),
-                                       BotCommand(command="tanga_ber", description="Qo'lda tanga berish: ID SON"), BotCommand(command="karta", description="To'lov kartasi"),
-                                       BotCommand(command="ruxsat", description="Do'st shartisiz yechishga ruxsat: ID")])
+        await pay_bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
     task = asyncio.create_task(maintenance_loop())
     try:
         await pdp.start_polling(pay_bot, handle_signals=False)
