@@ -93,6 +93,44 @@ async def blocked(msg: Message, subs, payload: str = "") -> bool:
     return False
 
 
+@dp.callback_query(F.data.startswith("wd:"))
+async def withdraw_decision(cb: CallbackQuery, bot: Bot, store=None, admins=None):
+    if not is_admin(cb.from_user.id, admins) or not store:
+        await cb.answer("Faqat admin uchun", show_alert=True)
+        return
+    _, act, wid = cb.data.split(":")
+    try:
+        w = store.decide_withdrawal(int(wid), act == "ok")
+    except ValueError as e:
+        await cb.answer(str(e), show_alert=True)
+        return
+    ok = w["status"] == "paid"
+    if cb.message:
+        await cb.message.edit_text(f"{cb.message.html_text}\n\n{'✅ TO\'LANDI' if ok else '❌ RAD ETILDI (tanga qaytarildi)'}", parse_mode="HTML")
+    if w["user_id"].isdigit():
+        try:
+            await bot.send_message(int(w["user_id"]), (f"✅ Pul yechish so'rovingiz #{w['id']} to'landi: <b>{w['som']:,} so'm</b>. Rahmat!"
+                                                        if ok else f"❌ So'rovingiz #{w['id']} rad etildi, {w['coins']:,} tanga hisobingizga qaytarildi."), parse_mode="HTML")
+        except Exception:
+            pass
+    await cb.answer("Bajarildi")
+
+
+@dp.message(Command("yechish"))
+async def withdraw_list(msg: Message, store=None, admins=None):
+    if not await admin_only(msg, admins):
+        return
+    rows = store.withdrawals(pending_only=True, limit=20) if store else []
+    if not rows:
+        await msg.answer("Kutilayotgan so'rov yo'q.")
+        return
+    for w in rows:
+        kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="✅ To'landi", callback_data=f"wd:ok:{w['id']}"),
+                                                    InlineKeyboardButton(text="❌ Rad etish", callback_data=f"wd:no:{w['id']}")]])
+        await msg.answer(f"💸 #{w['id']} · ID {w['user_id']}\n{w['coins']:,} tanga → <b>{w['som']:,} so'm</b>\n<code>{w['details']}</code>",
+                         reply_markup=kb, parse_mode="HTML")
+
+
 @dp.callback_query(F.data.startswith("chk:"))
 async def check_sub(cb: CallbackQuery, subs=None):
     missing = await subs.missing(cb.from_user.id, fresh=True) if subs else []
@@ -176,6 +214,7 @@ ADMIN_HELP = (
     "/kanal_ochir <code>@kanal</code> yoki tartib raqami: o'chirish\n"
     "/tekshir <code>ID</code>: shu foydalanuvchi kanallarga obuna ekanini tekshirish (ID'ni u botga /id yozib bilib beradi)\n"
     "/ochir_foydalanuvchi <code>ID</code>: foydalanuvchi so'rovi bo'yicha uning ma'lumotini o'chirish\n"
+    "/yechish: kutilayotgan pul yechish so'rovlari\n"
     "/statistika (yoki /stat): statistika — /start bosganlar, onlayn, manbalar\n"
     "/admin: shu panel\n\n"
     "Muhim: bot kanalda <b>administrator</b> bo'lishi shart. Kanal ID'sini bilish uchun kanaldan biror postni shu botga yo'llang (forward)."

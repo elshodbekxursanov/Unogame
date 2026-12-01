@@ -18,6 +18,10 @@ REF_COINS, WELCOME_COINS, REF_CAP = 500, 200, 50
 # Kunlik bonus: ketma-ket kirgan sari ko'payadi (7 kunlik davr), kun O'zbekiston vaqti bilan (UTC+5)
 DAILY = [50, 60, 70, 80, 90, 100, 200]
 TZ_SHIFT = 5 * 3600
+# Pul yechish (haqiqiy to'lovni admin qo'lda bajaradi). Qiymatlar .env orqali o'zgaradi
+WITHDRAW_RATE = int(os.getenv("WITHDRAW_RATE", "100"))              # 1000 tanga = shuncha so'm
+WITHDRAW_MIN_COINS = int(os.getenv("WITHDRAW_MIN_COINS", "100000"))  # eng kam yechiladigan miqdor
+WITHDRAW_MIN_REFS = int(os.getenv("WITHDRAW_MIN_REFS", "5"))         # shuncha do'st taklif qilgan bo'lishi kerak
 
 
 class Store:
@@ -40,6 +44,9 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             # qaysi manbadan (reklama) yoki qaysi do'st taklifi bilan kelgan: birinchi marta kirgandagina yoziladi
             self.db.execute("CREATE TABLE IF NOT EXISTS attribution(user_id TEXT PRIMARY KEY, source TEXT, referrer TEXT, paid INTEGER NOT NULL DEFAULT 0)")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS withdrawals(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, coins INTEGER NOT NULL, som INTEGER NOT NULL,
+                details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', note TEXT, created_at INTEGER NOT NULL, decided_at INTEGER)""")
             # /start bosgan har bir odam (Mini App'ni ochmasa ham): birinchi va oxirgi marta, necha marta
             self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
@@ -157,6 +164,64 @@ class Store:
                 (pid, name, photo),
             )
             self.db.commit()
+
+    # --- pul yechish ---
+    @staticmethod
+    def withdraw_som(coins: int) -> int:
+        return coins * WITHDRAW_RATE // 1000
+
+    def withdraw_config(self) -> dict:
+        return {"rate": WITHDRAW_RATE, "min_coins": WITHDRAW_MIN_COINS, "min_refs": WITHDRAW_MIN_REFS,
+                "min_som": self.withdraw_som(WITHDRAW_MIN_COINS)}
+
+    def request_withdrawal(self, pid: str, coins: int, details: str, now: int | None = None) -> dict:
+        details = " ".join(str(details).split())[:60]
+        if len(details) < 8:
+            raise ValueError("karta raqami yoki telefonni to'liq yozing")
+        if coins < WITHDRAW_MIN_COINS:
+            raise ValueError(f"eng kam miqdor: {WITHDRAW_MIN_COINS:,} tanga")
+        if self.referrals(pid) < WITHDRAW_MIN_REFS:
+            raise ValueError(f"yechish uchun {WITHDRAW_MIN_REFS} ta do'st taklif qilishingiz kerak")
+        with self.lock:
+            row = self.db.execute("SELECT coins FROM players WHERE id=?", (pid,)).fetchone()
+            if not row or row["coins"] < coins:
+                raise ValueError("tanga yetmaydi")
+            if self.db.execute("SELECT 1 FROM withdrawals WHERE user_id=? AND status='pending'", (pid,)).fetchone():
+                raise ValueError("avvalgi so'rovingiz hali ko'rib chiqilmoqda")
+            som = self.withdraw_som(coins)
+            self.db.execute("UPDATE players SET coins=coins-? WHERE id=?", (coins, pid))   # so'rov paytida tanga ushlab turiladi
+            cur = self.db.execute("INSERT INTO withdrawals(user_id, coins, som, details, created_at) VALUES(?,?,?,?,?)",
+                                  (pid, coins, som, details, int(now if now is not None else time.time())))
+            self.db.commit()
+            return dict(self.db.execute("SELECT * FROM withdrawals WHERE id=?", (cur.lastrowid,)).fetchone())
+
+    def decide_withdrawal(self, wid: int, ok: bool, note: str = "", now: int | None = None) -> dict:
+        """Admin: to'landi (ok) yoki rad etildi (tanga qaytariladi). Faqat kutilayotgan so'rovga."""
+        with self.lock:
+            row = self.db.execute("SELECT * FROM withdrawals WHERE id=?", (wid,)).fetchone()
+            if not row:
+                raise ValueError("so'rov topilmadi")
+            if row["status"] != "pending":
+                raise ValueError("bu so'rov allaqachon ko'rib chiqilgan")
+            self.db.execute("UPDATE withdrawals SET status=?, note=?, decided_at=? WHERE id=?",
+                            ("paid" if ok else "rejected", note[:200], int(now if now is not None else time.time()), wid))
+            if not ok:
+                self.db.execute("UPDATE players SET coins=coins+? WHERE id=?", (row["coins"], row["user_id"]))
+            self.db.commit()
+            return dict(self.db.execute("SELECT * FROM withdrawals WHERE id=?", (wid,)).fetchone())
+
+    def withdrawals(self, pid: str | None = None, pending_only: bool = False, limit: int = 20) -> list[dict]:
+        q, a = "SELECT * FROM withdrawals", []
+        cond = []
+        if pid is not None:
+            cond.append("user_id=?"); a.append(pid)
+        if pending_only:
+            cond.append("status='pending'")
+        if cond:
+            q += " WHERE " + " AND ".join(cond)
+        with self.lock:
+            rows = self.db.execute(q + " ORDER BY id DESC LIMIT ?", (*a, limit)).fetchall()
+        return [dict(r) for r in rows]
 
     # --- kunlik bonus ---
     @staticmethod

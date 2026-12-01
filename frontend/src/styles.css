@@ -407,3 +407,11 @@ html[data-bg="bg_holo"] body::before { content:""; position:fixed; inset:0; poin
 .dailybtn small { font-weight:600; font-size:11px; opacity:.8; }
 .dailygot { position:fixed; left:50%; top:34%; transform:translate(-50%,-50%); z-index:60; padding:18px 30px; border-radius:22px; background:rgba(20,6,50,.95); border:2px solid #ffd84a; box-shadow:0 0 40px rgba(255,210,80,.8); font-size:34px; font-weight:900; text-align:center; animation:pop .35s; display:flex; flex-direction:column; }
 .dailygot small { font-size:13px; font-weight:600; color:#ffd84a; }
+
+.wdbox { display:flex; flex-direction:column; gap:8px; padding:12px 14px; }
+.wdbox label { font-size:13px; font-weight:700; margin-top:4px; }
+.wdbal { font-size:28px; font-weight:900; }
+.wdbox small { color:rgba(255,255,255,.7); font-size:12px; }
+.wdwarn { color:#ffd84a !important; }
+.wdnote { opacity:.8; line-height:1.4; }
+.wdrow { display:flex; flex-direction:column; gap:3px; padding:10px 12px; font-size:14px; }

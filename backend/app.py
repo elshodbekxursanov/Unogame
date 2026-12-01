@@ -111,6 +111,21 @@ def stats() -> dict:
     }
 
 
+async def notify_admins_withdrawal(w: dict, name: str):
+    """Yangi pul yechish so'rovi: adminlarga tugmalar bilan xabar."""
+    if not tgbot:
+        return
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="✅ To'landi", callback_data=f"wd:ok:{w['id']}"),
+                                                InlineKeyboardButton(text="❌ Rad etish", callback_data=f"wd:no:{w['id']}")]])
+    text = (f"💸 <b>Pul yechish so'rovi #{w['id']}</b>\nFoydalanuvchi: {name} (ID {w['user_id']})\n"
+            f"Tanga: {w['coins']:,} → <b>{w['som']:,} so'm</b>\nRekvizit: <code>{w['details']}</code>\n\n"
+            "To'lovni o'zingiz qilgach «To'landi» ni bosing. Rad etsangiz, tanga foydalanuvchiga qaytadi.")
+    for admin in ADMIN_IDS:
+        with contextlib.suppress(Exception):
+            await tgbot.send_message(admin, text, reply_markup=kb, parse_mode="HTML")
+
+
 async def need_sub(pid: str, fresh: bool = False) -> list[dict]:
     """Obuna bo'lmagan kanallar (majburiy obuna yoqilmagan yoki dev rejimda: bo'sh)."""
     if not subs.enabled or not pid.isdigit():
@@ -318,6 +333,20 @@ async def ws_endpoint(ws: WebSocket):
                     if pid.isdigit() and int(pid) in ADMIN_IDS:
                         await ws.send_json({"type": "admin_stats", "stats": stats(), "starts": store.start_stats(),
                                             "players": store.count_players(), "sources": store.source_stats(10)})
+                    continue
+                elif t == "withdraw_info":
+                    await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid),
+                                        "profile": store.profile(pid)})
+                    continue
+                elif t == "withdraw":
+                    try:
+                        w = store.request_withdrawal(pid, int(msg.get("coins", 0)), str(msg.get("details", "")))
+                    except (ValueError, TypeError) as e:
+                        await ws.send_json({"type": "error", "message": str(e) if isinstance(e, ValueError) else "Noto'g'ri miqdor"})
+                        continue
+                    asyncio.create_task(notify_admins_withdrawal(w, user["name"]))
+                    await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid),
+                                        "profile": store.profile(pid), "created": True})
                     continue
                 elif t == "daily":
                     try:

@@ -251,3 +251,29 @@ def test_daily_bonus_streak():
     assert got == {"coins": DAILY[1], "streak": 2}
     got = s.claim_daily("1", now=d0 + 4 * 86400)                # kun o'tkazib yuborildi: qaytadan
     assert got == {"coins": DAILY[0], "streak": 1}
+
+
+def test_withdrawal_flow():
+    import pytest
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    s.touch("1", "Ali"); s.db.execute("UPDATE players SET coins=? WHERE id='1'", (sm.WITHDRAW_MIN_COINS * 2,)); s.db.commit()
+    with pytest.raises(ValueError):
+        s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")      # do'st yetarli emas
+    for i in range(sm.WITHDRAW_MIN_REFS):
+        u = f"f{i}"; s.touch(u, u); s.attribute(u, referrer="1"); s.record_game(u, [u]); s.settle_referral(u)
+    before = s.profile("1")["coins"]
+    with pytest.raises(ValueError):
+        s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS - 1, "8600 1234 5678 9012")  # minimumdan kam
+    w = s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")
+    assert w["status"] == "pending" and w["som"] == sm.WITHDRAW_MIN_COINS * sm.WITHDRAW_RATE // 1000
+    assert s.profile("1")["coins"] == before - sm.WITHDRAW_MIN_COINS                  # tanga ushlab turildi
+    with pytest.raises(ValueError):
+        s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")      # bitta so'rov
+    r = s.decide_withdrawal(w["id"], ok=False)
+    assert r["status"] == "rejected" and s.profile("1")["coins"] == before            # rad: tanga qaytdi
+    with pytest.raises(ValueError):
+        s.decide_withdrawal(w["id"], ok=True)                                         # ikki marta emas
+    w2 = s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")
+    assert s.decide_withdrawal(w2["id"], ok=True)["status"] == "paid"
+    assert s.profile("1")["coins"] == before - sm.WITHDRAW_MIN_COINS                  # to'langan: qaytmaydi

@@ -23,6 +23,7 @@ export default function Profile({ profile: p, go }) {
         <div><b>🤖 {p?.bot_wins ?? 0}/{p?.bot_games ?? 0}</b><small>Botlarga qarshi</small></div>
       </div>
       <div className="rows">
+        <button className="panel row" onClick={() => go("withdraw")}><span>💸 Pul yechish<small className="sub"> do'st taklif qilib, tangani pulga</small></span><i>›</i></button>
         <button className="panel row" onClick={() => go("shop")}><span>🛍 Do'kon<small className="sub"> tangaga bezaklar</small></span><i>›</i></button>
         <button className="panel row" onClick={() => go("rank")}><span>🏆 Reyting</span><i>›</i></button>
         <button className="panel row" onClick={() => go("settings")}><span>⚙️ Sozlamalar</span><i>›</i></button>

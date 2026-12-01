@@ -12,6 +12,7 @@ import Profile from "./Profile.jsx";
 import Admin from "./Admin.jsx";
 import Rank from "./Rank.jsx";
 import Shop from "./Shop.jsx";
+import Withdraw from "./Withdraw.jsx";
 import { applyTheme } from "./cosmetics.js";
 import Settings from "./Settings.jsx";
 import Subscribe from "./Subscribe.jsx";
@@ -42,6 +43,7 @@ export default function App() {
   const [rank, setRank] = useState(null);
   const [adminStats, setAdminStats] = useState(null);
   const [shop, setShop] = useState(null);
+  const [wd, setWd] = useState(null);
   const [stats, setStats] = useState(null);       // onlayn ko'rsatkichlar
   const [needSub, setNeedSub] = useState([]);      // majburiy obuna: hali obuna bo'linmagan kanallar
   const [error, setError] = useState("");
@@ -105,6 +107,7 @@ export default function App() {
         }
         else if (m.type === "rooms") { setRooms(m.rooms); if (m.stats) setStats(m.stats); }
         else if (m.type === "rank") setRank(m);
+        else if (m.type === "withdraw") { setWd(m); setProfile(m.profile); }
         else if (m.type === "shop") { setShop(m); setProfile(m.profile); }
         else if (m.type === "react") window.dispatchEvent(new CustomEvent("kj-react", { detail: m }));
         else if (m.type === "admin_stats") setAdminStats(m);
@@ -173,6 +176,7 @@ export default function App() {
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;
   else if (screen === "rank") view = <Rank rank={rank} send={send} go={go} me={profile.id} />;
   else if (screen === "admin") view = <Admin data={adminStats} send={send} go={go} />;
+  else if (screen === "withdraw") view = <Withdraw data={wd} send={send} go={go} profile={profile} />;
   else if (screen === "shop") view = <Shop data={shop} send={send} go={go} />;
   else if (screen === "settings") view = <Settings go={go} />;
   else view = <Home profile={profile} stats={stats} go={go} send={send} demo={__OFFLINE__} />;
