@@ -68,7 +68,7 @@ def wd_kb(w: dict):
 MENU = kb([("📥 So'rovlar (soat bo'yicha)", "m:hours")], [("💰 Bugungi hisobot", "m:today"), ("📊 7 kun", "m:week")],
           [("📁 Bazani yuklab olish (CSV)", "m:csv")], [("🔎 Foydalanuvchi", "m:user"), ("🧹 Tozalash", "m:clean")])
 MENU_TEXT = ("<b>💳 To'lov boti</b>\nPul yechish so'rovlari soat oralig'i bo'yicha saqlanadi, kirim-chiqim bazada.\n\n"
-             "Buyruqlar: /soat · /kunlik · /hafta · /eksport · /user ID · /chek ID · /tozalash")
+             "Buyruqlar: /soat · /kunlik · /hafta · /eksport · /user ID · /chek ID · /tozalash\n/tanga_ber ID SON · /karta · /ruxsat ID · /ruxsat_ochir ID")
 
 
 def report_text(r: dict) -> str:
@@ -312,6 +312,60 @@ async def got_file(msg: Message):
     await say(msg.chat.id, f"✅ Chek ID {target['uid']} ga yuborildi.")
 
 
+# ---------------- admin buyruqlari (asosiy botdan shu yerga ko'chirilgan) ----------------
+@pdp.message(Command("karta"))
+async def set_card(msg: Message, command: CommandObject):
+    """To'lov kartasi: /karta 8600 1234 5678 9012 Ism Familiya"""
+    store = S["store"]
+    arg = (command.args or "").strip()
+    if not arg:
+        await say(msg.chat.id, f"Hozirgi karta: <code>{store.get_setting('pay_card') or '—'}</code> {store.get_setting('pay_owner') or ''}\n"
+                               "O'zgartirish: <code>/karta 8600123456789012 Ism Familiya</code>")
+        return
+    tokens = arg.split()
+    digits = []
+    while tokens and tokens[0].isdigit():
+        digits.append(tokens.pop(0))
+    num, owner = "".join(digits), " ".join(tokens)
+    if not 12 <= len(num) <= 19:
+        await say(msg.chat.id, "Karta raqamini to'g'ri yozing: <code>/karta 8600 1234 5678 9012 Ism Familiya</code>")
+        return
+    store.set_setting("pay_card", num)
+    store.set_setting("pay_owner", owner)
+    await say(msg.chat.id, f"✅ Karta saqlandi: <code>{num}</code> {owner}")
+
+
+@pdp.message(Command("tanga_ber"))
+async def grant(msg: Message, command: CommandObject):
+    """Qo'lda tanga berish yoki ayirish: /tanga_ber ID SON"""
+    parts = (command.args or "").split()
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].lstrip("-").isdigit() or len(parts[1].lstrip("-")) > 9:
+        await say(msg.chat.id, "Foydalanish: <code>/tanga_ber 123456789 500</code> (ayirish: <code>-500</code>)")
+        return
+    try:
+        S["store"].grant_coins(parts[0], int(parts[1]))
+    except ValueError as e:
+        await say(msg.chat.id, f"Xato: {e}")
+        return
+    await say(msg.chat.id, f"✅ {parts[0]} ga {int(parts[1]):+,} 🪙 (balans: {S['store'].balance(parts[0]):,})")
+
+
+@pdp.message(Command("ruxsat", "ruxsat_ochir"))
+async def wd_allow(msg: Message, command: CommandObject):
+    """Odamga do'st taklif qilmasdan pul yechishga ruxsat: /ruxsat ID (bekor: /ruxsat_ochir ID)"""
+    arg = (command.args or "").strip()
+    if not arg.isdigit():
+        await say(msg.chat.id, "Foydalanish: <code>/ruxsat 123456789</code> (bekor: <code>/ruxsat_ochir 123456789</code>)")
+        return
+    on = command.command == "ruxsat"
+    try:
+        S["store"].set_wd_free(arg, on)
+    except ValueError as e:
+        await say(msg.chat.id, f"Xato: {e} (odam ilovani kamida bir marta ochgan bo'lishi kerak)")
+        return
+    await say(msg.chat.id, f"✅ {arg}: do'st taklif qilmasdan pul yechish {'ruxsat etildi' if on else 'bekor qilindi'}.")
+
+
 # ---------------- asosiy bot bilan aloqa ----------------
 async def notify_withdrawal(w: dict, name: str):
     for admin in S["admins"]:
@@ -371,7 +425,9 @@ async def run_paybot(pay_bot: Bot, main_bot: Bot, store, admins):
         await pay_bot.set_my_commands([BotCommand(command="menu", description="Menyu"), BotCommand(command="soat", description="So'rovlar soat bo'yicha"),
                                        BotCommand(command="kunlik", description="Kunlik kirim-chiqim"), BotCommand(command="hafta", description="7 kunlik hisobot"),
                                        BotCommand(command="eksport", description="Bazani CSV qilib olish"), BotCommand(command="user", description="Foydalanuvchi ma'lumoti"),
-                                       BotCommand(command="chek", description="Foydalanuvchiga chek yuborish")])
+                                       BotCommand(command="chek", description="Foydalanuvchiga chek yuborish"),
+                                       BotCommand(command="tanga_ber", description="Qo'lda tanga berish: ID SON"), BotCommand(command="karta", description="To'lov kartasi"),
+                                       BotCommand(command="ruxsat", description="Do'st shartisiz yechishga ruxsat: ID")])
     task = asyncio.create_task(maintenance_loop())
     try:
         await pdp.start_polling(pay_bot, handle_signals=False)

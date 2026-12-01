@@ -111,6 +111,9 @@ Buyruqlar (to'lov botida):
 /eksport                  butun kirim-chiqim bazasi CSV fayl
 /eksport 2026-12-01 2026-12-31   oraliq bo'yicha CSV
 /user 123456789           foydalanuvchi: balans, g'alabalar, so'rovlari, to'lovlari
+/tanga_ber 123456789 500  qo'lda tanga berish (ayirish: -500)   [asosiy botdan ko'chirilgan]
+/karta 5614681870613209 Ism Familiya   to'lov kartasi                 [asosiy botdan ko'chirilgan]
+/ruxsat 123456789         do'st taklif qilmasdan pul yechishga ruxsat (bekor: /ruxsat_ochir ID)
 /chek 123456789           shu foydalanuvchiga chek yuborish (keyin rasmni yuboring)
 /bekor                    chek yuborishni bekor qilish
 /tozalash                 botdagi eski xabarlarni hozir o'chirish

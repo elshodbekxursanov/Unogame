@@ -81,3 +81,21 @@ def test_cleanup_deletes_old_messages():
     st.remember_msg(1, 11, now=1); st.remember_msg(1, 12, now=2_000_000_000)
     n = asyncio.run(paybot.cleanup())
     assert n == 1 and pay.deleted == [(1, 11)] and st.old_msgs(10 ** 10) == [(1, 12)]
+
+
+def test_admin_commands_in_paybot():
+    st, pay, _ = setup()
+    st.touch("9", "Vali")
+
+    def M(text):
+        return types.SimpleNamespace(chat=types.SimpleNamespace(id=1), from_user=types.SimpleNamespace(id=1)), types.SimpleNamespace(args=text, command=text and None)
+
+    msg, cmd = M("9 500")
+    asyncio.run(paybot.grant(msg, cmd))
+    assert st.balance("9") == 500
+    msg, cmd = M("5614681870613209 Dilnavoz Jurayeva")
+    asyncio.run(paybot.set_card(msg, cmd))
+    assert st.get_setting("pay_card") == "5614681870613209" and st.get_setting("pay_owner") == "Dilnavoz Jurayeva"
+    msg, cmd = M("9"); cmd.command = "ruxsat"
+    asyncio.run(paybot.wd_allow(msg, cmd))
+    assert st.profile("9")["wd_free"] == 1

@@ -53,12 +53,12 @@ export default function Game({ state, send, emojis = [] }) {
     prevFx.current = g.discard_n;
     if (g.last?.a !== "play") return;
     const sym = { skip: "⊘", reverse: "⇄", "+2": "+2", "+4": "+4", wild: "🌈" }[g.last.card?.v];
-    if (sym) { const k = Date.now(); setBurst({ sym, c: g.last.card.c === "W" ? (g.last.color || "B") : g.last.card.c, k }); setTimeout(() => setBurst((b) => (b?.k === k ? null : b)), 1100); }
+    if (sym) { const k = Date.now(); setBurst({ sym, c: g.last.card.c === "W" ? (g.last.color || "B") : g.last.card.c, k }); setTimeout(() => setBurst((b) => (b?.k === k ? null : b)), 1500); }
     const cfg = FX[state.players.find((p) => p.id === g.last.p)?.fx];
     if (!cfg) return;
     const key = Date.now();
     setFxShow({ cfg, key });
-    const t = setTimeout(() => setFxShow((f) => (f?.key === key ? null : f)), 1300);
+    const t = setTimeout(() => setFxShow((f) => (f?.key === key ? null : f)), 1500);
     return () => clearTimeout(t);
   }, [g.discard_n]); // eslint-disable-line
   useEffect(() => {

@@ -60,7 +60,7 @@ Skript Docker va Caddy'ni o'rnatadi, `.env` yaratadi va HTTPS'ni sozlaydi. Domen
   `sudo docker compose cp uno:/app/backend/data/backups ./backups && scp -r ./backups kompyuteringiz:`
 - **Cheklovlar:** bitta ulanishdan sekundiga ~20 xabar, xabar hajmi 4 KB, serverda ko'pi bilan 300 xona.
 - **Bot buyruqlari:** `/start`, `/play`, `/bots`, `/rules`, `/help` va chat menyusidagi «O'ynash» tugmasi.
-- **Sozlamalar (`.env`, ixtiyoriy):** `TURN_SECONDS` (40), `DISCONNECT_SECONDS` (15), `AWAY_SECONDS` (2), `BOT_DELAY` (0.9,1.6), `BACKUP_HOURS` (6, 0 = o'chirish), `BACKUP_KEEP` (20).
+- **Sozlamalar (`.env`, ixtiyoriy):** `TURN_SECONDS` (40), `DISCONNECT_SECONDS` (15), `AWAY_SECONDS` (2), `BOT_DELAY` (1.8,2.8), `BACKUP_HOURS` (6, 0 = o'chirish), `BACKUP_KEEP` (20).
 - **Yangilash (server):** `bash deploy/update.sh`
 
 ## Avtomatik yangilash (git push → server)

@@ -180,6 +180,9 @@ async def set_card(msg: Message, command: CommandObject, store=None, admins=None
     """Admin: to'lov kartasi. /karta 8600123456789012 Ism Familiya"""
     if not await admin_only(msg, admins):
         return
+    if PAYBOT:
+        await msg.answer("Bu buyruq to'lov botiga ko'chirilgan: o'sha botda yozing.")
+        return
     arg = (command.args or "").strip()
     if not arg:
         await msg.answer(f"Hozirgi karta: <code>{store.get_setting('pay_card') or '—'}</code> {store.get_setting('pay_owner') or ''}\n"
@@ -203,6 +206,9 @@ async def wd_allow(msg: Message, command: CommandObject, store=None, admins=None
     """Admin: odamga do'st taklif qilmasdan pul yechishga ruxsat. /ruxsat ID, bekor qilish: /ruxsat_ochir ID"""
     if not await admin_only(msg, admins):
         return
+    if PAYBOT:
+        await msg.answer("Bu buyruq to'lov botiga ko'chirilgan: o'sha botda yozing.")
+        return
     arg = (command.args or "").strip()
     if not arg.isdigit():
         await msg.answer("Foydalanish: <code>/ruxsat ID</code> (bekor qilish: <code>/ruxsat_ochir ID</code>). Adminlar uchun shart avtomatik olib tashlangan.", parse_mode="HTML")
@@ -220,6 +226,9 @@ async def wd_allow(msg: Message, command: CommandObject, store=None, admins=None
 async def grant(msg: Message, command: CommandObject, store=None, admins=None):
     """Admin: qo'lda tanga berish. /tanga_ber ID SON"""
     if not await admin_only(msg, admins):
+        return
+    if PAYBOT:
+        await msg.answer("Bu buyruq to'lov botiga ko'chirilgan: o'sha botda yozing.")
         return
     parts = (command.args or "").split()
     if len(parts) != 2 or not parts[0].isdigit() or not re.fullmatch(r"-?\d{1,9}", parts[1]):
