@@ -634,13 +634,13 @@ async def setup(bot: Bot, admins=frozenset()):
         for lang, cmds in USER_COMMANDS.items():
             await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in cmds], language_code=None if lang == "uz" else lang)
         await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="🎴 O'ynash", web_app=WebAppInfo(url=base_url())))
-    except Exception:
-        log.exception("buyruqlar yoki menyu tugmasini sozlab bo'lmadi")
+    except Exception as e:
+        log.warning("buyruqlar yoki menyu tugmasini sozlab bo'lmadi: %s: %s", type(e).__name__, e)
     for admin in admins or ():   # adminga: o'yinchi buyruqlari + hamma admin buyruqlari (admin botni /start qilgan bo'lishi kerak)
         try:
             await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in ADMIN_COMMANDS + USER_COMMANDS["uz"]], scope=BotCommandScopeChat(chat_id=admin))
-        except Exception:
-            log.warning("admin %s uchun buyruqlar menyusi o'rnatilmadi (botga /start bosmagan bo'lishi mumkin)", admin)
+        except Exception as e:
+            log.warning("admin %s uchun buyruqlar menyusi o'rnatilmadi: %s: %s", admin, type(e).__name__, e)
 
 
 async def run_bot(bot: Bot, subs=None, store=None, admins=frozenset(), stats=None):
