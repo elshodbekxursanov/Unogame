@@ -19,7 +19,7 @@ REF_COINS, WELCOME_COINS, REF_CAP = 500, 200, 50
 DAILY = [50, 60, 70, 80, 90, 100, 200]
 TZ_SHIFT = 5 * 3600
 # Pul yechish (haqiqiy to'lovni admin qo'lda bajaradi). Qiymatlar .env orqali o'zgaradi
-WITHDRAW_RATE = int(os.getenv("WITHDRAW_RATE", "100"))              # 1000 tanga = shuncha so'm
+WITHDRAW_RATE = int(os.getenv("WITHDRAW_RATE", "2000"))              # 1000 tanga = shuncha so'm
 WITHDRAW_MIN_COINS = int(os.getenv("WITHDRAW_MIN_COINS", "100000"))  # eng kam yechiladigan miqdor
 WITHDRAW_MIN_REFS = int(os.getenv("WITHDRAW_MIN_REFS", "5"))         # shuncha do'st taklif qilgan bo'lishi kerak
 
