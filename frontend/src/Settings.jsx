@@ -1,4 +1,5 @@
 import { LANGS, getLang, t } from "./i18n.js";
+import { PALETTES, getPalette, setPalette } from "./cosmetics.js";
 import { useState } from "react";
 import { TopBar } from "./ui.jsx";
 import { haptic, setSetting, settings, sfx } from "./sfx.js";
@@ -15,6 +16,7 @@ export function Toggles() {
 }
 
 export default function Settings({ go, onLang }) {
+  const [, tick] = useState(0);
   return (
     <div className="screen">
       <TopBar title={t("Sozlamalar")} onBack={() => go("home")} />
@@ -22,6 +24,11 @@ export default function Settings({ go, onLang }) {
         <Toggles />
         <div className="panel langrow"><span>🌐 {t("Til")}</span>
           <div className="langs">{LANGS.map(([k, name]) => <button key={k} className={getLang() === k ? "on" : ""} onClick={() => onLang(k)}>{name}</button>)}</div>
+        </div>
+        <div className="panel langrow"><span>🎨 {t("Rang")}</span>
+          <div className="palrow">
+            {PALETTES.map(([k, name, grad]) => <button key={k} title={t(name)} className={getPalette() === k ? "on" : ""} style={{ background: grad }} onClick={() => { setPalette(k); tick((n) => n + 1); }} aria-label={t(name)} />)}
+          </div>
         </div>
         <div className="panel row"><span>ℹ️ {t("Versiya")}</span><b>1.0</b></div>
       </div>

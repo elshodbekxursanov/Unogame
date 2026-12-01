@@ -69,7 +69,7 @@ export const FRAMES = {
 
 // ---------- fon ----------
 export const BGS = {
-  bg_purple: "radial-gradient(ellipse at 50% -10%, #3a3f9a 0%, transparent 55%), linear-gradient(180deg,#0f1233,#161a44 60%,#0c0f2b)",
+  bg_purple: "linear-gradient(160deg,#2f9bff,#5a6dff 55%,#9a5cff)",
   bg_night: "radial-gradient(ellipse at 50% -8%, #1f3a7a 0%, transparent 55%), linear-gradient(#0a1330,#04060f)",
   bg_sun: "radial-gradient(ellipse at 50% -8%, #d9692a 0%, transparent 55%), linear-gradient(#4a1a3e,#1a0820)",
   bg_ocean: "radial-gradient(ellipse at 50% -8%, #1b8ab5 0%, transparent 55%), linear-gradient(#0a2f4a,#04141f)",
@@ -192,11 +192,19 @@ export function applyTheme(equip) {
   s.setProperty("--felt-bg", t.felt); s.setProperty("--rim-bg", t.rim);
   s.setProperty("--rim-glow", t.glow); s.setProperty("--mark", t.mark);
   lastEquip = equip;
-  s.setProperty("--bg-img", bgFor(equip?.bg));
+  if (!equip?.bg || equip.bg === "bg_purple") s.removeProperty("--bg-img"); else s.setProperty("--bg-img", bgFor(equip.bg));   // standart fon palitradan keladi
   root.dataset.bg = equip?.bg || "bg_purple";
   root.dataset.anim = t.anim ? "1" : "";
   theme.back = equip?.back || "back_classic";
   theme.skin = equip?.skin || "skin_classic";
   theme.btn = equip?.btn || "btn_default";
   theme.win = equip?.win || "win_default";
+}
+
+// rang palitrasi (Sozlamalar → Rang)
+export const PALETTES = [["sky", "Osmon", "linear-gradient(135deg,#2f9bff,#9a5cff)"], ["mint", "Yalpiz", "linear-gradient(135deg,#17c9a0,#3b82f6)"], ["sunset", "Quyosh botishi", "linear-gradient(135deg,#ff9a5c,#a45cff)"], ["ocean", "Okean", "linear-gradient(135deg,#19b8d8,#4a4de0)"], ["violet", "Binafsha", "linear-gradient(135deg,#7a62ff,#ff6fb5)"]];
+export const getPalette = () => { try { const p = localStorage.getItem("kj-pal"); return PALETTES.some((x) => x[0] === p) ? p : "sky"; } catch { return "sky"; } };
+export function setPalette(p) {
+  try { localStorage.setItem("kj-pal", p); } catch { /* xotira yopiq */ }
+  document.documentElement.dataset.pal = p;
 }
