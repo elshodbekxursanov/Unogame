@@ -441,3 +441,4 @@ html[data-bg="bg_holo"] body::before { content:""; position:fixed; inset:0; poin
 .tpbox small { color:rgba(255,255,255,.75); }
 .cardnum { display:flex; flex-direction:column; align-items:center; gap:2px; padding:10px; border:1px dashed #ffd84a; border-radius:12px; background:rgba(0,0,0,.3); font-size:22px; font-weight:900; letter-spacing:1.5px; color:#fff; }
 .cardnum small { font-size:11px; letter-spacing:0; font-weight:600; color:#ffd84a; }
+.shop-tabs { scrollbar-width:none; } .shop-tabs::-webkit-scrollbar { display:none; }
