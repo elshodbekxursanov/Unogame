@@ -72,9 +72,6 @@ input:focus { border-color:var(--acc); box-shadow:0 0 0 4px rgba(123,139,255,.18
 .vipcard { border-color:var(--acc) !important; background:rgba(255,255,255,.2); }
 .seasonbox { border-color:var(--acc) !important; background:rgba(255,255,255,.2); }
 .invbtn.upl, .packrow .sm { background:linear-gradient(135deg,var(--mint),#12b886); color:#04261c; }
-.palrow { display:flex; gap:10px; }
-.palrow button { flex:1; height:44px; border-radius:14px; border:2px solid transparent; background:var(--sw); position:relative; }
-.palrow button.on { border-color:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.18); }
 .shopitem .rar { color:#fff; background:var(--rc); padding:1px 9px; border-radius:9px; top:7px; left:8px; text-shadow:0 1px 2px rgba(0,0,0,.35); }
 .shopitem .pbtn:disabled { opacity:.6; }
 .langs button, .tabs button, .shop-tabs button { color:#fff; }

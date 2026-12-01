@@ -524,3 +524,8 @@ label.invbtn { display:block; text-align:center; cursor:pointer; }
 .prizes { display:flex; justify-content:space-between; font-weight:900; font-size:15px; }
 .tabs { display:flex; gap:6px; margin:0 0 8px; } .tabs button { flex:1; }
 
+
+/* rang tanlash (hamma dizaynda ko'rinadi) */
+.palrow { display:flex; gap:10px; }
+.palrow button { flex:1; height:44px; border-radius:14px; border:2px solid transparent;  position:relative; }
+.palrow button.on { border-color:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.18); }

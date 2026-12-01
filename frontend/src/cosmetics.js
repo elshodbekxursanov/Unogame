@@ -202,9 +202,11 @@ export function applyTheme(equip) {
 }
 
 // rang palitrasi (Sozlamalar → Rang)
-export const PALETTES = [["sky", "Osmon", "linear-gradient(135deg,#2f9bff,#9a5cff)"], ["mint", "Yalpiz", "linear-gradient(135deg,#17c9a0,#3b82f6)"], ["sunset", "Quyosh botishi", "linear-gradient(135deg,#ff9a5c,#a45cff)"], ["ocean", "Okean", "linear-gradient(135deg,#19b8d8,#4a4de0)"], ["violet", "Binafsha", "linear-gradient(135deg,#7a62ff,#ff6fb5)"]];
+export const PALETTES = [["classic", "Klassik", "linear-gradient(135deg,#5a2aa8,#0d0420)"], ["sky", "Osmon", "linear-gradient(135deg,#2f9bff,#9a5cff)"], ["mint", "Yalpiz", "linear-gradient(135deg,#17c9a0,#3b82f6)"], ["sunset", "Quyosh botishi", "linear-gradient(135deg,#ff9a5c,#a45cff)"], ["ocean", "Okean", "linear-gradient(135deg,#19b8d8,#4a4de0)"], ["violet", "Binafsha", "linear-gradient(135deg,#7a62ff,#ff6fb5)"]];
 export const getPalette = () => { try { const p = localStorage.getItem("kj-pal"); return PALETTES.some((x) => x[0] === p) ? p : "sky"; } catch { return "sky"; } };
 export function setPalette(p) {
   try { localStorage.setItem("kj-pal", p); } catch { /* xotira yopiq */ }
   document.documentElement.dataset.pal = p;
+  const link = document.getElementById("theme-css");
+  if (link) link.disabled = p === "classic";      // "Klassik" = birinchi (asl) dizayn
 }
