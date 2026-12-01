@@ -1,7 +1,7 @@
 // Do'kon bezaklarining ko'rinishi (id'lar backend/uno/shop.py bilan bir xil)
 
 // ---------- joriy tanlov (karta chizish uchun) ----------
-export const theme = { back: "back_classic", skin: "skin_classic" };
+export const theme = { back: "back_classic", skin: "skin_classic", btn: "btn_default", win: "win_default" };
 
 // ---------- stol ----------
 const plain = (f, r, glow) => ({
@@ -127,6 +127,34 @@ export function frameCss(id, size) {
   };
 }
 
+// ---------- karta tashlash effekti ----------
+const R6 = ["#ff5252", "#ffd54f", "#69f0ae", "#40c4ff", "#b388ff", "#ff7eb6"];
+export const FX = {
+  fx_none: null,
+  fx_spark: { glyphs: ["✦", "✧"], colors: ["#ffe27a", "#fff3b0"], count: 10, ring: "#ffd84a", size: 16 },
+  fx_confetti: { glyphs: ["■", "▲", "●"], colors: R6, count: 18, size: 12 },
+  fx_hearts: { glyphs: ["💗", "💖", "💕"], colors: ["#fff"], count: 8, ring: "#ff4d94", size: 16 },
+  fx_fire: { glyphs: ["🔥"], colors: ["#fff"], count: 7, ring: "#ff7a00", size: 20 },
+  fx_ice: { glyphs: ["❄️", "✦"], colors: ["#bff3ff", "#fff"], count: 10, ring: "#9fe8ff", size: 16 },
+  fx_lightning: { glyphs: ["⚡"], colors: ["#fff"], count: 6, ring: "#fff36b", size: 22, flash: true },
+  fx_galaxy: { glyphs: ["✦", "★", "✧"], colors: ["#b06bff", "#ff4fd8", "#5ad6ff"], count: 14, ring: "#b06bff", size: 16 },
+  fx_holo: { glyphs: ["★", "✦", "●"], colors: R6, count: 20, ring: "#7df9ff", size: 16, hue: true },
+};
+
+// ---------- g'alaba effekti ----------
+export const WINFX = {
+  win_default: null,
+  win_confetti: { mode: "fall", glyphs: ["■", "▲", "●"], colors: R6, count: 46, size: 12 },
+  win_hearts: { mode: "rise", glyphs: ["💗", "💖", "💕"], colors: ["#fff"], count: 24, size: 22 },
+  win_gold: { mode: "fall", glyphs: ["🪙"], colors: ["#fff"], count: 30, size: 22 },
+  win_fireworks: { mode: "burst", glyphs: ["✦", "●", "✧"], colors: ["#ffe27a", "#ff7eb6", "#7df9ff", "#69f0ae"] },
+  win_lightning: { mode: "flash", glyphs: ["⚡"], colors: ["#fff36b"], count: 9, size: 34 },
+  win_holo: { mode: "fall", glyphs: ["★", "✦", "●"], colors: R6, count: 48, size: 16, hue: true },
+};
+
+export const nameCls = (id) => (id && id !== "name_default" ? `nm ${id}` : "");
+export const BTN_IDS = ["btn_default", "btn_neon", "btn_ice", "btn_gold", "btn_fire", "btn_holo"];
+
 // ---------- mavzuni qo'llash ----------
 export function applyTheme(equip) {
   const root = document.documentElement, s = root.style;
@@ -138,4 +166,6 @@ export function applyTheme(equip) {
   root.dataset.anim = t.anim ? "1" : "";
   theme.back = equip?.back || "back_classic";
   theme.skin = equip?.skin || "skin_classic";
+  theme.btn = equip?.btn || "btn_default";
+  theme.win = equip?.win || "win_default";
 }

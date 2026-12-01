@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { TITLES } from "./cosmetics.js";
+import { TITLES, FX, WINFX, nameCls, theme } from "./cosmetics.js";
+import { PlayFx, WinFx } from "./Fx.jsx";
 import Card from "./Card.jsx";
 import { Avatar } from "./ui.jsx";
 import { Toggles } from "./Settings.jsx";
@@ -42,6 +43,19 @@ export default function Game({ state, send, emojis = [] }) {
   const prevN = useRef(g.discard_n);
   const [bubbles, setBubbles] = useState({});    // o'yinchi -> {e, k}: tepasida ko'rinadigan emoji-reaksiya
   const [emBar, setEmBar] = useState(false);
+  const [fxShow, setFxShow] = useState(null);     // oxirgi tashlangan karta effekti
+  const prevFx = useRef(g.discard_n);
+  useEffect(() => {
+    if (g.discard_n === prevFx.current) return;
+    prevFx.current = g.discard_n;
+    if (g.last?.a !== "play") return;
+    const cfg = FX[state.players.find((p) => p.id === g.last.p)?.fx];
+    if (!cfg) return;
+    const key = Date.now();
+    setFxShow({ cfg, key });
+    const t = setTimeout(() => setFxShow((f) => (f?.key === key ? null : f)), 1300);
+    return () => clearTimeout(t);
+  }, [g.discard_n]); // eslint-disable-line
   useEffect(() => {
     const on = (ev) => {
       const { from, e } = ev.detail;
@@ -156,13 +170,13 @@ export default function Game({ state, send, emojis = [] }) {
                   })}
                 </div>
               )}
-              <div className={`avwrap ${active ? "active" : ""} ${p.id === state.host ? "host" : ""}`}
+              <div className={`avwrap ${active ? `active ${p.aura || ""}` : ""} ${p.id === state.host ? "host" : ""}`}
                    style={active ? { background: `conic-gradient(#ffd54f ${pct}%, rgba(255,255,255,.22) 0)` } : undefined}>
                 <Avatar p={p} size={50} />
                 <span className="badge">{cnt}</span>
                 {cnt === 1 && <span className="unotag">{BRAND.call}</span>}
               </div>
-              <div className="pname">{p.title && p.title !== "title_new" && TITLES[p.title] && <span className="ti">{TITLES[p.title].icon}</span>}{isMe ? "Siz" : `${p.bot ? "🤖 " : ""}${p.name}`}</div>
+              <div className="pname">{p.title && p.title !== "title_new" && TITLES[p.title] && <span className="ti">{TITLES[p.title].icon}</span>}<span className={nameCls(p.nfx)}>{isMe ? "Siz" : `${p.bot ? "🤖 " : ""}${p.name}`}</span></div>
             </div>
           );
         })}
@@ -189,6 +203,7 @@ export default function Game({ state, send, emojis = [] }) {
                 </div>
               );
             })}
+            {fxShow && <PlayFx key={fxShow.key} cfg={fxShow.cfg} />}
             <div className={`colordot c-${g.color}`} title={COLOR_NAMES[g.color]} />
           </div>
         </div>
@@ -213,7 +228,7 @@ export default function Game({ state, send, emojis = [] }) {
         </>
       )}
 
-      <button className={`calluno ${uno || lastOne ? "on" : ""} ${lastOne ? "pulse" : ""}`} onClick={onUno}><small>{BRAND.callHint}</small>{BRAND.call}</button>
+      <button className={`calluno bs-${theme.btn} ${uno || lastOne ? "on" : ""} ${lastOne ? "pulse" : ""}`} onClick={onUno}><small>{BRAND.callHint}</small>{BRAND.call}</button>
 
       <div className="hand">
         {handShown.map(([c, i]) => {
@@ -231,6 +246,7 @@ export default function Game({ state, send, emojis = [] }) {
 
       {g.winner && (
         <div className="modal winmodal">
+          {iWon && WINFX[theme.win] && <WinFx cfg={WINFX[theme.win]} />}
           <div className="win">
             <div className="crown">👑</div>
             <div className={`ribbon ${iWon ? "" : "lost"}`}>{iWon ? "SIZ YUTDINGIZ!" : `${nameOf(g.winner).toUpperCase()} YUTDI!`}</div>

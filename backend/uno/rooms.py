@@ -46,7 +46,7 @@ class Room:
             "solo": self.solo,
             "canBots": pid == self.host and self.game is None and not self.quick,
             "players": [{"id": p, "name": self.names[p], "photo": self.photos.get(p), "bot": p in self.bots,
-                         "frame": self.deco.get(p, {}).get("frame"), "title": self.deco.get(p, {}).get("title")} for p in self.order],
+                         **{k: self.deco.get(p, {}).get(k) for k in ("frame", "title", "nfx", "aura", "fx")}} for p in self.order],
             "started": self.game is not None,
         }
         if self.game:

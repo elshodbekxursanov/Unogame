@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Avatar, TopBar } from "./ui.jsx";
 import Card from "./Card.jsx";
-import { BGS, SKINS, TABLES, TITLES, titleStyle } from "./cosmetics.js";
+import { BGS, FX, TABLES, TITLES, WINFX, nameCls, titleStyle } from "./cosmetics.js";
+import { PlayFx, WinFx } from "./Fx.jsx";
 
 // narxga qarab noyoblik darajasi
 const RARITY = [
@@ -16,6 +17,11 @@ function Preview({ it, me }) {
   if (it.cat === "table") { const t = TABLES[it.id]; return <div className="tablepv" style={{ background: t.felt, boxShadow: `0 0 0 5px rgba(255,255,255,.12), 0 0 18px ${t.glow}`, border: "5px solid transparent", backgroundClip: "padding-box" }}><i style={{ background: t.rim }} /></div>; }
   if (it.cat === "frame") return <Avatar p={{ ...me, frame: it.id, photo: null }} size={54} />;
   if (it.cat === "title") return <span className={`tbadge big ${TITLES[it.id]?.shine ? "shine" : ""}`} style={titleStyle(it.id)}>{TITLES[it.id]?.icon} {it.name}</span>;
+  if (it.cat === "fx") return FX[it.id] ? <div className="fxpv"><Card back small className="pvcard" /><PlayFx loop cfg={FX[it.id]} /></div> : <span className="hint">Effektsiz</span>;
+  if (it.cat === "win") return WINFX[it.id] ? <div className="winpv"><WinFx small cfg={WINFX[it.id]} /></div> : <span style={{ fontSize: 40 }}>👑</span>;
+  if (it.cat === "name") return <b className={nameCls(it.id)} style={{ fontSize: 18 }}>{me?.name || "Siz"}</b>;
+  if (it.cat === "aura") return <div className={`avwrap active ${it.id}`}><Avatar p={{ ...me, photo: null, frame: null, equip: null }} size={50} /></div>;
+  if (it.cat === "btn") return <button className={`calluno pvbtn bs-${it.id}`} tabIndex={-1}><small>BOSING</small>OXIRGI!</button>;
   if (it.cat === "emoji") return <div className="emojipv">{it.emojis.join(" ")}</div>;
   return <div className="bgpv" data-bgp={it.id} style={{ background: BGS[it.id] }} />;
 }

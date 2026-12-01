@@ -1,5 +1,6 @@
 import { Avatar, BOT, TitleBadge, TopBar, XpBar, shareLink } from "./ui.jsx";
 import { BRAND } from "./brand.js";
+import { nameCls } from "./cosmetics.js";
 
 export default function Profile({ profile: p, go }) {
   return (
@@ -7,7 +8,7 @@ export default function Profile({ profile: p, go }) {
       <TopBar title="Profil" onBack={() => go("home")} right={<button className="iconbtn" onClick={() => go("settings")} aria-label="Sozlamalar">⚙️</button>} />
       <div className="pcenter">
         <Avatar p={p} size={104} className="bigav" />
-        <h3>{p?.name}</h3>
+        <h3><span className={nameCls(p?.equip?.name)}>{p?.name}</span></h3>
         <TitleBadge id={p?.equip?.title} />
         <div className="lvl"><span>Lv.{p?.level ?? 1}</span><XpBar profile={p} /><small>{p?.xp_in ?? 0} / {p?.xp_need ?? 1000}</small></div>
       </div>

@@ -10,6 +10,11 @@ CATS = {
     "title": "Unvon",
     "emoji": "Reaksiyalar",
     "bg": "Fon",
+    "fx": "Karta effekti",
+    "win": "G'alaba effekti",
+    "name": "Ism uslubi",
+    "aura": "Yurish nuri",
+    "btn": "OXIRGI tugmasi",
 }
 
 # (id, kategoriya, nomi, narxi, belgi/qo'shimcha)
@@ -99,6 +104,47 @@ _ITEMS = [
     ("bg_neon", "bg", "Neon shahar", 1200, "🌃"),
     ("bg_galaxy", "bg", "Yulduzlar", 1400, "🌌"),
     ("bg_holo", "bg", "Golografik", 6000, "🪩"),
+
+    ("fx_none", "fx", "Effektsiz", 0, "⚪"),
+    ("fx_spark", "fx", "Uchqun", 400, "✨"),
+    ("fx_confetti", "fx", "Konfetti", 600, "🎊"),
+    ("fx_hearts", "fx", "Yuraklar", 700, "💖"),
+    ("fx_fire", "fx", "Olov", 900, "🔥"),
+    ("fx_ice", "fx", "Qor", 900, "❄️"),
+    ("fx_lightning", "fx", "Chaqmoq", 1500, "⚡"),
+    ("fx_galaxy", "fx", "Galaktika", 2500, "🌌"),
+    ("fx_holo", "fx", "Golografik", 6000, "🪩"),
+
+    ("win_default", "win", "Oddiy", 0, "👑"),
+    ("win_confetti", "win", "Konfetti yomg'iri", 500, "🎊"),
+    ("win_hearts", "win", "Yuraklar", 700, "💗"),
+    ("win_gold", "win", "Oltin yomg'ir", 1000, "🪙"),
+    ("win_fireworks", "win", "Salyut", 1500, "🎆"),
+    ("win_lightning", "win", "Chaqmoq bo'roni", 2500, "⚡"),
+    ("win_holo", "win", "Golografik", 6000, "🪩"),
+
+    ("name_default", "name", "Oddiy", 0, "🔤"),
+    ("name_gold", "name", "Oltin", 400, "🥇"),
+    ("name_fire", "name", "Olovli", 700, "🔥"),
+    ("name_ice", "name", "Muzli", 700, "❄️"),
+    ("name_neon", "name", "Neon", 1200, "💡"),
+    ("name_rainbow", "name", "Kamalak", 2000, "🌈"),
+    ("name_holo", "name", "Golografik", 5000, "🪩"),
+
+    ("aura_default", "aura", "Oddiy", 0, "🟡"),
+    ("aura_fire", "aura", "Olov", 600, "🔥"),
+    ("aura_nature", "aura", "Tabiat", 700, "🍃"),
+    ("aura_love", "aura", "Sevgi", 900, "💞"),
+    ("aura_electric", "aura", "Elektr", 1200, "⚡"),
+    ("aura_rainbow", "aura", "Kamalak", 1800, "🌈"),
+    ("aura_void", "aura", "Bo'shliq", 3000, "🕳️"),
+
+    ("btn_default", "btn", "Oddiy", 0, "🔴"),
+    ("btn_neon", "btn", "Neon", 700, "💜"),
+    ("btn_ice", "btn", "Muz", 900, "🧊"),
+    ("btn_gold", "btn", "Oltin", 1000, "🥇"),
+    ("btn_fire", "btn", "Olov", 1200, "🔥"),
+    ("btn_holo", "btn", "Golografik", 4000, "🪩"),
 ]
 
 ITEMS = [

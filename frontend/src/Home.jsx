@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Avatar, Logo, Online, XpBar } from "./ui.jsx";
+import { nameCls } from "./cosmetics.js";
 
 const NAV = [
   ["rooms", "🚪", "Xonalar"], ["rank", "🏆", "Reyting"], ["shop", "🛍", "Do'kon"], ["profile", "👤", "Profil"], ["settings", "⚙️", "Sozlamalar"],
@@ -21,7 +22,7 @@ export default function Home({ profile, stats, go, send, demo }) {
         <button className="me" onClick={() => go("profile")}>
           <Avatar p={profile} size={46} />
           <div className="meinfo">
-            <b>{profile?.name}</b>
+            <b><span className={nameCls(profile?.equip?.name)}>{profile?.name}</span></b>
             <small>Lv.{profile?.level ?? 1}</small>
             <XpBar profile={profile} />
           </div>

@@ -228,7 +228,7 @@ class Store:
         if not row:
             return {}
         _, eq = self._owned_equip(row)
-        return {"frame": eq["frame"], "title": eq["title"]}
+        return {"frame": eq["frame"], "title": eq["title"], "nfx": eq["name"], "aura": eq["aura"], "fx": eq["fx"]}
 
     def profile(self, pid: str) -> dict:
         with self.lock:
@@ -291,7 +291,7 @@ class Store:
             d = dict(r)
             _, eq = self._owned_equip(r)
             d.pop("owned"); d.pop("equip")
-            d["frame"], d["title"] = eq["frame"], eq["title"]
+            d["frame"], d["title"], d["nfx"] = eq["frame"], eq["title"], eq["name"]
             out.append(d)
         return out
 
