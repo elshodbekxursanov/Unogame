@@ -377,18 +377,21 @@ async def ws_endpoint(ws: WebSocket):
                                         "card": {"number": card, "owner": store.get_setting("pay_owner") or ""} if card else None})
                     continue
                 elif t == "withdraw_info":
-                    await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid),
-                                        "profile": store.profile(pid)})
+                    prof = store.profile(pid)
+                    await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid), "profile": prof,
+                                        "exempt": bool(prof.get("wd_free")) or (pid.isdigit() and int(pid) in ADMIN_IDS)})
                     continue
                 elif t == "withdraw":
                     try:
-                        w = store.request_withdrawal(pid, int(msg.get("coins", 0)), str(msg.get("details", "")))
+                        w = store.request_withdrawal(pid, int(msg.get("coins", 0)), str(msg.get("details", "")),
+                                                     exempt=pid.isdigit() and int(pid) in ADMIN_IDS)
                     except (ValueError, TypeError) as e:
                         await ws.send_json({"type": "error", "message": str(e) if isinstance(e, ValueError) else "Noto'g'ri miqdor"})
                         continue
                     asyncio.create_task(notify_admins_withdrawal(w, user["name"]))
-                    await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid),
-                                        "profile": store.profile(pid), "created": True})
+                    prof = store.profile(pid)
+                    await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid), "profile": prof,
+                                        "exempt": bool(prof.get("wd_free")) or (pid.isdigit() and int(pid) in ADMIN_IDS), "created": True})
                     continue
                 elif t == "daily":
                     try:

@@ -56,7 +56,7 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
-            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("lang", "TEXT NOT NULL DEFAULT ''"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
+            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("wd_free", "INTEGER NOT NULL DEFAULT 0"), ("lang", "TEXT NOT NULL DEFAULT ''"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
                 if col not in cols:
                     self.db.execute(f"ALTER TABLE players ADD COLUMN {col} {typ}")
             for col in ("bot_games", "bot_wins"):
@@ -253,13 +253,21 @@ class Store:
         return {"rate": WITHDRAW_RATE, "min_coins": WITHDRAW_MIN_COINS, "min_refs": WITHDRAW_MIN_REFS,
                 "min_som": self.withdraw_som(WITHDRAW_MIN_COINS)}
 
-    def request_withdrawal(self, pid: str, coins: int, details: str, now: int | None = None) -> dict:
+    def set_wd_free(self, pid: str, on: bool) -> None:
+        """Admin: shu odam do'st taklif qilmasdan ham pul yecha oladi."""
+        with self.lock:
+            cur = self.db.execute("UPDATE players SET wd_free=? WHERE id=?", (1 if on else 0, pid))
+            if cur.rowcount == 0:
+                raise ValueError("profil topilmadi")
+            self.db.commit()
+
+    def request_withdrawal(self, pid: str, coins: int, details: str, now: int | None = None, exempt: bool = False) -> dict:
         details = " ".join(str(details).split())[:60]
         if len(details) < 8:
             raise ValueError("karta raqami yoki telefonni to'liq yozing")
         if coins < WITHDRAW_MIN_COINS:
             raise ValueError(f"eng kam miqdor: {WITHDRAW_MIN_COINS:,} tanga")
-        if self.referrals(pid) < WITHDRAW_MIN_REFS:
+        if not exempt and not self.profile(pid).get("wd_free") and self.referrals(pid) < WITHDRAW_MIN_REFS:
             raise ValueError(f"yechish uchun {WITHDRAW_MIN_REFS} ta do'st taklif qilishingiz kerak")
         with self.lock:
             row = self.db.execute("SELECT coins, locked FROM players WHERE id=?", (pid,)).fetchone()

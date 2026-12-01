@@ -202,6 +202,7 @@ const TABLE = [
   ["Xabar juda katta", "Сообщение слишком большое", "Message too large"], ["Noto'g'ri so'rov", "Неверный запрос", "Invalid request"], ["Noto'g'ri miqdor", "Неверная сумма", "Invalid amount"],
   ["Kartaga o'tkazing:", "Переведите на карту:", "Transfer to the card:"],
   ["Chekni yuborganda ID raqamingizni ham yozing (yuqorida).", "При отправке чека напишите и свой ID (выше).", "When you send the receipt, also write your ID (above)."],
+  ["Siz uchun do'st taklif qilish shart emas.", "Вам не нужно приглашать друзей.", "You don't need to invite friends."],
   ["Nusxalash", "Копировать", "Copy"],
   ["Nusxalandi ✓", "Скопировано ✓", "Copied ✓"],
   ["To'lovdan keyin chek rasmini botga yuboring: admin tekshirib, tangani qo'shadi ({n} 🪙).", "После оплаты отправьте фото чека боту: администратор проверит и зачислит монеты ({n} 🪙).", "After paying, send a photo of the receipt to the bot: the admin will check it and add the coins ({n} 🪙)."],

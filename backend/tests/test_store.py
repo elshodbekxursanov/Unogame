@@ -328,3 +328,16 @@ def test_topup_card_flow():
     t2 = s.create_topup("1", "p30"); s.decide_topup(t2["id"], ok=False)
     assert s.profile("1")["coins"] == shop.PACKS["p15"]["coins"]    # rad etilsa o'zgarmaydi
     s.grant_coins("1", 100); assert s.profile("1")["coins"] == shop.PACKS["p15"]["coins"] + 100
+
+
+def test_withdraw_exempt_from_referrals():
+    import pytest
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    s.touch("1", "Ali"); s.db.execute("UPDATE players SET coins=? WHERE id='1'", (sm.WITHDRAW_MIN_COINS,)); s.db.commit()
+    with pytest.raises(ValueError):
+        s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")   # do'st kerak
+    s.set_wd_free("1", True)
+    assert s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")["status"] == "pending"   # ruxsat berilgan
+    s.touch("2", "Vali"); s.db.execute("UPDATE players SET coins=? WHERE id='2'", (sm.WITHDRAW_MIN_COINS,)); s.db.commit()
+    assert s.request_withdrawal("2", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012", exempt=True)["som"] > 0   # admin

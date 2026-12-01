@@ -17,7 +17,7 @@ export default function Withdraw({ data, send, go, profile }) {
   const n = Number(coins) || 0;
   const som = cfg ? Math.floor((n * cfg.rate) / 1000) : 0;
   const pending = data?.items?.some((w) => w.status === "pending");
-  const okRefs = cfg ? refs >= cfg.min_refs : false;
+  const okRefs = cfg ? data?.exempt || refs >= cfg.min_refs : false;
   const can = cfg && okRefs && !pending && n >= cfg.min_coins && n <= free && details.trim().length >= 8;
   return (
     <div className="screen">
@@ -28,7 +28,8 @@ export default function Withdraw({ data, send, go, profile }) {
           <small>{t("Yechish mumkin:")} <b>{free.toLocaleString()}</b>{(p?.locked ?? 0) > 0 && ` · ${t("sotib olingan")} ${Math.min(p.locked, p.coins).toLocaleString()} 🔒 (${t("faqat do'konda")})`}</small>
           {cfg && <small>{t("1000 tanga = {a} so'm · eng kami {b} tanga ({c} so'm)", { a: cfg.rate, b: cfg.min_coins.toLocaleString(), c: cfg.min_som.toLocaleString() })}</small>}
         </div>
-        {cfg && (
+        {cfg && data?.exempt && <div className="panel wdbox"><b>✅ {t("Siz uchun do'st taklif qilish shart emas.")}</b></div>}
+        {cfg && !data?.exempt && (
           <div className="panel wdbox">
             <b>{t("Shart: {n} ta do'st taklif qiling", { n: cfg.min_refs })}</b>
             <div className="xp"><i style={{ width: `${Math.min(100, (refs / cfg.min_refs) * 100)}%` }} /></div>

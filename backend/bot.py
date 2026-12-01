@@ -190,6 +190,24 @@ async def set_card(msg: Message, command: CommandObject, store=None, admins=None
     await msg.answer(f"✅ Karta saqlandi: <code>{num}</code> {owner.strip()}\nEndi ilovada «Tanga olish» da «Kartaga o'tkazish» tugmasi chiqadi.", parse_mode="HTML")
 
 
+@dp.message(Command("ruxsat", "ruxsat_ochir"))
+async def wd_allow(msg: Message, command: CommandObject, store=None, admins=None):
+    """Admin: odamga do'st taklif qilmasdan pul yechishga ruxsat. /ruxsat ID, bekor qilish: /ruxsat_ochir ID"""
+    if not await admin_only(msg, admins):
+        return
+    arg = (command.args or "").strip()
+    if not arg.isdigit():
+        await msg.answer("Foydalanish: <code>/ruxsat ID</code> (bekor qilish: <code>/ruxsat_ochir ID</code>). Adminlar uchun shart avtomatik olib tashlangan.", parse_mode="HTML")
+        return
+    on = command.command == "ruxsat"
+    try:
+        store.set_wd_free(arg, on)
+    except ValueError as e:
+        await msg.answer(f"Xato: {e} (odam ilovani kamida bir marta ochgan bo'lishi kerak)")
+        return
+    await msg.answer(f"✅ {arg}: do'st taklif qilmasdan pul yechish {'ruxsat etildi' if on else 'bekor qilindi'}.")
+
+
 @dp.message(Command("tanga_ber"))
 async def grant(msg: Message, command: CommandObject, store=None, admins=None):
     """Admin: qo'lda tanga berish. /tanga_ber ID SON"""
@@ -340,6 +358,7 @@ ADMIN_HELP = (
     "/yechish: kutilayotgan pul yechish so'rovlari\n"
     "/karta <code>8600… Ism</code>: tanga sotib olish uchun karta (chek shu kartaga)\n"
     "/tanga_ber <code>ID SON</code>: qo'lda tanga berish\n"
+    "/ruxsat <code>ID</code>: do'st taklif qilmasdan pul yechishga ruxsat (/ruxsat_ochir ID: bekor qilish)\n"
     "/statistika (yoki /stat): statistika — /start bosganlar, onlayn, manbalar\n"
     "/admin: shu panel\n\n"
     "Muhim: bot kanalda <b>administrator</b> bo'lishi shart. Kanal ID'sini bilish uchun kanaldan biror postni shu botga yo'llang (forward)."
