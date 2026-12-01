@@ -1,6 +1,7 @@
 import os
 
 os.environ["WEBAPP_URL"] = "https://uno.example.com/"
+from uno.store import WELCOME_COINS
 import bot  # noqa: E402
 
 
@@ -291,7 +292,7 @@ def test_start_with_referral_shows_bonus_and_remembers_referrer():
     st = Store(":memory:")
     m = FakeMsg(77)
     asyncio.run(bot.start(m, cmd("start", "ref_555"), subs=None, store=st))
-    assert "bonus" in last(m) and "100" in last(m)
+    assert "bonus" in last(m) and str(WELCOME_COINS) in last(m)
     assert st.attribute("77", referrer="999") is False     # allaqachon yozilgan: birinchisi qoladi
 
 

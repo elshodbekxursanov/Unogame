@@ -11,10 +11,13 @@ LEVEL_XP = 1000
 WIN_COINS, PLAY_COINS = 100, 20
 WIN_XP, PLAY_XP = 120, 40
 # Botlarga qarshi o'yin reytingni buzmasligi uchun: kamroq mukofot va alohida hisob
-BOT_WIN_COINS, BOT_PLAY_COINS = 40, 10
+BOT_WIN_COINS, BOT_PLAY_COINS = 60, 15
 BOT_WIN_XP, BOT_PLAY_XP = 60, 20
 # Do'st taklifi: taklif qilingan odam birinchi o'yinini tugatgach, ikkalasi tanga oladi
-REF_COINS, WELCOME_COINS, REF_CAP = 200, 100, 50
+REF_COINS, WELCOME_COINS, REF_CAP = 500, 200, 50
+# Kunlik bonus: ketma-ket kirgan sari ko'payadi (7 kunlik davr), kun O'zbekiston vaqti bilan (UTC+5)
+DAILY = [50, 60, 70, 80, 90, 100, 200]
+TZ_SHIFT = 5 * 3600
 
 
 class Store:
@@ -41,7 +44,7 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
-            for col, typ in (("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
+            for col, typ in (("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
                 if col not in cols:
                     self.db.execute(f"ALTER TABLE players ADD COLUMN {col} {typ}")
             for col in ("bot_games", "bot_wins"):
@@ -155,6 +158,33 @@ class Store:
             )
             self.db.commit()
 
+    # --- kunlik bonus ---
+    @staticmethod
+    def _day(now: int | None = None) -> int:
+        return (int(now if now is not None else time.time()) + TZ_SHIFT) // 86400
+
+    def daily_info(self, row, now: int | None = None) -> dict:
+        today = self._day(now)
+        last, streak = row["daily_day"], row["daily_streak"]
+        ready = last != today
+        cur = streak if last == today - 1 or last == today else 0      # uzilgan bo'lsa, qaytadan
+        nxt = cur + 1 if ready else cur
+        return {"ready": ready, "streak": cur, "next": DAILY[(max(nxt, 1) - 1) % len(DAILY)] if ready else 0}
+
+    def claim_daily(self, pid: str, now: int | None = None) -> dict:
+        today = self._day(now)
+        with self.lock:
+            row = self.db.execute("SELECT * FROM players WHERE id=?", (pid,)).fetchone()
+            if not row:
+                raise ValueError("profil topilmadi")
+            if row["daily_day"] == today:
+                raise ValueError("bugungi bonus olingan")
+            streak = row["daily_streak"] + 1 if row["daily_day"] == today - 1 else 1
+            coins = DAILY[(streak - 1) % len(DAILY)]
+            self.db.execute("UPDATE players SET coins=coins+?, daily_day=?, daily_streak=? WHERE id=?", (coins, today, streak, pid))
+            self.db.commit()
+        return {"coins": coins, "streak": streak}
+
     # --- do'kon ---
     def _owned_equip(self, row) -> tuple[set, dict]:
         owned = set(filter(None, (row["owned"] or "").split(","))) | shop.FREE
@@ -240,6 +270,7 @@ class Store:
         owned, equip = self._owned_equip(p)
         p["owned"], p["equip"] = sorted(owned), equip
         p["emojis"] = [e for it in shop.ITEMS if it["cat"] == "emoji" and it["id"] in owned for e in it["emojis"]]
+        p["daily"] = self.daily_info(p)
         p["referrals"] = self.referrals(pid)
         p["level"] = 1 + p["xp"] // LEVEL_XP
         p["xp_in"] = p["xp"] % LEVEL_XP

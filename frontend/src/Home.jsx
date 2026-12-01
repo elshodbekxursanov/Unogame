@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Avatar, Logo, Online, XpBar } from "./ui.jsx";
 import { nameCls } from "./cosmetics.js";
 
@@ -15,6 +15,13 @@ export default function Home({ profile, stats, go, send, demo }) {
     const t = setInterval(() => send({ type: "stats" }), 10000);
     return () => clearInterval(t);
   }, []); // eslint-disable-line
+  const [got, setGot] = useState(null);   // olingan kunlik bonus
+  useEffect(() => {
+    const on = (e) => { setGot(e.detail); setTimeout(() => setGot(null), 3200); };
+    window.addEventListener("kj-daily", on);
+    return () => window.removeEventListener("kj-daily", on);
+  }, []);
+  const daily = profile?.daily;
   const nav = [...NAV, ...(profile?.admin ? [["admin", "📊", "Statistika"]] : [])].filter(([k]) => (k !== "rank" || !demo) && (k !== "shop" || !demo) && (k !== "rooms" || rooms));
   return (
     <div className="screen home">
@@ -32,6 +39,13 @@ export default function Home({ profile, stats, go, send, demo }) {
 
       <div className="hero"><Logo size={290} /></div>
       {!demo && <Online stats={stats} />}
+
+      {!demo && daily?.ready && (
+        <button className="dailybtn" onClick={() => send({ type: "daily" })}>
+          🎁 Kunlik bonus: <b>+{daily.next} 🪙</b><small>{daily.streak > 0 ? `${daily.streak} kunlik seriya davom etadi` : "Har kuni kiring: bonus oshib boradi"}</small>
+        </button>
+      )}
+      {got && <div className="dailygot"><span>🎉 +{got.coins} 🪙</span><small>{got.streak}-kun ketma-ket!</small></div>}
 
       <div className="menu">
         {demo

@@ -11,7 +11,8 @@ import websockets
 
 os.environ["DEV"] = "1"
 os.environ["DB_PATH"] = ":memory:"
-import app as app_module  # noqa: E402
+import app as app_module
+from uno.store import BOT_PLAY_COINS, BOT_WIN_COINS, REF_COINS, WELCOME_COINS  # noqa: E402
 import uno.rooms as rooms_module  # noqa: E402
 from uno.subs import Subscriptions, parse_channels  # noqa: E402
 
@@ -234,7 +235,7 @@ def test_solo_game_vs_bots_runs_to_the_end_with_separate_stats(url):
                 st = await next_state(a, 20)
             return st
     st = asyncio.run(run())
-    assert st["reward"]["coins"] in (40, 10)
+    assert st["reward"]["coins"] in (BOT_WIN_COINS, BOT_PLAY_COINS)
     p = app_module.store.profile("s1")
     assert (p["bot_games"], p["games"], p["wins"]) == (1, 0, 0)
     assert app_module.store.top() == [] or all(r["id"] != "s1" for r in app_module.store.top())
@@ -432,7 +433,7 @@ def test_referral_bonus_paid_after_first_game_and_referrer_notified(url):
         st = asyncio.run(run())
     finally:
         app_module.tgbot = old
-    assert st["reward"]["bonus"] == 100
+    assert st["reward"]["bonus"] == WELCOME_COINS
     ref = app_module.store.profile("880001")
-    assert ref["coins"] == 200 and ref["referrals"] == 1
-    assert sent and sent[0][0] == 880001 and "+200" in sent[0][1]
+    assert ref["coins"] == REF_COINS and ref["referrals"] == 1
+    assert sent and sent[0][0] == 880001 and f"+{REF_COINS}" in sent[0][1]

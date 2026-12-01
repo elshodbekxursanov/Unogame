@@ -38,7 +38,7 @@ export default function Bots({ go, send }) {
       <ul className="botnotes">
         <li>Botlar o'z navbatida o'ynaydi, ba'zan «{BRAND.call}» deyishni unutadi: ularni ushlab oling!</li>
         <li>Siz «{BRAND.call}» demasangiz, ular sizni ushlab oladi.</li>
-        <li>Reytingga ta'sir qilmaydi. G'alaba: <b>🪙 +40</b> va <b>✨ +60 XP</b>, qatnashish: +10 / +20.</li>
+        <li>Reytingga ta'sir qilmaydi. G'alaba: <b>🪙 +60</b> va <b>✨ +60 XP</b>, qatnashish: +15 / +20.</li>
       </ul>
 
       <button className="btn y wide" onClick={() => send({ type: "solo", bots: n })}>▶ Boshlash</button>

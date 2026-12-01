@@ -319,6 +319,14 @@ async def ws_endpoint(ws: WebSocket):
                         await ws.send_json({"type": "admin_stats", "stats": stats(), "starts": store.start_stats(),
                                             "players": store.count_players(), "sources": store.source_stats(10)})
                     continue
+                elif t == "daily":
+                    try:
+                        got = store.claim_daily(pid)
+                    except ValueError as e:
+                        await ws.send_json({"type": "error", "message": str(e)})
+                        continue
+                    await ws.send_json({"type": "profile", "profile": store.profile(pid), "daily": got})
+                    continue
                 elif t == "shop":
                     await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "profile": store.profile(pid)})
                     continue

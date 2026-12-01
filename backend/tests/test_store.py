@@ -1,3 +1,4 @@
+from uno.store import BOT_WIN_COINS as BWC, BOT_PLAY_COINS as BPC, REF_COINS as REF, WELCOME_COINS as WEL
 from uno.store import Store
 
 
@@ -63,12 +64,12 @@ def test_touch_keeps_photo_when_missing():
 def test_vs_bots_rewards_are_smaller_and_do_not_touch_rank_stats():
     s = make()
     r = s.record_game("a", ["a"], vs_bots=True)
-    assert r["a"] == {"coins": 40, "xp": 60}
+    assert r["a"] == {"coins": BWC, "xp": 60}
     s.record_game("bot-1", ["a"], vs_bots=True)  # bot yutdi
     a = s.profile("a")
     assert (a["bot_games"], a["bot_wins"]) == (2, 1)
     assert (a["games"], a["wins"], a["streak"], a["rank"]) == (0, 0, 0, 1)  # hamma 0 g'alabada: reytingga ta'sir yo'q
-    assert a["coins"] == 40 + 10 and a["xp"] == 60 + 20
+    assert a["coins"] == BWC + BPC and a["xp"] == 60 + 20
     assert s.top() == []  # reytingga botlar bilan o'yin kirmaydi
 
 
@@ -148,8 +149,8 @@ def test_referral_pays_both_once_after_first_finished_game():
     assert s.settle_referral("b") is None                 # hali o'ynamagan
     s.record_game("b", ["b"], vs_bots=True)
     r = s.settle_referral("b")
-    assert r == {"user": "b", "referrer": "a", "coins_referrer": 200, "coins_invited": 100}
-    assert s.profile("a")["coins"] == 200 and s.profile("b")["coins"] == 40 + 100
+    assert r == {"user": "b", "referrer": "a", "coins_referrer": REF, "coins_invited": WEL}
+    assert s.profile("a")["coins"] == REF and s.profile("b")["coins"] == BWC + WEL
     assert s.settle_referral("b") is None                 # ikkinchi marta to'lanmaydi
     assert s.profile("a")["referrals"] == 1 and s.profile("b")["referrals"] == 0
 
@@ -167,7 +168,7 @@ def test_referral_unknown_referrer_and_cap():
             s.touch(u, u); s.attribute(u, referrer="a"); s.record_game(u, [u])
         assert s.settle_referral("u1") is not None
         assert s.settle_referral("u2") is None            # limitga yetdi
-        assert s.profile("a")["coins"] == 200 and s.profile("a")["referrals"] == 1
+        assert s.profile("a")["coins"] == REF and s.profile("a")["referrals"] == 1
     finally:
         store_module.REF_CAP = old
 
@@ -234,3 +235,19 @@ def test_shop_sell():
         s.sell("1", "frame_gold")                       # endi yo'q
     with pytest.raises(ValueError):
         s.sell("1", "frame_none")                       # bepul buyum
+
+
+def test_daily_bonus_streak():
+    import pytest
+    from uno.store import DAILY, Store
+    s = Store(":memory:")
+    s.touch("1", "Ali")
+    d0 = 1_800_000_000
+    assert s.profile("1")["daily"]["ready"] is True
+    assert s.claim_daily("1", now=d0)["coins"] == DAILY[0]
+    with pytest.raises(ValueError):
+        s.claim_daily("1", now=d0 + 100)                        # bir kunda bir marta
+    got = s.claim_daily("1", now=d0 + 86400)                    # ertasi kun: seriya 2
+    assert got == {"coins": DAILY[1], "streak": 2}
+    got = s.claim_daily("1", now=d0 + 4 * 86400)                # kun o'tkazib yuborildi: qaytadan
+    assert got == {"coins": DAILY[0], "streak": 1}

@@ -96,7 +96,7 @@ export default function App() {
           if (m.stats) setStats(m.stats);
           setNeedSub(m.need_sub || []);
           if (m.in_room === false && inRoom.current) { setState(null); setScreen("home"); }  // xona yo'qolgan (masalan server qayta ishga tushgan)
-        } else if (m.type === "profile") setProfile(m.profile);
+        } else if (m.type === "profile") { setProfile(m.profile); if (m.daily) window.dispatchEvent(new CustomEvent("kj-daily", { detail: m.daily })); }
         else if (m.type === "state") { setState(m); setError(""); entry.current = null; }
         else if (m.type === "sub") {
           setNeedSub(m.need_sub || []);
