@@ -67,7 +67,7 @@ export default function Shop({ data, send, go, tp, initial = "back" }) {
               <div key={id} className="panel pack">
                 <span className="pk">🪙 {k.coins.toLocaleString()}<small>{t(k.title)}</small></span>
                 <span className="packrow">
-                  <button className="st" onClick={() => send({ type: "buy_coins", pack: id, method: "stars" })}>⭐ {k.stars}</button>
+                  <button className="st" onClick={() => send({ type: "buy_coins", pack: id, method: "stars" })}>⭐ {k.stars} <small>Stars</small></button>
                   {data?.card_pay && <button className="sm" onClick={() => send({ type: "topup", pack: id })}>🏦 {k.som.toLocaleString()} {t("so'm")}</button>}
                   {data?.som_pay && <button className="sm" onClick={() => send({ type: "buy_coins", pack: id, method: "som" })}>💳 {k.som.toLocaleString()} {t("so'm")}</button>}
                 </span>
