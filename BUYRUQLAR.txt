@@ -1,0 +1,93 @@
+KARTA JANGI: HAMMA BUYRUQLAR (nusxalab ishlatish uchun)
+=========================================================
+Namunalardagi ID, karta va havolalarni o'zingiznikiga almashtiring.
+
+
+1) BOT BUYRUQLARI: HAMMA FOYDALANUVCHILAR UCHUN
+-----------------------------------------------
+/start                   o'yinni boshlash
+/play                    tez o'yin (5 kishi yig'ilganda boshlanadi)
+/bots                    klassik: kompyuterga qarshi
+/rules                   o'yin qoidalari
+/help                    yordam
+/maxfiylik               ma'lumotlar haqida
+/id                      o'zining Telegram ID'sini ko'rish
+
+
+2) BOT BUYRUQLARI: FAQAT ADMIN (ADMIN_IDS dagi akkauntdan)
+---------------------------------------------------------
+/admin                   admin paneli (statistika + buyruqlar ro'yxati)
+/statistika              statistika (xuddi shu: /stat)
+/stat
+
+-- Majburiy obuna kanallari --
+/kanallar                kanallar ro'yxati
+/kanal_qosh @kanal_nomi
+/kanal_qosh -1001234567890 https://t.me/+yopiqHavola      (yopiq kanal)
+/kanal_ochir @kanal_nomi
+/kanal_ochir 1                                            (tartib raqami bo'yicha)
+/tekshir 123456789       shu odam kanallarga obunami, tekshirish
+
+-- Tanga olish (kartaga o'tkazma) --
+/karta 5614681870613209 Dilnavoz Jurayeva                 (karta va egasi; faqat /karta: joriy kartani ko'rish)
+
+-- Tanga berish / ayirish --
+/tanga_ber 123456789 500                                  (500 tanga berish)
+/tanga_ber 123456789 -500                                 (500 tanga ayirish)
+
+-- Pul yechish --
+/yechish                 kutilayotgan pul yechish so'rovlari (tugmalar bilan)
+/ruxsat 123456789        shu odam do'st taklif qilmasdan pul yecha oladi
+/ruxsat_ochir 123456789  ruxsatni bekor qilish
+
+-- Ma'lumotni o'chirish --
+/ochir_foydalanuvchi 123456789
+
+Eslatma: chek rasmi va pul yechish so'rovlari sizga botda tugmalar bilan keladi
+(✅ Tasdiqlash / ❌ Rad etish). Tugmalarni bossangiz, tanga yoki xabar o'zi ketadi.
+
+
+3) BOTFATHER (@BotFather)
+-------------------------
+/setname                 bot nomi
+/setuserpic              bot rasmi (marketing/assets/avatar-640.png)
+/setdescription          botning tavsifi (start'dan oldingi matn)
+/setabouttext            "Haqida" qismi
+/setcommands             buyruqlar menyusi
+/setusername             bot username'i (o'zgarsa havola ham o'zgaradi)
+/revoke                  bot tokenini yangilash (eski token ochiq yozilgan bo'lsa, shart!)
+
+
+4) SERVER (AWS terminal, SSH)
+-----------------------------
+cd ~/Unogame
+
+# holatni tekshirish
+git log -1 --format=%h                  serverdagi versiya
+sudo docker compose ps                  konteyner ishlayaptimi
+sudo docker compose logs --tail 40      oxirgi loglar
+tail -20 ~/uno-autoupdate.log             avto-yangilanish logi
+
+# yangilash (odatda o'zi 2 daqiqada yangilanadi)
+bash deploy/update.sh                   qo'lda yangilash
+bash deploy/install-autoupdate.sh       avto-yangilanishni bir marta o'rnatish
+
+# sozlamalar
+bash deploy/set-admin.sh 123456789                        admin o'rnatish (bir nechta: 111,222)
+bash deploy/set-channel.sh @kanalim                       majburiy obuna kanali (bir nechta: @k1,@k2)
+
+# .env dagi ixtiyoriy sozlamalar (o'zgargach: sudo docker compose up -d --force-recreate)
+#   WITHDRAW_RATE=2000            1000 tanga = necha so'm
+#   WITHDRAW_MIN_COINS=20000      eng kam yechish miqdori
+#   WITHDRAW_MIN_REFS=5           yechish uchun nechta do'st
+#   PAYMENT_TOKEN=...             Click/Payme provider tokeni (ixtiyoriy)
+nano .env
+
+
+5) MANBA HAVOLALARI (reklama uchun, statistikada ko'rinadi)
+----------------------------------------------------------
+https://t.me/unouyna_bot?start=src_instagram
+https://t.me/unouyna_bot?start=src_tiktok
+https://t.me/unouyna_bot?start=src_youtube
+https://t.me/unouyna_bot?start=src_telegram_kanal
+(src_ dan keyin xohlagan nom: harf, raqam, _ va - )
