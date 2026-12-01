@@ -82,6 +82,21 @@ export const BGS = {
 
 // ---------- unvon ----------
 // g: nishon gradienti, shine: yaltirash
+// ochiq mavzu uchun pastel fonlar (qorong'u mavzuda BGS ishlatiladi)
+const P = (a, b, c = "#fff7ee") => `radial-gradient(ellipse at 20% -10%, ${a}, transparent 55%), radial-gradient(ellipse at 90% 10%, ${b}, transparent 50%), linear-gradient(180deg,#f6f8ff,${c})`;
+export const BGS_LIGHT = {
+  bg_purple: "linear-gradient(180deg,#eef2ff,#f8f9ff 45%,#fff5ee)",
+  bg_night: P("#cfe0ff", "#e4dcff", "#f1f4ff"),
+  bg_sun: P("#ffe0c2", "#ffd0dc", "#fff4ec"),
+  bg_ocean: P("#c8ecff", "#cfe9ff", "#eefaff"),
+  bg_rose: P("#ffd3e1", "#ffe2f1", "#fff2f7"),
+  bg_aurora: "linear-gradient(180deg,#eefcff,#f4efff 60%,#fff5fb)",
+  bg_neon: "linear-gradient(180deg,#fdeeff,#eef4ff 55%,#f1fffb)",
+  bg_galaxy: "linear-gradient(180deg,#eceaff,#f7f0ff 50%,#fff3fb)",
+  bg_holo: "linear-gradient(135deg,#ffeaf5,#eefbff 50%,#f4ffee)",
+};
+export const bgFor = (id) => (document.documentElement.dataset.theme === "light" ? BGS_LIGHT : BGS)[id] || (document.documentElement.dataset.theme === "light" ? BGS_LIGHT.bg_purple : BGS.bg_purple);
+
 export const TITLES = {
   title_new: { icon: "🌱", name: "Yangi o'yinchi", g: ["#4a7c59", "#2f5a3e"] },
   title_lucky: { icon: "🍀", name: "Omadli", g: ["#34c759", "#1b8a3a"] },
@@ -156,12 +171,28 @@ export const nameCls = (id) => (id && id !== "name_default" ? `nm ${id}` : "");
 export const BTN_IDS = ["btn_default", "btn_neon", "btn_ice", "btn_gold", "btn_fire", "btn_holo"];
 
 // ---------- mavzuni qo'llash ----------
+let lastEquip = null;
+// mavzu rejimi: "auto" (Telegram yoki telefon sozlamasiga ergashadi), "light" (kunduzgi), "dark" (tungi)
+export const getThemeMode = () => { try { const m = localStorage.getItem("kj-theme"); return m === "light" || m === "dark" ? m : "auto"; } catch { return "auto"; } };
+export function resolveTheme(mode = getThemeMode()) {
+  if (mode !== "auto") return mode;
+  const tg = window.Telegram?.WebApp?.colorScheme;
+  if (tg === "dark" || tg === "light") return tg;
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+export function setThemeMode(mode) {
+  try { if (mode === "auto") localStorage.removeItem("kj-theme"); else localStorage.setItem("kj-theme", mode); } catch { /* xotira yopiq */ }
+  document.documentElement.dataset.theme = resolveTheme(mode);
+  applyTheme(lastEquip);
+}
+
 export function applyTheme(equip) {
   const root = document.documentElement, s = root.style;
   const t = TABLES[equip?.table] || TABLES.table_green;
   s.setProperty("--felt-bg", t.felt); s.setProperty("--rim-bg", t.rim);
   s.setProperty("--rim-glow", t.glow); s.setProperty("--mark", t.mark);
-  s.setProperty("--bg-img", BGS[equip?.bg] || BGS.bg_purple);
+  lastEquip = equip;
+  s.setProperty("--bg-img", bgFor(equip?.bg));
   root.dataset.bg = equip?.bg || "bg_purple";
   root.dataset.anim = t.anim ? "1" : "";
   theme.back = equip?.back || "back_classic";

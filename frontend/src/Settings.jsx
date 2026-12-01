@@ -1,4 +1,5 @@
 import { LANGS, getLang, t } from "./i18n.js";
+import { getThemeMode, setThemeMode } from "./cosmetics.js";
 import { useState } from "react";
 import { TopBar } from "./ui.jsx";
 import { haptic, setSetting, settings, sfx } from "./sfx.js";
@@ -15,6 +16,7 @@ export function Toggles() {
 }
 
 export default function Settings({ go, onLang }) {
+  const [, tick] = useState(0);
   return (
     <div className="screen">
       <TopBar title={t("Sozlamalar")} onBack={() => go("home")} />
@@ -22,6 +24,13 @@ export default function Settings({ go, onLang }) {
         <Toggles />
         <div className="panel langrow"><span>🌐 {t("Til")}</span>
           <div className="langs">{LANGS.map(([k, name]) => <button key={k} className={getLang() === k ? "on" : ""} onClick={() => onLang(k)}>{name}</button>)}</div>
+        </div>
+        <div className="panel langrow"><span>🎨 {t("Mavzu")}</span>
+          <div className="langs">
+            {[["auto", `🌓 ${t("Avto")}`], ["light", `☀️ ${t("Kunduzgi")}`], ["dark", `🌙 ${t("Tungi")}`]].map(([k, label]) => (
+              <button key={k} className={getThemeMode() === k ? "on" : ""} onClick={() => { setThemeMode(k); tick((n) => n + 1); }}>{label}</button>
+            ))}
+          </div>
         </div>
         <div className="panel row"><span>ℹ️ {t("Versiya")}</span><b>1.0</b></div>
       </div>

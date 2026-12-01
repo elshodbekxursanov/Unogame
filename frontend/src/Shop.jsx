@@ -2,7 +2,7 @@ import { t } from "./i18n.js";
 import { useEffect, useState } from "react";
 import { Avatar, TopBar } from "./ui.jsx";
 import Card from "./Card.jsx";
-import { BGS, FX, TABLES, TITLES, WINFX, nameCls, titleStyle } from "./cosmetics.js";
+import { FX, TABLES, TITLES, WINFX, bgFor, nameCls, titleStyle } from "./cosmetics.js";
 import { PlayFx, WinFx } from "./Fx.jsx";
 import { BOT, IdChip, SupportBtn } from "./ui.jsx";
 
@@ -25,7 +25,7 @@ function Preview({ it, me }) {
   if (it.cat === "aura") return <div className={`avwrap active ${it.id}`}><Avatar p={{ ...me, photo: null, frame: null, equip: null }} size={50} /></div>;
   if (it.cat === "btn") return <button className={`calluno pvbtn bs-${it.id}`} tabIndex={-1}><small>{t("BOSING")}</small>{t("OXIRGI!")}</button>;
   if (it.cat === "emoji") return <div className="emojipv">{it.emojis.join(" ")}</div>;
-  return <div className="bgpv" data-bgp={it.id} style={{ background: BGS[it.id] }} />;
+  return <div className="bgpv" data-bgp={it.id} style={{ background: bgFor(it.id) }} />;
 }
 
 export default function Shop({ data, send, go, tp, initial = "back" }) {
