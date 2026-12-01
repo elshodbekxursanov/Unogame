@@ -99,3 +99,13 @@ def test_admin_commands_in_paybot():
     msg, cmd = M("9"); cmd.command = "ruxsat"
     asyncio.run(paybot.wd_allow(msg, cmd))
     assert st.profile("9")["wd_free"] == 1
+
+
+def test_take_coins_command():
+    st, pay, _ = setup()
+    st.touch("9", "Vali"); st.grant_coins("9", 300)
+    msg = types.SimpleNamespace(chat=types.SimpleNamespace(id=1), from_user=types.SimpleNamespace(id=1))
+    asyncio.run(paybot.take(msg, types.SimpleNamespace(args="9 200", command="tanga_ol")))
+    assert st.balance("9") == 100
+    asyncio.run(paybot.take(msg, types.SimpleNamespace(args="9 5000", command="tanga_ol")))
+    assert st.balance("9") == 0                                       # manfiyga tushmaydi

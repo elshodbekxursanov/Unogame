@@ -222,6 +222,27 @@ async def wd_allow(msg: Message, command: CommandObject, store=None, admins=None
     await msg.answer(f"✅ {arg}: do'st taklif qilmasdan pul yechish {'ruxsat etildi' if on else 'bekor qilindi'}.")
 
 
+@dp.message(Command("tanga_ol"))
+async def take(msg: Message, command: CommandObject, store=None, admins=None):
+    """Admin: qo'lda tanga ayirish. /tanga_ol ID SON"""
+    if not await admin_only(msg, admins):
+        return
+    if PAYBOT:
+        await msg.answer("Bu buyruq to'lov botiga ko'chirilgan: o'sha botda yozing.")
+        return
+    parts = (command.args or "").split()
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit() or len(parts[1]) > 9:
+        await msg.answer("Foydalanish: <code>/tanga_ol ID SON</code> (masalan <code>/tanga_ol 123456789 500</code>)", parse_mode="HTML")
+        return
+    before = store.balance(parts[0])
+    try:
+        store.grant_coins(parts[0], -int(parts[1]))
+    except ValueError as e:
+        await msg.answer(f"Xato: {e}")
+        return
+    await msg.answer(f"✅ {parts[0]} dan {before - store.balance(parts[0]):,} 🪙 ayirildi (balans: {store.balance(parts[0]):,})")
+
+
 @dp.message(Command("tanga_ber"))
 async def grant(msg: Message, command: CommandObject, store=None, admins=None):
     """Admin: qo'lda tanga berish. /tanga_ber ID SON"""
@@ -601,7 +622,7 @@ USER_COMMANDS = {
 ADMIN_COMMANDS = [
     ("admin", "Admin paneli"), ("statistika", "Statistika"), ("kanallar", "Majburiy obuna kanallari"),
     ("kanal_qosh", "Kanal qo'shish: @kanal"), ("kanal_ochir", "Kanalni o'chirish"), ("tekshir", "Obunani tekshirish: ID"),
-    ("yechish", "Kutilayotgan pul yechish so'rovlari"), ("karta", "To'lov kartasi: raqam Ism"), ("tanga_ber", "Tanga berish: ID SON"),
+    ("yechish", "Kutilayotgan pul yechish so'rovlari"), ("karta", "To'lov kartasi: raqam Ism"), ("tanga_ber", "Tanga berish: ID SON"), ("tanga_ol", "Tanga olish (ayirish): ID SON"),
     ("ruxsat", "Do'st shartisiz yechish: ID"), ("ruxsat_ochir", "Ruxsatni bekor qilish: ID"), ("ochir_foydalanuvchi", "Foydalanuvchini o'chirish: ID"),
 ]
 

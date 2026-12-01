@@ -23,7 +23,7 @@ CLEAN_AFTER = 24 * 3600
 COMMANDS = [
     ("menu", "Menyu"), ("soat", "So'rovlar soat oralig'i bo'yicha"), ("kunlik", "Kunlik kirim-chiqim"), ("hafta", "7 kunlik hisobot"),
     ("eksport", "Bazani CSV qilib olish"), ("user", "Foydalanuvchi ma'lumoti: ID"), ("chek", "Foydalanuvchiga chek yuborish: ID"),
-    ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("karta", "To'lov kartasi: raqam Ism"),
+    ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("tanga_ol", "Tanga olish (ayirish): ID SON"), ("karta", "To'lov kartasi: raqam Ism"),
     ("ruxsat", "Do'st shartisiz yechish: ID"), ("ruxsat_ochir", "Ruxsatni bekor qilish: ID"), ("tozalash", "Eski xabarlarni o'chirish"),
 ]
 
@@ -76,7 +76,7 @@ def wd_kb(w: dict):
 MENU = kb([("📥 So'rovlar (soat bo'yicha)", "m:hours")], [("💰 Bugungi hisobot", "m:today"), ("📊 7 kun", "m:week")],
           [("📁 Bazani yuklab olish (CSV)", "m:csv")], [("🔎 Foydalanuvchi", "m:user"), ("🧹 Tozalash", "m:clean")])
 MENU_TEXT = ("<b>💳 To'lov boti</b>\nPul yechish so'rovlari soat oralig'i bo'yicha saqlanadi, kirim-chiqim bazada.\n\n"
-             "Buyruqlar: /soat · /kunlik · /hafta · /eksport · /user ID · /chek ID · /tozalash\n/tanga_ber ID SON · /karta · /ruxsat ID · /ruxsat_ochir ID")
+             "Buyruqlar: /soat · /kunlik · /hafta · /eksport · /user ID · /chek ID · /tozalash\n/tanga_ber ID SON · /tanga_ol ID SON · /karta · /ruxsat ID · /ruxsat_ochir ID")
 
 
 def report_text(r: dict) -> str:
@@ -356,6 +356,24 @@ async def grant(msg: Message, command: CommandObject):
         await say(msg.chat.id, f"Xato: {e}")
         return
     await say(msg.chat.id, f"✅ {parts[0]} ga {int(parts[1]):+,} 🪙 (balans: {S['store'].balance(parts[0]):,})")
+
+
+@pdp.message(Command("tanga_ol"))
+async def take(msg: Message, command: CommandObject):
+    """Qo'lda tanga olib qo'yish (ayirish): /tanga_ol ID SON"""
+    parts = (command.args or "").split()
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit() or len(parts[1]) > 9:
+        await say(msg.chat.id, "Foydalanish: <code>/tanga_ol 123456789 500</code> (500 tanga ayiriladi)")
+        return
+    store = S["store"]
+    before = store.balance(parts[0])
+    try:
+        store.grant_coins(parts[0], -int(parts[1]))
+    except ValueError as e:
+        await say(msg.chat.id, f"Xato: {e}")
+        return
+    now = store.balance(parts[0])
+    await say(msg.chat.id, f"✅ {parts[0]} dan {before - now:,} 🪙 ayirildi (balans: {now:,})")
 
 
 @pdp.message(Command("ruxsat", "ruxsat_ochir"))
