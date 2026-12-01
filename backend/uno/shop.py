@@ -27,12 +27,15 @@ _ITEMS = [
     ("back_royal", "back", "Qirollik", 1500, "👑"),
     ("back_dragon", "back", "Ajdaho", 1800, "🐉"),
     ("back_diamond", "back", "Olmos", 2500, "💎"),
+    ("back_aurora", "back", "Shimoliy yog'du", 5000, "🌠"),
+    ("back_holo", "back", "Golografik", 8000, "🪩"),
 
     ("skin_classic", "skin", "Oddiy", 0, "🃏"),
     ("skin_gold", "skin", "Oltin hoshiya", 600, "🥇"),
     ("skin_ice", "skin", "Muzdek", 600, "🧊"),
     ("skin_onyx", "skin", "Oniks", 800, "⚫"),
     ("skin_glass", "skin", "Shisha", 1000, "🔮"),
+    ("skin_holo", "skin", "Golografik", 5000, "🪩"),
 
     ("table_green", "table", "Yashil", 0, "🟢"),
     ("table_blue", "table", "Ko'k", 300, "🔵"),
@@ -46,6 +49,8 @@ _ITEMS = [
     ("table_neon", "table", "Neon", 1500, "💡"),
     ("table_lava", "table", "Lava", 1600, "🌋"),
     ("table_royal", "table", "Qirollik", 2200, "👑"),
+    ("table_aurora", "table", "Shimoliy yog'du", 6000, "🌠"),
+    ("table_holo", "table", "Golografik", 9000, "🪩"),
 
     ("frame_none", "frame", "Ramkasiz", 0, "⚪"),
     ("frame_silver", "frame", "Kumush", 300, "🥈"),
@@ -59,6 +64,7 @@ _ITEMS = [
     ("frame_dragon", "frame", "Ajdaho", 1800, "🐉"),
     ("frame_royal", "frame", "Qirollik", 2000, "👑"),
     ("frame_angel", "frame", "Farishta", 2500, "😇"),
+    ("frame_holo", "frame", "Golografik", 7000, "🌟"),
 
     ("title_new", "title", "Yangi o'yinchi", 0, "🌱"),
     ("title_lucky", "title", "Omadli", 250, "🍀"),
@@ -71,6 +77,7 @@ _ITEMS = [
     ("title_legend", "title", "Afsona", 1500, "🔥"),
     ("title_emperor", "title", "Imperator", 2000, "💎"),
     ("title_god", "title", "Karta xudosi", 3000, "⚜️"),
+    ("title_ultimate", "title", "Cheksiz", 10000, "♾️"),
 
     ("emoji_base", "emoji", "Asosiy", 0, "👍", ["👍", "😂", "😮", "👏", "😢", "🔥"]),
     ("emoji_fun", "emoji", "Kulgi", 300, "🤣", ["🤣", "😜", "🤪", "😎", "🥳", "😏"]),
@@ -81,6 +88,7 @@ _ITEMS = [
     ("emoji_meme", "emoji", "Mem", 700, "🗿", ["🗿", "💀", "🤡", "😭", "🫡", "🥶"]),
     ("emoji_magic", "emoji", "Sehr", 1000, "🪄", ["🪄", "✨", "🔮", "🌈", "🦄", "🧿"]),
     ("emoji_vip", "emoji", "VIP", 1500, "👑", ["👑", "💎", "🚀", "💰", "🌟", "🥂"]),
+    ("emoji_ultra", "emoji", "Ilohiy", 5000, "🪐", ["🐉", "🦄", "🔱", "🪐", "💫", "☄️"]),
 
     ("bg_purple", "bg", "Binafsha", 0, "🟣"),
     ("bg_night", "bg", "Tun", 400, "🌙"),
@@ -90,6 +98,7 @@ _ITEMS = [
     ("bg_aurora", "bg", "Shimoliy yog'du", 1000, "🌠"),
     ("bg_neon", "bg", "Neon shahar", 1200, "🌃"),
     ("bg_galaxy", "bg", "Yulduzlar", 1400, "🌌"),
+    ("bg_holo", "bg", "Golografik", 6000, "🪩"),
 ]
 
 ITEMS = [
@@ -145,3 +154,10 @@ BY_ID = {i["id"]: i for i in ITEMS}
 # har kategoriyaning bepul (standart) buyumi: hamma uchun ochiq
 DEFAULTS = {i["cat"]: i["id"] for i in ITEMS if i["price"] == 0}
 FREE = set(DEFAULTS.values())
+
+# sotib olingan buyumni qaytarib sotsa, narxining shuncha qismi tangaga qaytadi
+SELL_RATE = 0.5
+
+
+def sell_price(item: dict) -> int:
+    return int(item["price"] * SELL_RATE)

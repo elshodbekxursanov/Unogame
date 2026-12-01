@@ -5,7 +5,7 @@ import { BGS, SKINS, TABLES, TITLES, titleStyle } from "./cosmetics.js";
 
 // narxga qarab noyoblik darajasi
 const RARITY = [
-  [0, "Oddiy", "#9aa0b4"], [400, "Noyob", "#4aa3ff"], [900, "Epik", "#b36bff"], [1600, "Afsonaviy", "#ffb02e"], [99999, "Mifik", "#ff4f7a"],
+  [0, "Oddiy", "#9aa0b4"], [400, "Noyob", "#4aa3ff"], [900, "Epik", "#b36bff"], [1600, "Afsonaviy", "#ffb02e"], [4999, "Mifik", "#ff4f7a"], [99999, "Ilohiy", "#7dffe0"],
 ];
 const rarityOf = (price) => RARITY.find(([max]) => price <= max);
 
@@ -22,6 +22,7 @@ function Preview({ it, me }) {
 
 export default function Shop({ data, send, go }) {
   const [cat, setCat] = useState("back");
+  const [sure, setSure] = useState(null);   // sotishni tasdiqlash: bosilgan buyum id'si
   useEffect(() => { send({ type: "shop" }); }, []); // eslint-disable-line
   const p = data?.profile;
   const owned = new Set(p?.owned ?? []);
@@ -49,6 +50,12 @@ export default function Shop({ data, send, go }) {
                   : has
                     ? <button className={`pbtn ${used(it) ? "on" : "own"}`} disabled={used(it)} onClick={() => send({ type: "equip", item: it.id })}>{used(it) ? "✓ Tanlangan" : "Tanlash"}</button>
                     : <button className="pbtn" disabled={(p?.coins ?? 0) < it.price} onClick={() => send({ type: "buy", item: it.id })}>🪙 {it.price}</button>}
+                {has && it.price > 0 && (
+                  <button className={`sellbtn ${sure === it.id ? "sure" : ""}`}
+                          onClick={() => { if (sure === it.id) { send({ type: "sell", item: it.id }); setSure(null); } else setSure(it.id); }}>
+                    {sure === it.id ? `Ha, sotaman: +${Math.floor(it.price * (data?.sell_rate ?? 0.5))} 🪙` : `Sotish +${Math.floor(it.price * (data?.sell_rate ?? 0.5))} 🪙`}
+                  </button>
+                )}
               </div>
             );
           })}

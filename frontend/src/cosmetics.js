@@ -39,6 +39,14 @@ export const TABLES = {
     felt: "repeating-conic-gradient(from 0deg at 50% 50%, rgba(243,211,106,.07) 0 10deg, transparent 10deg 20deg), radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.16), transparent 60%), radial-gradient(ellipse at center,#5a2aa8 0%,#341570 60%,#1c0a45 100%)",
     rim: "conic-gradient(from 0deg,#f3d36a,#8a6406,#f3d36a,#8a6406,#f3d36a,#8a6406,#f3d36a,#8a6406,#f3d36a)", glow: "rgba(243,211,106,.85)", mark: "rgba(243,211,106,.16)",
   },
+  table_aurora: {
+    felt: "radial-gradient(ellipse at 30% 30%, rgba(61,255,168,.55), transparent 50%), radial-gradient(ellipse at 70% 60%, rgba(138,91,255,.55), transparent 55%), radial-gradient(ellipse at 50% 85%, rgba(255,91,214,.4), transparent 50%), radial-gradient(ellipse at center,#0a1a3a 0%,#050b1c 100%)",
+    rim: "linear-gradient(145deg,#3dffa8,#3d9bff 35%,#8a5bff 65%,#ff5bd6)", glow: "rgba(100,255,200,.9)", mark: "rgba(255,255,255,.1)", anim: true,
+  },
+  table_holo: {
+    felt: "repeating-linear-gradient(60deg, rgba(255,255,255,.12) 0 10px, transparent 10px 24px), linear-gradient(135deg,#ff7eb6,#ffe27a 25%,#7dffb5 50%,#7df9ff 75%,#b388ff)",
+    rim: "conic-gradient(from 0deg,#ff7eb6,#ffe27a,#7dffb5,#7df9ff,#b388ff,#ff7eb6)", glow: "rgba(255,255,255,.9)", mark: "rgba(255,255,255,.2)", anim: true,
+  },
 };
 
 // ---------- ramka ----------
@@ -55,6 +63,7 @@ export const FRAMES = {
   frame_galaxy: { colors: ["#7a3cff", "#ff4fd8", "#3aa0ff", "#7a3cff"], glow: "#b06bff", spin: 4, orn: "✨", spark: true },
   frame_dragon: { colors: ["#ffcf4a", "#d81b10", "#5a0a0a", "#d81b10"], glow: "#ff3b1f", spin: 3, orn: "🐉", spark: true },
   frame_royal: { colors: ["#fff3b0", "#d9a21b", "#7a5200", "#d9a21b"], glow: "#ffd54f", spin: 5, orn: "👑", spark: true },
+  frame_holo: { colors: ["#ff7eb6", "#ffe27a", "#7dffb5", "#7df9ff", "#b388ff", "#ff7eb6"], glow: "#ffffff", spin: 1.5, orn: "🌟", spark: true },
   frame_angel: { colors: ["#ffffff", "#ffe9a8", "#ffffff", "#bfe9ff"], glow: "#fffbe0", spin: 7, orn: "😇", spark: true },
 };
 
@@ -67,6 +76,7 @@ export const BGS = {
   bg_rose: "radial-gradient(ellipse at 50% -8%, #c2305e 0%, transparent 55%), linear-gradient(#3d0f2a,#190610)",
   bg_aurora: "linear-gradient(#050a1a,#0a1a2a)",
   bg_neon: "linear-gradient(#0b0222,#1a0640 55%,#2a0a5a)",
+  bg_holo: "linear-gradient(135deg,#1a0a3a,#0a2a4a)",
   bg_galaxy: "radial-gradient(ellipse at 20% 10%, rgba(255,80,200,.28), transparent 50%), radial-gradient(ellipse at 80% 70%, rgba(60,140,255,.28), transparent 55%), linear-gradient(#0c0422,#04010d)",
 };
 
@@ -83,6 +93,7 @@ export const TITLES = {
   title_brain: { icon: "🧠", name: "Daho", g: ["#ff7eb6", "#8a4dff"], shine: true },
   title_legend: { icon: "🔥", name: "Afsona", g: ["#ff5a1f", "#c4000a"], shine: true },
   title_emperor: { icon: "💎", name: "Imperator", g: ["#2bf0ff", "#8a4dff", "#ff4fd8"], shine: true },
+  title_ultimate: { icon: "♾️", name: "Cheksiz", g: ["#ff7eb6", "#ffe27a", "#7dffb5", "#7df9ff", "#b388ff"], dark: true, shine: true },
   title_god: { icon: "⚜️", name: "Karta xudosi", g: ["#fff3b0", "#ffb300", "#ff4fd8", "#5ad6ff"], dark: true, shine: true },
 };
 export const titleStyle = (id) => {
@@ -96,6 +107,7 @@ export const SKINS = {
   skin_gold: { b: "url(#sk-gold)", c: "#fff7dc" },
   skin_ice: { b: "url(#sk-ice)", c: "#eefaff" },
   skin_onyx: { b: "url(#sk-onyx)", c: "#f6f6f6" },
+  skin_holo: { b: "url(#sk-holo)", c: "#ffffff" },
   skin_glass: { b: "url(#sk-glass)", c: "rgba(255,255,255,.88)" },
 };
 
@@ -123,6 +135,7 @@ export function applyTheme(equip) {
   s.setProperty("--rim-glow", t.glow); s.setProperty("--mark", t.mark);
   s.setProperty("--bg-img", BGS[equip?.bg] || BGS.bg_purple);
   root.dataset.bg = equip?.bg || "bg_purple";
+  root.dataset.anim = t.anim ? "1" : "";
   theme.back = equip?.back || "back_classic";
   theme.skin = equip?.skin || "skin_classic";
 }

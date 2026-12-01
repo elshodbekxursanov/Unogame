@@ -320,11 +320,11 @@ async def ws_endpoint(ws: WebSocket):
                                             "players": store.count_players(), "sources": store.source_stats(10)})
                     continue
                 elif t == "shop":
-                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "profile": store.profile(pid)})
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "profile": store.profile(pid)})
                     continue
-                elif t in ("buy", "equip"):
+                elif t in ("buy", "equip", "sell"):
                     try:
-                        (store.buy if t == "buy" else store.equip)(pid, str(msg.get("item", "")))
+                        {"buy": store.buy, "equip": store.equip, "sell": store.sell}[t](pid, str(msg.get("item", "")))
                     except ValueError as e:
                         await ws.send_json({"type": "error", "message": str(e)})
                         continue
@@ -333,7 +333,7 @@ async def ws_endpoint(ws: WebSocket):
                         room.deco[pid] = user["deco"]
                         manager.dirty.add(room.code)
                         await flush(room)
-                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "profile": store.profile(pid)})
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "profile": store.profile(pid)})
                     continue
                 elif t == "profile":
                     await ws.send_json({"type": "profile", "profile": store.profile(pid)})

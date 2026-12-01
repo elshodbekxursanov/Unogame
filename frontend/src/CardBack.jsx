@@ -144,6 +144,35 @@ const ART = {
         <path d="M40 46 L50 62 L60 46Z" fill="#fff" opacity=".4" />
       </g>
     </g>) },
+
+  back_aurora: { shine: true, border: "#7df9ff", art: (id, small) => (
+    <g>
+      <rect x="6" y="6" width="88" height="138" fill="#050b1c" />
+      {(small ? STARS.slice(0, 14) : STARS.slice(0, 30)).map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r * 0.8} fill="#fff" opacity={s.o} />)}
+      {[[0, 48, "#3dffa8", "#3d9bff"], [1, 74, "#8a5bff", "#3dffa8"], [2, 100, "#ff5bd6", "#5bd8ff"]].map(([i, y, a, b]) => (
+        <path key={i} d={`M6 ${y} C30 ${y - 28} 60 ${y + 24} 94 ${y - 10} L94 ${y + 18} C60 ${y + 46} 30 ${y} 6 ${y + 26}Z`} opacity=".62">
+          <animate attributeName="fill" values={`${a};${b};${a}`} dur={`${5 + i}s`} repeatCount="indefinite" />
+          <animateTransform attributeName="transform" type="translate" values={`0 0;0 ${6 - i * 3};0 0`} dur={`${4 + i}s`} repeatCount="indefinite" />
+        </path>
+      ))}
+      <Mono fill="#07122b" ink="#9ffcff" ring="#9ffcff" r={17} y={122} />
+    </g>) },
+
+  back_holo: { shine: true, border: "url(#hgb)", art: () => (
+    <g>
+      <defs>
+        <linearGradient id="hgb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff7eb6" /><stop offset=".33" stopColor="#7df9ff" /><stop offset=".66" stopColor="#ffe27a" /><stop offset="1" stopColor="#b388ff" /></linearGradient>
+        <linearGradient id="hg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="150">
+          <stop offset="0" stopColor="#ff7eb6" /><stop offset=".25" stopColor="#ffe27a" /><stop offset=".5" stopColor="#7dffb5" /><stop offset=".75" stopColor="#7df9ff" /><stop offset="1" stopColor="#b388ff" />
+          <animateTransform attributeName="gradientTransform" type="translate" values="-60 -90;60 90;-60 -90" dur="6s" repeatCount="indefinite" />
+        </linearGradient>
+        <pattern id="hp" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M6 0 L7.2 4.8 L12 6 L7.2 7.2 L6 12 L4.8 7.2 L0 6 L4.8 4.8Z" fill="#fff" opacity=".5" /></pattern>
+      </defs>
+      <rect x="6" y="6" width="88" height="138" fill="url(#hg)" /><rect x="6" y="6" width="88" height="138" fill="url(#hp)" />
+      <polygon points="50,40 82,98 18,98" fill="rgba(255,255,255,.28)" stroke="#fff" strokeWidth="3" strokeLinejoin="round" />
+      <polygon points="50,40 66,70 34,70" fill="rgba(255,255,255,.35)" />
+      <path d="M2 82 L34 82 L50 69 L66 82 L98 82" fill="none" stroke="#fff" strokeWidth="2" opacity=".8" />
+    </g>) },
 };
 
 export const BACK_IDS = Object.keys(ART);

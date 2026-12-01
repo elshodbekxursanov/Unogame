@@ -315,3 +315,12 @@ html[data-bg="bg_neon"] body::before { content:""; position:fixed; left:0; right
 .tablepv i { position:absolute; inset:-5px; border-radius:50%; z-index:-1; }
 .tbadge.big { font-size:12px; padding:3px 10px; }
 .bgpv { width:76px; height:76px; border-radius:14px; border:1px solid var(--line); }
+
+/* golografik / shimoliy yog'du stol va fon: ranglar sekin aylanadi */
+html[data-anim="1"] .felt, html[data-anim="1"] .rim { animation:huespin 9s linear infinite; }
+@keyframes huespin { to { filter:hue-rotate(360deg); } }
+html[data-bg="bg_holo"] body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.55;
+  background:linear-gradient(135deg,#ff7eb6,#ffe27a,#7dffb5,#7df9ff,#b388ff); mix-blend-mode:screen; animation:huespin 10s linear infinite; }
+/* sotish */
+.shopitem .sellbtn { width:100%; margin-top:-2px; padding:4px; border:0; background:none; color:rgba(255,255,255,.62); font-size:11px; font-weight:700; text-decoration:underline; }
+.shopitem .sellbtn.sure { color:#ff9a9a; text-decoration:none; background:rgba(255,80,80,.14); border-radius:8px; }

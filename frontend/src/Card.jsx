@@ -92,6 +92,7 @@ export default function Card({ card, onClick, disabled, small, back, backId, ski
         <linearGradient id="sk-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3b0" /><stop offset=".5" stopColor="#d9a21b" /><stop offset="1" stopColor="#fff0a0" /></linearGradient>
         <linearGradient id="sk-ice" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset=".5" stopColor="#7fd0ff" /><stop offset="1" stopColor="#dff6ff" /></linearGradient>
         <linearGradient id="sk-onyx" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3a3a3f" /><stop offset=".5" stopColor="#0c0c0e" /><stop offset="1" stopColor="#4a4a52" /></linearGradient>
+        <linearGradient id="sk-holo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff7eb6" /><stop offset=".33" stopColor="#7df9ff" /><stop offset=".66" stopColor="#ffe27a" /><stop offset="1" stopColor="#b388ff" /></linearGradient>
         <linearGradient id="sk-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".9" /><stop offset="1" stopColor="#fff" stopOpacity=".35" /></linearGradient>
       </defs>
       <rect x="1" y="1" width="98" height="148" rx="10" fill={sk.b} />

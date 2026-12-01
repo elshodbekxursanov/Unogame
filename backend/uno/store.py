@@ -183,6 +183,29 @@ class Store:
                             (item["price"], ",".join(sorted(owned - shop.FREE)), pid))
             self.db.commit()
 
+    def sell(self, pid: str, item_id: str) -> int:
+        """Sotib olingan buyumni narxining yarmiga qaytarib sotadi. Qaytgan tanga miqdorini beradi."""
+        item = shop.BY_ID.get(item_id)
+        if not item:
+            raise ValueError("buyum topilmadi")
+        if item_id in shop.FREE:
+            raise ValueError("bepul buyumni sotib bo'lmaydi")
+        with self.lock:
+            row = self.db.execute("SELECT * FROM players WHERE id=?", (pid,)).fetchone()
+            if not row:
+                raise ValueError("profil topilmadi")
+            owned, equip = self._owned_equip(row)
+            if item_id not in owned:
+                raise ValueError("bu buyum sizda yo'q")
+            owned.discard(item_id)
+            if equip.get(item["cat"]) == item_id:
+                equip[item["cat"]] = shop.DEFAULTS[item["cat"]]   # kiyilgan bo'lsa, standartga qaytadi
+            back = shop.sell_price(item)
+            self.db.execute("UPDATE players SET coins=coins+?, owned=?, equip=? WHERE id=?",
+                            (back, ",".join(sorted(owned - shop.FREE)), ",".join(equip.values()), pid))
+            self.db.commit()
+        return back
+
     def equip(self, pid: str, item_id: str) -> None:
         item = shop.BY_ID.get(item_id)
         if not item:

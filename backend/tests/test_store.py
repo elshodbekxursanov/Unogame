@@ -215,3 +215,22 @@ def test_shop_buy_equip():
     s.equip("1", "frame_gold")
     assert s.deco("1")["frame"] == "frame_gold" and "🤣" in s.profile("1")["emojis"]
     assert s.top(5) == [] or "frame" in s.top(5)[0]
+
+
+def test_shop_sell():
+    import pytest
+    from uno import shop
+    from uno.store import Store
+    s = Store(":memory:")
+    s.touch("1", "Ali")
+    s.db.execute("UPDATE players SET coins=1000 WHERE id='1'"); s.db.commit()
+    s.buy("1", "frame_gold"); s.equip("1", "frame_gold")
+    price = shop.BY_ID["frame_gold"]["price"]
+    assert s.profile("1")["coins"] == 1000 - price
+    back = s.sell("1", "frame_gold")
+    assert back == price // 2 and s.profile("1")["coins"] == 1000 - price + back
+    assert s.deco("1")["frame"] == "frame_none"          # kiyilgan bo'lsa, standartga qaytadi
+    with pytest.raises(ValueError):
+        s.sell("1", "frame_gold")                       # endi yo'q
+    with pytest.raises(ValueError):
+        s.sell("1", "frame_none")                       # bepul buyum
