@@ -41,6 +41,8 @@ PAIR_FULL, PAIR_HALF = 3, 6            # 1..3-o'yin: to'liq, 4..6: yarmi, 7+: mu
 WITHDRAW_DAILY_COINS = int(os.getenv("WITHDRAW_DAILY_COINS", "50000"))        # bitta odam kuniga ko'pi bilan
 WITHDRAW_GLOBAL_DAILY_SOM = int(os.getenv("WITHDRAW_GLOBAL_DAILY_SOM", "2000000"))   # hamma uchun kunlik umumiy to'lov chegarasi (so'm)
 WITHDRAW_MIN_AGE_HOURS = int(os.getenv("WITHDRAW_MIN_AGE_HOURS", "24"))        # yangi akkaunt shuncha soatdan keyin yecha oladi
+# Sotib olingan tangani yechish: shuncha foiz qaytariladi (0 = yechib bo'lmaydi). Qolgani komissiya.
+WITHDRAW_PURCHASED_PERCENT = int(os.getenv("WITHDRAW_PURCHASED_PERCENT", "50"))
 # omad g'ildiragi: (tanga, og'irlik)
 WHEEL = [(10, 30), (20, 28), (30, 20), (50, 12), (100, 7), (250, 2), (500, 1)]
 # Pul yechish (haqiqiy to'lovni admin qo'lda bajaradi). Qiymatlar .env orqali o'zgaradi
@@ -86,12 +88,14 @@ class Store:
                 status TEXT NOT NULL DEFAULT 'pending', receipt TEXT, created_at INTEGER NOT NULL, decided_at INTEGER)""")
             self.db.execute("""CREATE TABLE IF NOT EXISTS withdrawals(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, coins INTEGER NOT NULL, som INTEGER NOT NULL,
-                details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', note TEXT, created_at INTEGER NOT NULL, decided_at INTEGER)""")
+                details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', note TEXT, created_at INTEGER NOT NULL, decided_at INTEGER, paid_part INTEGER NOT NULL DEFAULT 0)""")
+            if "paid_part" not in {r[1] for r in self.db.execute("PRAGMA table_info(withdrawals)")}:
+                self.db.execute("ALTER TABLE withdrawals ADD COLUMN paid_part INTEGER NOT NULL DEFAULT 0")
             # /start bosgan har bir odam (Mini App'ni ochmasa ham): birinchi va oxirgi marta, necha marta
             self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
-            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("created_at", "INTEGER NOT NULL DEFAULT 0"), ("vip_until", "INTEGER NOT NULL DEFAULT 0"), ("spin_day", "INTEGER NOT NULL DEFAULT 0"), ("spin_n", "INTEGER NOT NULL DEFAULT 0"), ("remind", "INTEGER NOT NULL DEFAULT 1"), ("remind_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_n", "INTEGER NOT NULL DEFAULT 0"), ("wd_free", "INTEGER NOT NULL DEFAULT 0"), ("lang", "TEXT NOT NULL DEFAULT ''"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
+            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("paid", "INTEGER NOT NULL DEFAULT 0"), ("created_at", "INTEGER NOT NULL DEFAULT 0"), ("vip_until", "INTEGER NOT NULL DEFAULT 0"), ("spin_day", "INTEGER NOT NULL DEFAULT 0"), ("spin_n", "INTEGER NOT NULL DEFAULT 0"), ("remind", "INTEGER NOT NULL DEFAULT 1"), ("remind_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_n", "INTEGER NOT NULL DEFAULT 0"), ("wd_free", "INTEGER NOT NULL DEFAULT 0"), ("lang", "TEXT NOT NULL DEFAULT ''"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
                 if col not in cols:
                     self.db.execute(f"ALTER TABLE players ADD COLUMN {col} {typ}")
             for col in ("bot_games", "bot_wins"):
@@ -288,7 +292,7 @@ class Store:
 
     # --- tanga sotib olish (Telegram Stars) ---
     def add_purchase(self, pid: str, pack_id: str, stars: int, charge_id: str, now: int | None = None) -> int | None:
-        """To'lov o'tdi: tanga beradi. Sotib olingan tangalar 'locked' (pulga yechib bo'lmaydi, do'konda ishlatiladi).
+        """To'lov o'tdi: tanga beradi. Sotib olingan tangalar 'paid': do'konda ishlatiladi yoki komissiya bilan yechiladi.
         Bir xil to'lov ikki marta hisoblanmaydi (None)."""
         pack = shop.PACKS.get(pack_id)
         if not pack:
@@ -298,7 +302,7 @@ class Store:
                                   (charge_id, pid, pack_id, stars, pack["coins"], int(now if now is not None else time.time())))
             if cur.rowcount == 0:
                 return None
-            self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (pack["coins"], pack["coins"], pid))
+            self.db.execute("UPDATE players SET coins=coins+?, paid=paid+? WHERE id=?", (pack["coins"], pack["coins"], pid))
             self._ledger(now, "in", stars, "XTR", f"stars:{charge_id[:24]}", pid, f"{pack['coins']} tanga (Stars)")
             self.db.commit()
         return pack["coins"]
@@ -337,7 +341,7 @@ class Store:
             self.db.execute("UPDATE topups SET status=?, decided_at=? WHERE id=?",
                             ("approved" if ok else "rejected", int(now if now is not None else time.time()), tid))
             if ok:
-                self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (row["coins"], row["coins"], row["user_id"]))
+                self.db.execute("UPDATE players SET coins=coins+?, paid=paid+? WHERE id=?", (row["coins"], row["coins"], row["user_id"]))
                 self._ledger(now, "in", row["som"], "UZS", f"topup#{tid}", row["user_id"], f"{row['coins']} tanga (karta)")
             self.db.commit()
             return dict(self.db.execute("SELECT * FROM topups WHERE id=?", (tid,)).fetchone())
@@ -358,7 +362,7 @@ class Store:
         """Admin: balansni aniq songa qo'yadi (sotib olingan 'locked' qismi balansdan oshmaydi)."""
         coins = max(0, int(coins))
         with self.lock:
-            cur = self.db.execute("UPDATE players SET coins=?, locked=MIN(locked, ?) WHERE id=?", (coins, coins, pid))
+            cur = self.db.execute("UPDATE players SET coins=?, locked=MIN(locked, ?), paid=MIN(paid, ?) WHERE id=?", (coins, coins, coins, pid))
             if cur.rowcount == 0:
                 raise ValueError("profil topilmadi")
             self.db.commit()
@@ -378,7 +382,7 @@ class Store:
 
     def withdraw_config(self) -> dict:
         return {"rate": WITHDRAW_RATE, "min_coins": WITHDRAW_MIN_COINS, "min_refs": WITHDRAW_MIN_REFS,
-                "min_som": self.withdraw_som(WITHDRAW_MIN_COINS), "daily_max": WITHDRAW_DAILY_COINS}
+                "min_som": self.withdraw_som(WITHDRAW_MIN_COINS), "daily_max": WITHDRAW_DAILY_COINS, "paid_percent": WITHDRAW_PURCHASED_PERCENT}
 
     def set_wd_free(self, pid: str, on: bool) -> None:
         """Admin: shu odam do'st taklif qilmasdan ham pul yecha oladi."""
@@ -397,9 +401,13 @@ class Store:
         if not exempt and not self.profile(pid).get("wd_free") and self.referrals(pid) < WITHDRAW_MIN_REFS:
             raise ValueError(f"yechish uchun {WITHDRAW_MIN_REFS} ta do'st taklif qilishingiz kerak")
         with self.lock:
-            row = self.db.execute("SELECT coins, locked, created_at, wd_free FROM players WHERE id=?", (pid,)).fetchone()
-            if not row or row["coins"] - min(row["locked"], row["coins"]) < coins:
-                raise ValueError("yechish mumkin bo'lgan tanga yetmaydi (sotib olingan tangalar yechilmaydi)")
+            row = self.db.execute("SELECT coins, locked, paid, created_at, wd_free FROM players WHERE id=?", (pid,)).fetchone()
+            if not row:
+                raise ValueError("profil topilmadi")
+            free = max(0, row["coins"] - row["locked"] - row["paid"])     # to'liq kursda yechiladigan tangalar
+            paid_part = max(0, coins - free)                               # qolgani sotib olingan tangadan (komissiya bilan)
+            if paid_part and (WITHDRAW_PURCHASED_PERCENT <= 0 or paid_part > row["paid"]):
+                raise ValueError("yechish mumkin bo'lgan tanga yetmaydi (sotib olingan tangalar yechilmaydi)" if WITHDRAW_PURCHASED_PERCENT <= 0 else "yechish mumkin bo'lgan tanga yetmaydi")
             tnow = int(now if now is not None else time.time())
             if not exempt and not row["wd_free"] and row["created_at"] and tnow - row["created_at"] < WITHDRAW_MIN_AGE_HOURS * 3600:
                 left_h = -(-(WITHDRAW_MIN_AGE_HOURS * 3600 - (tnow - row["created_at"])) // 3600)
@@ -409,14 +417,14 @@ class Store:
             if not exempt and mine + coins > WITHDRAW_DAILY_COINS:
                 raise ValueError(f"kunlik limit: {WITHDRAW_DAILY_COINS:,} tanga")
             total = self.db.execute("SELECT COALESCE(SUM(som),0) FROM withdrawals WHERE status IN ('pending','paid') AND created_at>=? AND created_at<?", (a, b)).fetchone()[0]
-            if not exempt and total + self.withdraw_som(coins) > WITHDRAW_GLOBAL_DAILY_SOM:
+            som = self.withdraw_som(coins - paid_part) + self.withdraw_som(paid_part) * WITHDRAW_PURCHASED_PERCENT // 100
+            if not exempt and total + som > WITHDRAW_GLOBAL_DAILY_SOM:
                 raise ValueError("bugungi umumiy to'lov limiti tugadi, ertaga urinib ko'ring")
             if self.db.execute("SELECT 1 FROM withdrawals WHERE user_id=? AND status='pending'", (pid,)).fetchone():
                 raise ValueError("avvalgi so'rovingiz hali ko'rib chiqilmoqda")
-            som = self.withdraw_som(coins)
-            self.db.execute("UPDATE players SET coins=coins-? WHERE id=?", (coins, pid))   # so'rov paytida tanga ushlab turiladi
-            cur = self.db.execute("INSERT INTO withdrawals(user_id, coins, som, details, created_at) VALUES(?,?,?,?,?)",
-                                  (pid, coins, som, details, int(now if now is not None else time.time())))
+            self.db.execute("UPDATE players SET coins=coins-?, paid=paid-? WHERE id=?", (coins, paid_part, pid))   # so'rov paytida tanga ushlab turiladi
+            cur = self.db.execute("INSERT INTO withdrawals(user_id, coins, som, details, created_at, paid_part) VALUES(?,?,?,?,?,?)",
+                                  (pid, coins, som, details, int(now if now is not None else time.time()), paid_part))
             self.db.commit()
             return dict(self.db.execute("SELECT * FROM withdrawals WHERE id=?", (cur.lastrowid,)).fetchone())
 
@@ -431,9 +439,9 @@ class Store:
             self.db.execute("UPDATE withdrawals SET status=?, note=?, decided_at=? WHERE id=?",
                             ("paid" if ok else "rejected", note[:200], int(now if now is not None else time.time()), wid))
             if not ok:
-                self.db.execute("UPDATE players SET coins=coins+? WHERE id=?", (row["coins"], row["user_id"]))
+                self.db.execute("UPDATE players SET coins=coins+?, paid=paid+? WHERE id=?", (row["coins"], row["paid_part"], row["user_id"]))
             else:
-                self._ledger(now, "out", row["som"], "UZS", f"withdraw#{wid}", row["user_id"], f"{row['coins']} tanga yechildi")
+                self._ledger(now, "out", row["som"], "UZS", f"withdraw#{wid}", row["user_id"], f"{row['coins']} tanga yechildi" + (f" (sotib olingan: {row['paid_part']})" if row["paid_part"] else ""))
             self.db.commit()
             return dict(self.db.execute("SELECT * FROM withdrawals WHERE id=?", (wid,)).fetchone())
 
@@ -726,9 +734,9 @@ class Store:
             if row["coins"] < item["price"]:
                 raise ValueError(f"tanga yetmaydi (kerak: {item['price']})")
             owned.add(item_id)
-            locked = max(0, row["locked"] - item["price"])    # avval sotib olingan tangalar sarflanadi
-            self.db.execute("UPDATE players SET coins=coins-?, locked=?, owned=? WHERE id=?",
-                            (item["price"], locked, ",".join(sorted(owned - shop.FREE)), pid))
+            paid, locked = self._spend_split(row, item["price"])
+            self.db.execute("UPDATE players SET coins=coins-?, paid=?, locked=?, owned=? WHERE id=?",
+                            (item["price"], paid, locked, ",".join(sorted(owned - shop.FREE)), pid))
             self.db.commit()
 
     def sell(self, pid: str, item_id: str) -> int:
@@ -815,6 +823,13 @@ class Store:
             r = self.db.execute("SELECT MAX(n) FROM pair_games WHERE (a=? OR b=?) AND day=?", (pid, pid, self._day(now))).fetchone()
         return r[0] or 0
 
+    @staticmethod
+    def _spend_split(row, amount: int) -> tuple[int, int]:
+        """Sarflashda avval sotib olingan ('paid'), keyin faqat do'konda yuradigan ('locked') tangalar ishlatiladi."""
+        paid = max(0, row["paid"] - amount)
+        rest = amount - (row["paid"] - paid)
+        return paid, max(0, row["locked"] - rest)
+
     def balance(self, pid: str) -> int:
         with self.lock:
             row = self.db.execute("SELECT coins FROM players WHERE id=?", (pid,)).fetchone()
@@ -823,10 +838,11 @@ class Store:
     def charge_stake(self, pid: str, amount: int) -> None:
         """Tikish: tanga yechiladi (avval sotib olingan 'locked' tangalardan). Yetmasa ValueError."""
         with self.lock:
-            row = self.db.execute("SELECT coins, locked FROM players WHERE id=?", (pid,)).fetchone()
+            row = self.db.execute("SELECT coins, locked, paid FROM players WHERE id=?", (pid,)).fetchone()
             if not row or row["coins"] < amount:
                 raise ValueError("tanga yetmaydi")
-            self.db.execute("UPDATE players SET coins=coins-?, locked=? WHERE id=?", (amount, max(0, row["locked"] - amount), pid))
+            paid, locked = self._spend_split(row, amount)
+            self.db.execute("UPDATE players SET coins=coins-?, paid=?, locked=? WHERE id=?", (amount, paid, locked, pid))
             self.db.commit()
 
     def record_game(self, winner: str, players: list[str], left: list[str] = (), vs_bots: bool = False, stake: int = 0) -> dict:

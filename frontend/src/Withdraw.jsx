@@ -13,12 +13,15 @@ export default function Withdraw({ data, send, go, profile }) {
   const cfg = data?.config;
   const p = data?.profile ?? profile;
   const refs = p?.referrals ?? 0;
-  const free = Math.max(0, (p?.coins ?? 0) - Math.min(p?.locked ?? 0, p?.coins ?? 0));   // yechish mumkin
+  const paidC = p?.paid ?? 0;                                    // sotib olingan (komissiya bilan yechiladi)
+  const free = Math.max(0, (p?.coins ?? 0) - (p?.locked ?? 0) - paidC);   // to'liq kursda yechiladi
+  const pct = cfg?.paid_percent ?? 0;
+  const avail = free + (pct > 0 ? paidC : 0);
   const n = Number(coins) || 0;
-  const som = cfg ? Math.floor((n * cfg.rate) / 1000) : 0;
+  const som = cfg ? Math.floor((Math.min(n, free) * cfg.rate) / 1000 + (Math.max(0, n - free) * cfg.rate * pct) / 100000) : 0;
   const pending = data?.items?.some((w) => w.status === "pending");
   const okRefs = cfg ? data?.exempt || refs >= cfg.min_refs : false;
-  const can = cfg && okRefs && !pending && n >= cfg.min_coins && n <= free && details.trim().length >= 8;
+  const can = cfg && okRefs && !pending && n >= cfg.min_coins && n <= avail && details.trim().length >= 8;
   return (
     <div className="screen">
       <TopBar title={t("Pul yechish")} onBack={() => go("home")} />
@@ -26,7 +29,7 @@ export default function Withdraw({ data, send, go, profile }) {
         <SupportBtn username={data?.support} />
         <div className="panel wdbox">
           <div className="wdbal">🪙 {(p?.coins ?? 0).toLocaleString()}</div>
-          <small>{t("Yechish mumkin:")} <b>{free.toLocaleString()}</b>{(p?.locked ?? 0) > 0 && ` · ${t("sotib olingan")} ${Math.min(p.locked, p.coins).toLocaleString()} 🔒 (${t("faqat do'konda")})`}</small>
+          <small>{t("Yechish mumkin:")} <b>{free.toLocaleString()}</b>{paidC > 0 && (pct > 0 ? ` · ${t("sotib olingan")} ${paidC.toLocaleString()} (${t("{n}% bilan", { n: pct })})` : ` · ${t("sotib olingan")} ${paidC.toLocaleString()} (${t("faqat do'konda")})`)}{(p?.locked ?? 0) > 0 && ` · ${t("bonus")} ${Math.min(p.locked, p.coins).toLocaleString()} (${t("faqat do'konda")})`}</small>
           {cfg && <small>{t("1000 tanga = {a} so'm · eng kami {b} tanga ({c} so'm)", { a: cfg.rate, b: cfg.min_coins.toLocaleString(), c: cfg.min_som.toLocaleString() })}<br />{t("Kunlik limit: {n} tanga", { n: cfg.daily_max.toLocaleString() })}</small>}
         </div>
         {cfg && data?.exempt && <div className="panel wdbox"><b>✅ {t("Siz uchun do'st taklif qilish shart emas.")}</b></div>}

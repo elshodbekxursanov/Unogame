@@ -84,6 +84,7 @@ bash deploy/set-channel.sh @kanalim                       majburiy obuna kanali 
 #   WITHDRAW_MIN_REFS=5           yechish uchun nechta do'st
 #   PAYMENT_TOKEN=...             Click/Payme provider tokeni (ixtiyoriy)
 #   SEASON_START=2026-12-01       1-sezon boshlanadigan kun (har sezon 45 kun)
+#   WITHDRAW_PURCHASED_PERCENT=50  sotib olingan tangani yechganda necha foizi qaytariladi (0 = yechib bo'lmaydi)
 #   WITHDRAW_DAILY_COINS=50000    bitta odam kuniga ko'pi bilan yecha oladigan tanga
 #   WITHDRAW_GLOBAL_DAILY_SOM=2000000   hamma uchun kunlik umumiy to'lov chegarasi (so'm)
 #   WITHDRAW_MIN_AGE_HOURS=24     yangi akkaunt shuncha soatdan keyin yecha oladi

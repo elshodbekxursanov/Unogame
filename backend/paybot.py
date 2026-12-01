@@ -65,7 +65,7 @@ def wd_text(w: dict) -> str:
     st = {"pending": "⏳ kutilmoqda", "paid": "✅ to'langan", "rejected": "❌ rad etilgan"}[w["status"]]
     hh = time.gmtime(w["created_at"] + 5 * 3600)
     return (f"💸 <b>#{w['id']}</b> · {hh.tm_hour:02d}:{hh.tm_min:02d} · {st}\n{name_of(w['user_id'])} (ID <code>{w['user_id']}</code>)\n"
-            f"{w['coins']:,} tanga → <b>{som(w['som'])} so'm</b>\nRekvizit: <code>{w['details']}</code>")
+            f"{w['coins']:,} tanga → <b>{som(w['som'])} so'm</b>" + (f" (sotib olingan {w['paid_part']:,} komissiya bilan)" if w.get("paid_part") else "") + f"\nRekvizit: <code>{w['details']}</code>")
 
 
 def wd_kb(w: dict):
@@ -198,7 +198,7 @@ async def user_cmd(msg: Message, command: CommandObject):
         return
     wl = "\n".join(f"  #{w['id']} {som(w['som'])} so'm {w['status']}" for w in u["withdrawals"]) or "  —"
     tl = "\n".join(f"  #{t['id']} {som(t['som'])} so'm {t['status']}" for t in u["topups"]) or "  —"
-    await say(msg.chat.id, f"👤 <b>{u['name']}</b> (ID <code>{uid}</code>)\n🪙 {u['coins']:,} (sotib olingan 🔒 {min(u['locked'], u['coins']):,})\n"
+    await say(msg.chat.id, f"👤 <b>{u['name']}</b> (ID <code>{uid}</code>)\n🪙 {u['coins']:,} (sotib olingan: {u['paid']:,}, bonus 🔒: {min(u['locked'], u['coins']):,})\n"
                            f"🏆 {u['wins']}/{u['games']} · taklif qilganlar: {u['referrals']} · daraja {u['level']}\n"
                            f"⚠️ Bugun bir xil raqib bilan eng ko'p: {S['store'].pair_max(uid)} o'yin (3 dan oshsa mukofot kamayadi)\n\n"
                            f"💸 Pul yechish:\n{wl}\n\n💳 Tanga to'lovlari:\n{tl}\n\nChek yuborish: <code>/chek {uid}</code>")

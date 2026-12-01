@@ -131,7 +131,7 @@ const TABLE = [
   ["{name} karta oldi", "{name} взял(а) карту", "{name} drew a card"],
   ["{by} {name} ni ushladi! +2 karta", "{by} поймал(а) {name}! +2 карты", "{by} caught {name}! +2 cards"],
   // do'kon
-  ["Telegram Stars yoki so'm bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi (pulga yechib bo'lmaydi).", "Оплата Telegram Stars или в сумах. Купленные монеты тратятся в магазине (вывести деньгами нельзя).", "Pay with Telegram Stars or UZS. Purchased coins are spent in the shop (they can't be cashed out)."],
+  ["Telegram Stars yoki so'm bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi yoki komissiya bilan yechiladi.", "Оплата Telegram Stars или в сумах. Купленные монеты тратятся в магазине или выводятся с комиссией.", "Pay with Telegram Stars or UZS. Purchased coins are spent in the shop or withdrawn with a fee."],
   ["Effektsiz", "Без эффекта", "No effect"],
   ["✓ Sizda bor", "✓ Уже есть", "✓ Owned"],
   ["✓ Tanlangan", "✓ Выбрано", "✓ Equipped"],
@@ -218,6 +218,8 @@ const TABLE = [
   ["Yalpiz", "Мята", "Mint"],
   ["Quyosh botishi", "Закат", "Sunset"],
   ["Binafsha", "Фиолетовый", "Purple"],
+  ["{n}% bilan", "с {n}%", "at {n}%"],
+  ["bonus", "бонус", "bonus"],
   ["Nusxalash", "Копировать", "Copy"],
   ["Nusxalandi ✓", "Скопировано ✓", "Copied ✓"],
   ["To'lovdan keyin chek rasmini botga yuboring: admin tekshirib, tangani qo'shadi ({n} 🪙).", "После оплаты отправьте фото чека боту: администратор проверит и зачислит монеты ({n} 🪙).", "After paying, send a photo of the receipt to the bot: the admin will check it and add the coins ({n} 🪙)."],

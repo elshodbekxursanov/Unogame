@@ -88,7 +88,7 @@ export default function Shop({ data, send, go, tp, initial = "back" }) {
               </div>
             )}
             <SupportBtn username={tp?.support || data?.support} />
-            <p className="hint">{t("Telegram Stars yoki so'm bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi (pulga yechib bo'lmaydi).")}</p>
+            <p className="hint">{t("Telegram Stars yoki so'm bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi yoki komissiya bilan yechiladi.")}</p>
             {packs.map(([id, k]) => (
               <div key={id} className="panel pack">
                 <span className="pk">🪙 {k.coins.toLocaleString()}<small>{t(k.title)}</small></span>

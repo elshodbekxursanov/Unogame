@@ -279,7 +279,7 @@ def test_withdrawal_flow():
     assert s.profile("1")["coins"] == before - sm.WITHDRAW_MIN_COINS                  # to'langan: qaytmaydi
 
 
-def test_purchased_coins_are_not_withdrawable():
+def test_purchased_coins_withdraw_with_commission():
     import pytest
     import uno.store as sm
     s = sm.Store(":memory:")
@@ -287,13 +287,46 @@ def test_purchased_coins_are_not_withdrawable():
     assert s.add_purchase("1", "p300", 300, "ch-1") == 14000
     assert s.add_purchase("1", "p300", 300, "ch-1") is None            # takroriy to'lov ikki marta hisoblanmaydi
     p = s.profile("1")
-    assert p["coins"] == 14000 and p["locked"] == 14000
+    assert p["coins"] == 14000 and p["paid"] == 14000 and p["locked"] == 0
     for i in range(sm.WITHDRAW_MIN_REFS):
         u = f"f{i}"; s.touch(u, u); s.attribute(u, referrer="1"); s.record_game(u, [u]); s.settle_referral(u)
+    # 14 000 sotib olingan tanga bor, lekin minimal 20 000: yetmaydi. Komissiya 0 bo'lsa umuman yechilmaydi
     with pytest.raises(ValueError):
-        s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")   # faqat sotib olingan tanga bor
-    s.buy("1", "back_ocean")                                                      # do'konda sarflash: avval sotib olinganlardan
-    assert s.profile("1")["locked"] == 14000 - 200
+        s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")
+    old = sm.WITHDRAW_PURCHASED_PERCENT
+    s.db.execute("UPDATE players SET coins=coins+10000, paid=paid+10000 WHERE id='1'"); s.db.commit()             # jami 24 000 sotib olingan
+    sm.WITHDRAW_PURCHASED_PERCENT = 0
+    with pytest.raises(ValueError):
+        s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")                                  # komissiya 0: yechilmaydi
+    sm.WITHDRAW_PURCHASED_PERCENT = old
+    pr = s.profile("1")
+    free = pr["coins"] - pr["locked"] - pr["paid"]                         # taklif bonuslaridan: to'liq kursda
+    w = s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")
+    pp = sm.WITHDRAW_MIN_COINS - free
+    assert w["paid_part"] == pp and w["som"] == s.withdraw_som(free) + s.withdraw_som(pp) * old // 100
+    assert s.profile("1")["paid"] == 24000 - pp
+    before_coins = pr["coins"]
+    s.decide_withdrawal(w["id"], ok=False)                                    # rad etilsa: tanga va 'paid' qaytadi
+    assert s.profile("1")["paid"] == 24000 and s.profile("1")["coins"] == before_coins
+    # aralash: avval oddiy (to'liq kurs) tangalar, qolgani komissiya bilan; sarflashda avval 'paid' ketadi
+    s.db.execute("UPDATE players SET coins=coins+30000 WHERE id='1'"); s.db.commit()                              # yana 30 000 oddiy
+    pr = s.profile("1"); free2 = pr["coins"] - pr["locked"] - pr["paid"]
+    w2 = s.request_withdrawal("1", free2 + 10000, "8600 1234 5678 9012", exempt=True)
+    assert w2["paid_part"] == 10000 and w2["som"] == s.withdraw_som(free2) + s.withdraw_som(10000) * old // 100
+    s.decide_withdrawal(w2["id"], ok=False)
+    s.buy("1", "back_ocean")
+    assert s.profile("1")["paid"] == 24000 - 200
+
+
+def test_stake_winnings_stay_shop_only():
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    s.touch("a", "a"); s.touch("b", "b")
+    s.db.execute("UPDATE players SET coins=1000 WHERE id IN ('a','b')"); s.db.commit()
+    s.charge_stake("a", 400); s.charge_stake("b", 400)
+    s.record_game("a", ["a", "b"], stake=400)
+    p = s.profile("a")
+    assert p["locked"] == 800 and p["paid"] == 0                              # tikish yutug'i: faqat do'konda, yechilmaydi
 
 
 def test_lang_saved():
@@ -321,7 +354,7 @@ def test_topup_card_flow():
     assert s.attach_receipt("1", "FILE1")["receipt"] == "FILE1"
     r = s.decide_topup(tp["id"], ok=True)
     p = s.profile("1")
-    assert r["status"] == "approved" and p["coins"] == shop.PACKS["p15"]["coins"] and p["locked"] == p["coins"]
+    assert r["status"] == "approved" and p["coins"] == shop.PACKS["p15"]["coins"] and p["paid"] == p["coins"]
     with pytest.raises(ValueError):
         s.decide_topup(tp["id"], ok=True)                           # ikki marta emas
     assert s.attach_receipt("1", "X") is None                       # kutilayotgan to'lov yo'q
