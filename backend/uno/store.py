@@ -42,7 +42,7 @@ WITHDRAW_DAILY_COINS = int(os.getenv("WITHDRAW_DAILY_COINS", "50000"))        # 
 WITHDRAW_GLOBAL_DAILY_SOM = int(os.getenv("WITHDRAW_GLOBAL_DAILY_SOM", "2000000"))   # hamma uchun kunlik umumiy to'lov chegarasi (so'm)
 WITHDRAW_MIN_AGE_HOURS = int(os.getenv("WITHDRAW_MIN_AGE_HOURS", "24"))        # yangi akkaunt shuncha soatdan keyin yecha oladi
 # Sotib olingan tangani yechish: shuncha foiz qaytariladi (0 = yechib bo'lmaydi). Qolgani komissiya.
-WITHDRAW_PURCHASED_PERCENT = int(os.getenv("WITHDRAW_PURCHASED_PERCENT", "50"))
+WITHDRAW_PURCHASED_PERCENT = int(os.getenv("WITHDRAW_PURCHASED_PERCENT", "100"))
 # omad g'ildiragi: (tanga, og'irlik)
 WHEEL = [(10, 30), (20, 28), (30, 20), (50, 12), (100, 7), (250, 2), (500, 1)]
 # Pul yechish (haqiqiy to'lovni admin qo'lda bajaradi). Qiymatlar .env orqali o'zgaradi
