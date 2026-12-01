@@ -97,6 +97,27 @@ export function IdChip({ id }) {
   );
 }
 
+export const STAKES = [0, 100, 400, 800, 2000];
+
+export function StakePicker({ value, onChange, coins = 0, bots = false }) {
+  return (
+    <div className="stakebox">
+      <div className="lbl">🎯 {tr("Tikish")}</div>
+      <div className="stakes">
+        {STAKES.map((s) => (
+          <button key={s} className={value === s ? "on" : ""} disabled={s > coins} onClick={() => onChange(s)}>{s === 0 ? tr("Bepul") : s}</button>
+        ))}
+      </div>
+      <small className="stakehint">
+        {value === 0 ? tr("Tikmasdan o'ynash: yutqazsangiz ham tanga ketmaydi.")
+          : bots ? tr("Yutsangiz {n} 🪙 olasiz, yutqazsangiz {m} 🪙 ketadi.", { n: Math.floor(value * 1.5), m: value })
+          : tr("Hamma {n} 🪙 tikadi, g'olib hammasini oladi.", { n: value })}
+        {value > 0 && <> {tr("Yutuq do'konda ishlatiladi (pulga yechilmaydi).")}</>}
+      </small>
+    </div>
+  );
+}
+
 export function TitleBadge({ id }) {
   const t = TITLES[id];
   if (!t || id === "title_new") return null;

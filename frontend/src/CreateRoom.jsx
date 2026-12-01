@@ -1,8 +1,9 @@
 import { t } from "./i18n.js";
 import { useState } from "react";
-import { Logo, TopBar } from "./ui.jsx";
+import { Logo, StakePicker, TopBar } from "./ui.jsx";
 
-export default function CreateRoom({ go, send, defaultName }) {
+export default function CreateRoom({ go, send, defaultName, profile }) {
+  const [stake, setStake] = useState(0);
   const [name, setName] = useState("");
   const [size, setSize] = useState(4);
   const [listed, setListed] = useState(false);
@@ -28,13 +29,15 @@ export default function CreateRoom({ go, send, defaultName }) {
         <button onClick={() => setSize(Math.min(8, size + 1))} disabled={size >= 8}>›</button>
       </div>
 
+      <StakePicker value={stake} onChange={setStake} coins={profile?.coins ?? 0} />
+
       <label className="switchrow panel" htmlFor="listed">
         <span>{t("Ochiq xona")}<small>{listed ? t("Ro'yxatda ko'rinadi, har kim kira oladi") : t("Yopiq: faqat kodni bilganlar kiradi")}</small></span>
         <input id="listed" type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
         <i className="sw" />
       </label>
 
-      <button className="btn y wide" onClick={() => send({ type: "create", name, size, listed })}>{t("Yaratish")}</button>
+      <button className="btn y wide" onClick={() => send({ type: "create", name, size, listed, stake })}>{t("Yaratish")}</button>
     </div>
   );
 }

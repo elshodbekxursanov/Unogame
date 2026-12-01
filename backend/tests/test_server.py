@@ -437,3 +437,19 @@ def test_referral_bonus_paid_after_first_game_and_referrer_notified(url):
     ref = app_module.store.profile("880001")
     assert ref["coins"] == REF_COINS and ref["referrals"] == 1
     assert sent and sent[0][0] == 880001 and f"+{REF_COINS}" in sent[0][1]
+
+
+def test_stake_room_checks_and_charges(url):
+    async def run():
+        async with websockets.connect(url) as a:
+            await send(a, **dev("stk1")); await recv(a)
+            await send(a, type="solo", bots=2, stake=400)                 # tanga yo'q
+            m = await recv(a)
+            assert m["type"] == "error" and "tanga" in m["message"]
+            app_module.store.db.execute("UPDATE players SET coins=1000 WHERE id='stk1'"); app_module.store.db.commit()
+            await send(a, type="solo", bots=2, stake=400)
+            st = await next_state(a)
+            assert st["stake"] == 400
+            assert app_module.store.balance("stk1") == 600                # tikish yechildi
+            await send(a, type="leave")
+    asyncio.run(run())

@@ -181,8 +181,8 @@ export default function App() {
   if (state?.started) view = <Game state={state} send={send} emojis={profile?.emojis} />;
   else if (state) view = <Waiting state={state} send={send} />;
   else if (screen === "rooms") view = <Rooms rooms={rooms} stats={stats} send={send} go={go} />;
-  else if (screen === "bots") view = <Bots go={go} send={send} />;
-  else if (screen === "create") view = <CreateRoom go={go} send={send} defaultName={profile.name} />;
+  else if (screen === "bots") view = <Bots go={go} send={send} profile={profile} />;
+  else if (screen === "create") view = <CreateRoom go={go} send={send} defaultName={profile.name} profile={profile} />;
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;
   else if (screen === "rank") view = <Rank rank={rank} send={send} go={go} me={profile.id} />;
   else if (screen === "admin") view = <Admin data={adminStats} send={send} go={go} />;

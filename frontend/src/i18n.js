@@ -30,6 +30,7 @@ export function t(s, vars) {
 const PATTERNS = [
   [/^eng kam miqdor: ([\d,]+) tanga$/, "eng kam miqdor: {n} tanga"],
   [/^tanga yetmaydi \(kerak: (\d+)\)$/, "tanga yetmaydi (kerak: {n})"],
+  [/^tikish uchun tanga yetmaydi \(kerak: (\d+)\)$/, "tikish uchun tanga yetmaydi (kerak: {n})"],
   [/^yechish uchun (\d+) ta do'st taklif qilishingiz kerak$/, "yechish uchun {n} ta do'st taklif qilishingiz kerak"],
 ];
 export function tmsg(msg) {

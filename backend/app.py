@@ -36,6 +36,7 @@ MAX_MSG_BYTES = 4096
 RATE_LIMIT = (20.0, 40.0)  # bitta ulanish: sekundiga xabar, bir zumda ruxsat etilgan eng ko'pi
 manager = RoomManager()
 store = Store()
+manager.wallet = store   # tikish: tanga tekshiruvi va yechilishi
 BOT_NAME = ""  # botning username'i (Telegram o'zi aytadi)
 tgbot = None  # Telegram Bot API (obunani tekshirish uchun), lifespan'da yaratiladi
 
@@ -226,7 +227,7 @@ def finish(room):
     humans = [p for p in g.players if p not in room.bots]
     away = [p for p in humans if p in room.away and p != g.winner]
     players = [p for p in humans if p not in away]
-    room.rewards = store.record_game(g.winner, players, away, vs_bots=bool(room.bots))
+    room.rewards = store.record_game(g.winner, players, away, vs_bots=bool(room.bots), stake=room.stake)
     notes = []
     for pid in players:  # do'st taklifi bilan kelgan odam birinchi o'yinini tugatdi: mukofot
         bonus = store.settle_referral(pid)
@@ -328,11 +329,11 @@ async def ws_endpoint(ws: WebSocket):
                         await ws.send_json({"type": "sub", "need_sub": missing})
                         continue
                     if t == "create":
-                        room = manager.create(user, str(msg.get("name", "")), int(msg.get("size", 4)), bool(msg.get("listed")))
+                        room = manager.create(user, str(msg.get("name", "")), int(msg.get("size", 4)), bool(msg.get("listed")), int(msg.get("stake", 0)))
                     elif t == "join":
                         room = manager.join(str(msg["code"]), user)
                     elif t == "solo":
-                        room = manager.solo(user, int(msg.get("bots", 3)))
+                        room = manager.solo(user, int(msg.get("bots", 3)), int(msg.get("stake", 0)))
                     else:
                         room = manager.quick(user)
                     await attach(room, pid, ws)

@@ -365,3 +365,23 @@ def test_ledger_and_hourly_slots():
     s.remember_msg(5, 10, now=1000); s.remember_msg(5, 11, now=999999)
     assert s.old_msgs(5000) == [(5, 10)]
     s.forget_msgs(5000); assert s.old_msgs(10 ** 9) == [(5, 11)]
+
+
+def test_stake_flow_winner_gets_locked_pot():
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    for u in ("a", "b"):
+        s.touch(u, u); s.db.execute("UPDATE players SET coins=1000 WHERE id=?", (u,))
+    s.db.commit()
+    s.charge_stake("a", 400); s.charge_stake("b", 400)
+    r = s.record_game("a", ["a", "b"], stake=400)
+    assert r["a"]["stake_win"] == 800 and "stake_win" not in r["b"]
+    pa, pb = s.profile("a"), s.profile("b")
+    assert pa["coins"] == 600 + 800 + sm.WIN_COINS and pb["coins"] == 600 + sm.PLAY_COINS
+    assert pa["locked"] == 800                                           # yutuq pulga yechilmaydi
+    # botlarga qarshi: yutsa 1.5x, yutqazsa tikkan ketadi
+    s.charge_stake("a", 100); r = s.record_game("a", ["a"], vs_bots=True, stake=100)
+    assert r["a"]["stake_win"] == 150
+    import pytest
+    with pytest.raises(ValueError):
+        s.charge_stake("b", 10 ** 6)

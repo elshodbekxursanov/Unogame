@@ -33,7 +33,7 @@ export default function Rooms({ rooms, stats, send, go }) {
           <div key={r.code} className="panel roomrow">
             <div className="rico">{r.quick ? "⚡" : "👥"}</div>
             <div className="rmain">
-              <b>{r.name}</b>
+              <b>{r.name}{r.stake > 0 && <span className="stakebadge"> 🎯 {r.stake}</span>}</b>
               <div className="rsub">
                 <span className="mini">{r.players.map((p, i) => <Avatar key={i} p={p} size={20} />)}</span>
                 <span>{r.count}/{r.size}</span>

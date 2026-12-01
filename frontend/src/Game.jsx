@@ -44,6 +44,7 @@ export default function Game({ state, send, emojis = [] }) {
   const prevN = useRef(g.discard_n);
   const [bubbles, setBubbles] = useState({});    // o'yinchi -> {e, k}: tepasida ko'rinadigan emoji-reaksiya
   const [emBar, setEmBar] = useState(false);
+  const tableRef = useRef(null);
   const [burst, setBurst] = useState(null);     // maxsus karta tashlanganda markazda katta belgi
   const [fxShow, setFxShow] = useState(null);     // oxirgi tashlangan karta effekti
   const prevFx = useRef(g.discard_n);
@@ -143,16 +144,25 @@ export default function Game({ state, send, emojis = [] }) {
   const ang = Math.min(6, 44 / Math.max(n - 1, 1));
   const rotations = [-14, 9, -3];
   const iWon = g.winner === me;
+  // kartalar uchib borishi: o'yinchining o'rnidan markazga (tashlanganda) va kolodadan o'yinchiga (olinganda)
+  const tw = tableRef.current?.offsetWidth || 360, th = tableRef.current?.offsetHeight || 420;
+  const vecTo = (pid, base) => {
+    const s = seats.find((x) => x.p.id === pid);
+    if (!s) return null;
+    return { x: s.cos * 0.4 * tw - base, y: s.sin * 0.41 * th + (s.k === 0 ? th * 0.3 : 0) };
+  };
+  const playVec = g.last?.a === "play" ? vecTo(g.last.p, 41) : null;     // karta tashlash markazi o'ngroqda (+41px)
+  const drawVec = g.last?.a === "draw" ? vecTo(g.last.p, -41) : null;    // koloda markazdan chapda
 
   return (
     <div className="game">
       <div className="gamebar">
         <div className="timer">⏱ {g.winner ? "—" : mmss(left)}</div>
-        <div className="gname">{state.name}</div>
+        <div className="gname">{state.name}{state.stake > 0 && <span className="stakebadge"> 🎯 {state.stake}</span>}</div>
         <button className="gear" onClick={() => setMenu(true)} aria-label={t("Sozlamalar")}>⚙️</button>
       </div>
 
-      <div className="tablewrap">
+      <div className="tablewrap" ref={tableRef}>
         <div className="rim" />
         <div className="felt" />
 
@@ -197,6 +207,7 @@ export default function Game({ state, send, emojis = [] }) {
           {myTurn && g.drawn === null && !dealing && <div className="drawarrow">▼</div>}
           <div className={`stack ${myTurn && g.drawn === null ? "can" : ""}`} onClick={() => !dealing && myTurn && g.drawn === null && send({ type: "draw" })}>
             {[3, 2, 1, 0].map((d) => <div key={d} className="layer" style={{ transform: `translate(${-d * 1.6}px, ${-d * 1.6}px)` }}><Card back /></div>)}
+            {drawVec && <div key={`dr${g.draw_left}`} className="flydraw" style={{ "--ex": `${drawVec.x}px`, "--ey": `${drawVec.y}px` }}><Card back small /></div>}
             <small className="left">{g.draw_left}</small>
           </div>
           <div className="discard">
@@ -204,9 +215,12 @@ export default function Game({ state, send, emojis = [] }) {
               const newest = i === g.recent.length - 1;
               return (
                 <div key={newest ? `n${g.discard_n}` : `o${g.discard_n - (g.recent.length - 1 - i)}`}
-                     className={`layer ${newest ? "drop" : ""}`}
+                     className="layer"
                      style={{ transform: `rotate(${rotations[3 - g.recent.length + i]}deg)` }}>
-                  <Card card={c} />
+                  <div className={newest && playVec ? "flyin" : ""}
+                       style={newest && playVec ? { "--sx": `${playVec.x}px`, "--sy": `${playVec.y}px`, "--sr": `${playVec.x < 0 ? -50 : 50}deg` } : undefined}>
+                    <Card card={c} />
+                  </div>
                 </div>
               );
             })}
@@ -266,6 +280,11 @@ export default function Game({ state, send, emojis = [] }) {
             <div className="crown">👑</div>
             <div className={`ribbon ${iWon ? "" : "lost"}`}>{iWon ? t("SIZ YUTDINGIZ!") : t("{name} YUTDI!", { name: nameOf(g.winner).toUpperCase() })}</div>
             {state.reward && <div className="coinchip">🪙 +{state.reward.coins} &nbsp; ✨ +{state.reward.xp} XP</div>}
+            {state.reward?.stake > 0 && (
+              <div className={`coinchip ${state.reward.stake_win ? "" : "lostchip"}`}>
+                🎯 {state.reward.stake_win ? t("Tikish yutug'i: +{n} 🪙", { n: state.reward.stake_win }) : t("Tikish: -{n} 🪙", { n: state.reward.stake })}
+              </div>
+            )}
             {state.reward?.bonus > 0 && <div className="hint">🎁 {t("Do'st taklifi bonusi:")} +{state.reward.bonus} 🪙</div>}
             {isHost
               ? <button className="btn y" onClick={() => send({ type: "rematch" })}>▶ {t("Qayta o'ynash")}</button>

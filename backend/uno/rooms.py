@@ -7,6 +7,7 @@ from .engine import Game, GameError
 
 QUICK_SIZE = 5     # "Tez o'yin" xonasi shuncha kishi yig'ilganda o'zi boshlanadi
 MAX_PLAYERS = 8
+STAKES = (0, 100, 400, 800, 2000)   # tikish miqdorlari (tanga). 0 = bepul o'yin
 MAX_ROOMS = 300    # server xotirasini suiiste'moldan himoya
 BOT_NAMES = ["Ali", "Vali", "Sardor", "Bobur", "Jasur", "Dilnoza", "Aziz", "Madina", "Otabek", "Zilola", "Sherzod", "Nigora", "Javohir", "Malika", "Doston", "Shahzod", "Gulnora", "Behzod", "Kamola", "Rustam", "Nodira", "Umid", "Sevara", "Anvar", "Lola", "Farrux", "Muhlisa", "Temur", "Dildora", "Akmal", "Sitora", "Islom", "Mohira", "Jahongir", "Barno", "Eldor", "Zarina", "Sanjar", "Shahlo", "Abbos", "Laylo", "Ulug'bek", "Feruza", "Hamid", "Aziza", "Bekzod", "Munisa", "Nodir", "Ra'no", "Oybek"]
 
@@ -20,6 +21,7 @@ class Room:
     listed: bool = False        # ochiq xonalar ro'yxatida ko'rinadimi
     quick: bool = False         # "Tez o'yin" xonasi
     solo: bool = False          # "Botlar bilan" xonasi (bitta odam + botlar)
+    stake: int = 0              # har bir o'yinchi tikadigan tanga (g'olib yutuqni oladi)
     bots: dict = field(default_factory=dict)     # bot id -> ism
     names: dict = field(default_factory=dict)    # id -> ism
     photos: dict = field(default_factory=dict)   # id -> rasm havolasi
@@ -44,6 +46,7 @@ class Room:
             "quick": self.quick,
             "listed": self.listed,
             "solo": self.solo,
+            "stake": self.stake,
             "canBots": pid == self.host and self.game is None and not self.quick,
             "players": [{"id": p, "name": self.names[p], "photo": self.photos.get(p), "bot": p in self.bots,
                          **{k: self.deco.get(p, {}).get(k) for k in ("frame", "title", "nfx", "aura", "fx")}} for p in self.order],
@@ -61,6 +64,7 @@ class Room:
 
 class RoomManager:
     def __init__(self):
+        self.wallet = None                    # Store: tikish uchun tangani tekshiradi/yechadi (None: tikish tekshirilmaydi)
         self.rooms: dict[str, Room] = {}
         self.by_player: dict[str, str] = {}   # o'yinchi -> xona kodi (qayta ulanish uchun)
         self.waiting: Room | None = None      # hozir to'lib borayotgan "Tez o'yin" xonasi
@@ -83,7 +87,7 @@ class RoomManager:
         """Ochiq xonalar: boshlanmagan va joyi bor."""
         out = [
             {"code": r.code, "name": r.name, "count": len(r.order), "size": r.size,
-             "quick": r.quick, "host": r.names.get(r.host, ""),
+             "quick": r.quick, "stake": r.stake, "host": r.names.get(r.host, ""),
              "players": [{"name": r.names[p], "photo": r.photos.get(p)} for p in r.order[:4]]}
             for r in self.rooms.values()
             if r.listed and r.game is None and len(r.order) < r.size
@@ -160,11 +164,24 @@ class RoomManager:
             self.waiting = None
 
     # --- ochiq amallar ---
-    def create(self, user: dict, room_name: str = "", size: int = 4, listed: bool = False) -> Room:
+    def _stake(self, stake) -> int:
+        stake = int(stake or 0)
+        if stake not in STAKES:
+            raise GameError("noto'g'ri tikish miqdori")
+        return stake
+
+    def _afford(self, pid: str, stake: int):
+        if stake and self.wallet and self.wallet.balance(pid) < stake:
+            raise GameError(f"tikish uchun tanga yetmaydi (kerak: {stake})")
+
+    def create(self, user: dict, room_name: str = "", size: int = 4, listed: bool = False, stake: int = 0) -> Room:
         size = max(2, min(MAX_PLAYERS, int(size)))
         room_name = (room_name or "").strip()[:24] or f"{user['name']} xonasi"
+        stake = self._stake(stake)
+        self._afford(user["id"], stake)
         self._free(user["id"])
         room = self._new(user["id"], name=room_name, size=size, listed=bool(listed))
+        room.stake = stake
         self._enter(room, user)
         return room
 
@@ -172,6 +189,8 @@ class RoomManager:
         room = self.rooms.get(code.upper())
         if not room:
             raise GameError("xona topilmadi")
+        if user["id"] not in room.order:
+            self._afford(user["id"], room.stake)
         self._free(user["id"], room)
         self._enter(room, user)
         return room
@@ -209,11 +228,14 @@ class RoomManager:
         self._add_bot(room)
         self.dirty.add(room.code)
 
-    def solo(self, user: dict, bots: int = 3) -> Room:
+    def solo(self, user: dict, bots: int = 3, stake: int = 0) -> Room:
         """Botlar bilan o'ynash: odam + 1..5 bot, darhol boshlanadi."""
         bots = max(1, min(5, int(bots)))
+        stake = self._stake(stake)
+        self._afford(user["id"], stake)
         self._free(user["id"])
         room = self._new(user["id"], name="Klassik", size=bots + 1, listed=False, solo=True)
+        room.stake = stake
         self._enter(room, user)
         for _ in range(bots):
             self._add_bot(room)
@@ -221,6 +243,13 @@ class RoomManager:
         return room
 
     def _begin(self, room: Room):
+        humans = [p for p in room.order if p not in room.bots]
+        if room.stake and self.wallet:   # hamma tikishga tanga yetishini tekshirib, keyin yechamiz
+            for p in humans:
+                if self.wallet.balance(p) < room.stake:
+                    raise GameError(f"{room.names.get(p, p)}: tikish uchun tanga yetmaydi")
+            for p in humans:
+                self.wallet.charge_stake(p, room.stake)
         room.away.clear()
         room.recorded = False
         room.rewards = {}

@@ -534,7 +534,21 @@ class Store:
         p["xp_need"] = LEVEL_XP
         return p
 
-    def record_game(self, winner: str, players: list[str], left: list[str] = (), vs_bots: bool = False) -> dict:
+    def balance(self, pid: str) -> int:
+        with self.lock:
+            row = self.db.execute("SELECT coins FROM players WHERE id=?", (pid,)).fetchone()
+        return row["coins"] if row else 0
+
+    def charge_stake(self, pid: str, amount: int) -> None:
+        """Tikish: tanga yechiladi (avval sotib olingan 'locked' tangalardan). Yetmasa ValueError."""
+        with self.lock:
+            row = self.db.execute("SELECT coins, locked FROM players WHERE id=?", (pid,)).fetchone()
+            if not row or row["coins"] < amount:
+                raise ValueError("tanga yetmaydi")
+            self.db.execute("UPDATE players SET coins=coins-?, locked=? WHERE id=?", (amount, max(0, row["locked"] - amount), pid))
+            self.db.commit()
+
+    def record_game(self, winner: str, players: list[str], left: list[str] = (), vs_bots: bool = False, stake: int = 0) -> dict:
         """O'yin tugadi. players: oxirigacha o'ynaganlar (faqat odamlar), left: chiqib ketganlar.
         vs_bots: xonada botlar bor edi: kam mukofot, g'alaba reytingga yozilmaydi."""
         rewards = {}
@@ -565,6 +579,15 @@ class Store:
                 if not vs_bots:
                     self.db.execute("UPDATE players SET games=games+1, streak=0 WHERE id=?", (pid,))
                 rewards[pid] = {"coins": 0, "xp": 0}
+            if stake:
+                # Tikish: tikilgan tanga o'yin boshida yechilgan. G'olib yutuqni oladi; yutuq 'locked': pulga yechilmaydi (qimor bo'lmasligi uchun).
+                humans = list(players) + list(left)
+                payout = int(stake * 1.5) if vs_bots else stake * len(humans)
+                for pid in humans:
+                    rewards.setdefault(pid, {"coins": 0, "xp": 0})["stake"] = stake
+                if winner in humans:
+                    self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (payout, payout, winner))
+                    rewards[winner]["stake_win"] = payout
             self.db.commit()
         return rewards
 

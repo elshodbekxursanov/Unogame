@@ -8,6 +8,7 @@ export default function Waiting({ state, send }) {
     <div className="screen waiting">
       <div className="mini-logo"><Logo size={150} /></div>
       <h2 className="rname">{state.name}</h2>
+      {state.stake > 0 && <div className="stakebadge big">🎯 {t("Tikish")}: {state.stake} 🪙</div>}
       {!state.quick && <div className="codebox">{t("Kod:")} <b className="code">{state.code}</b></div>}
       {!state.quick && <div className="hint">{state.listed ? t("🌐 Ochiq xona: ro'yxatda ko'rinadi, har kim kira oladi") : t("🔒 Yopiq xona: faqat kodni bilganlar kiradi")}</div>}
 

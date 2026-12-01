@@ -1,6 +1,6 @@
 import { t } from "./i18n.js";
 import { useState } from "react";
-import { Avatar, Logo, TopBar } from "./ui.jsx";
+import { Avatar, Logo, StakePicker, TopBar } from "./ui.jsx";
 import { BRAND } from "./brand.js";
 
 // Serverdagi bot ismlari bilan bir xil tartibda (backend/uno/rooms.py)
@@ -10,8 +10,9 @@ function load() {
   try { const n = Number(localStorage.getItem(KEY)); return n >= 1 && n <= 5 ? n : 3; } catch { return 3; }
 }
 
-export default function Bots({ go, send }) {
+export default function Bots({ go, send, profile }) {
   const [n, setN] = useState(load);
+  const [stake, setStake] = useState(0);
   const set = (v) => { setN(v); try { localStorage.setItem(KEY, String(v)); } catch { /* xotira yopiq */ } };
 
   return (
@@ -36,13 +37,15 @@ export default function Bots({ go, send }) {
         </div>
       </div>
 
+      <StakePicker value={stake} onChange={setStake} coins={profile?.coins ?? 0} bots />
+
       <ul className="botnotes">
         <li>{t("Botlar o'z navbatida o'ynaydi, ba'zan «{call}» deyishni unutadi: ularni ushlab oling!", { call: t(BRAND.call) })}</li>
         <li>{t("Siz «{call}» demasangiz, ular sizni ushlab oladi.", { call: t(BRAND.call) })}</li>
         <li>{t("Reytingga ta'sir qilmaydi. G'alaba: 🪙 +60 va ✨ +60 XP, qatnashish: +15 / +20.")}</li>
       </ul>
 
-      <button className="btn y wide" onClick={() => send({ type: "solo", bots: n })}>▶ {t("Boshlash")}</button>
+      <button className="btn y wide" onClick={() => send({ type: "solo", bots: n, stake })}>▶ {t("Boshlash")}</button>
     </div>
   );
 }

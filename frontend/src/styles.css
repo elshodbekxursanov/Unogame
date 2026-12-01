@@ -467,3 +467,25 @@ html[data-bg="bg_holo"] body::before { content:""; position:fixed; inset:0; poin
 @keyframes vsl { from { transform:translateX(-120%); } } @keyframes vsr { from { transform:translateX(120%); } }
 @keyframes vspop { from { transform:scale(0) rotate(-20deg); } }
 @keyframes vsfade { 0%,82% { opacity:1; } 100% { opacity:0; } }
+
+/* tikish */
+.stakebox { display:flex; flex-direction:column; gap:6px; margin:6px 0; }
+.stakes { display:flex; gap:6px; }
+.stakes button { flex:1; padding:9px 2px; border-radius:12px; border:1px solid var(--line); background:var(--panel); font-weight:800; font-size:14px; }
+.stakes button.on { background:linear-gradient(135deg,#ffb02e,#ff7a00); color:#2a0f5e; border-color:#ffd84a; box-shadow:0 0 12px rgba(255,170,40,.6); }
+.stakes button:disabled { opacity:.35; }
+.stakehint { color:rgba(255,255,255,.7); font-size:12px; line-height:1.35; }
+.stakebadge { color:#ffd84a; font-size:.85em; font-weight:800; }
+.stakebadge.big { display:inline-block; padding:5px 14px; border-radius:14px; background:rgba(255,170,40,.18); border:1px solid #ffb02e; font-size:15px; }
+.lostchip { background:rgba(255,80,80,.25) !important; color:#ffb4b4; }
+
+/* yumshoq harakatlar: kartalar uchib boradi, qo'ldagi kartalar silliq siljiydi */
+.hc { transition:left .38s cubic-bezier(.2,.8,.3,1), transform .38s cubic-bezier(.2,.8,.3,1); }
+.flyin { animation:flyin .55s cubic-bezier(.2,.9,.25,1) both; will-change:transform; }
+@keyframes flyin { from { transform:translate(var(--sx),var(--sy)) rotate(var(--sr)) scale(.7); opacity:.7; } 60% { opacity:1; } to { transform:none; opacity:1; } }
+.flydraw { position:absolute; left:0; top:0; width:62px; height:93px; z-index:7; pointer-events:none; animation:flydraw .6s cubic-bezier(.4,0,.3,1) forwards; }
+.flydraw .ucard { width:62px; height:93px; }
+@keyframes flydraw { 0% { transform:none; opacity:1; } 85% { opacity:1; } 100% { transform:translate(var(--ex),var(--ey)) scale(.45) rotate(25deg); opacity:0; } }
+.seat .avwrap { transition:box-shadow .4s ease, transform .4s ease; }
+.avwrap.active { transform:scale(1.07); }
+.felt, .rim { transition:filter .5s; }
