@@ -107,6 +107,10 @@ export default function App() {
         }
         else if (m.type === "rooms") { setRooms(m.rooms); if (m.stats) setStats(m.stats); }
         else if (m.type === "rank") setRank(m);
+        else if (m.type === "invoice") {
+          if (tg?.openInvoice) tg.openInvoice(m.url, (status) => { if (status === "paid") { sock.send(JSON.stringify({ type: "shop" })); haptic("medium"); } });
+          else setError("To'lov faqat Telegram ichida ishlaydi");
+        }
         else if (m.type === "withdraw") { setWd(m); setProfile(m.profile); }
         else if (m.type === "shop") { setShop(m); setProfile(m.profile); }
         else if (m.type === "react") window.dispatchEvent(new CustomEvent("kj-react", { detail: m }));

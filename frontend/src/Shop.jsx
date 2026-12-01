@@ -34,16 +34,29 @@ export default function Shop({ data, send, go }) {
   const owned = new Set(p?.owned ?? []);
   const cats = data?.cats ?? {};
   const items = (data?.items ?? []).filter((i) => i.cat === cat);
+  const packs = Object.entries(data?.packs ?? {});
   const used = (it) => (it.cat === "emoji" ? owned.has(it.id) : p?.equip?.[it.cat] === it.id);
   return (
     <div className="screen">
       <TopBar title="Do'kon" onBack={() => go("home")} right={<div className="coinbar">🪙 {(p?.coins ?? 0).toLocaleString()}</div>} />
       <div className="shop-tabs">
+        <button className={cat === "coins" ? "on" : ""} onClick={() => setCat("coins")}>🪙 Tanga olish</button>
         {Object.entries(cats).map(([k, name]) => <button key={k} className={cat === k ? "on" : ""} onClick={() => setCat(k)}>{name}</button>)}
       </div>
       {!data && <div className="empty">Yuklanmoqda…</div>}
       <div className="list">
-        <div className="shopgrid">
+        {cat === "coins" && (
+          <div className="packs">
+            <p className="hint">⭐ Telegram Stars bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi (pulga yechib bo'lmaydi).</p>
+            {packs.map(([id, k]) => (
+              <button key={id} className="panel pack" onClick={() => send({ type: "buy_coins", pack: id })}>
+                <span className="pk">🪙 {k.coins.toLocaleString()}<small>{k.title}</small></span>
+                <b>⭐ {k.stars}</b>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="shopgrid" style={{ display: cat === "coins" ? "none" : undefined }}>
           {items.map((it) => {
             const has = owned.has(it.id);
             return (

@@ -11,17 +11,19 @@ export default function Withdraw({ data, send, go, profile }) {
   const cfg = data?.config;
   const p = data?.profile ?? profile;
   const refs = p?.referrals ?? 0;
+  const free = Math.max(0, (p?.coins ?? 0) - Math.min(p?.locked ?? 0, p?.coins ?? 0));   // yechish mumkin
   const n = Number(coins) || 0;
   const som = cfg ? Math.floor((n * cfg.rate) / 1000) : 0;
   const pending = data?.items?.some((w) => w.status === "pending");
   const okRefs = cfg ? refs >= cfg.min_refs : false;
-  const can = cfg && okRefs && !pending && n >= cfg.min_coins && n <= (p?.coins ?? 0) && details.trim().length >= 8;
+  const can = cfg && okRefs && !pending && n >= cfg.min_coins && n <= free && details.trim().length >= 8;
   return (
     <div className="screen">
       <TopBar title="Pul yechish" onBack={() => go("profile")} />
       <div className="list">
         <div className="panel wdbox">
           <div className="wdbal">🪙 {(p?.coins ?? 0).toLocaleString()}</div>
+          <small>Yechish mumkin: <b>{free.toLocaleString()}</b>{(p?.locked ?? 0) > 0 && ` · sotib olingan ${Math.min(p.locked, p.coins).toLocaleString()} 🔒 (faqat do'konda)`}</small>
           {cfg && <small>1000 tanga = {cfg.rate} so'm · eng kami {cfg.min_coins.toLocaleString()} tanga ({cfg.min_som.toLocaleString()} so'm)</small>}
         </div>
         {cfg && (

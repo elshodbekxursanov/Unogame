@@ -277,3 +277,20 @@ def test_withdrawal_flow():
     w2 = s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")
     assert s.decide_withdrawal(w2["id"], ok=True)["status"] == "paid"
     assert s.profile("1")["coins"] == before - sm.WITHDRAW_MIN_COINS                  # to'langan: qaytmaydi
+
+
+def test_purchased_coins_are_not_withdrawable():
+    import pytest
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    s.touch("1", "Ali")
+    assert s.add_purchase("1", "p500", 500, "ch-1") == 14000
+    assert s.add_purchase("1", "p500", 500, "ch-1") is None            # takroriy to'lov ikki marta hisoblanmaydi
+    p = s.profile("1")
+    assert p["coins"] == 14000 and p["locked"] == 14000
+    for i in range(sm.WITHDRAW_MIN_REFS):
+        u = f"f{i}"; s.touch(u, u); s.attribute(u, referrer="1"); s.record_game(u, [u]); s.settle_referral(u)
+    with pytest.raises(ValueError):
+        s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")   # faqat sotib olingan tanga bor
+    s.buy("1", "back_ocean")                                                      # do'konda sarflash: avval sotib olinganlardan
+    assert s.profile("1")["locked"] == 14000 - 200

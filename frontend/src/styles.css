@@ -415,3 +415,8 @@ html[data-bg="bg_holo"] body::before { content:""; position:fixed; inset:0; poin
 .wdwarn { color:#ffd84a !important; }
 .wdnote { opacity:.8; line-height:1.4; }
 .wdrow { display:flex; flex-direction:column; gap:3px; padding:10px 12px; font-size:14px; }
+
+.packs { display:flex; flex-direction:column; gap:10px; margin-bottom:10px; }
+.pack { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; font-size:20px; font-weight:900; text-align:left; border-color:#ffd84a !important; }
+.pack .pk { display:flex; flex-direction:column; } .pack small { font-size:12px; font-weight:600; opacity:.7; }
+.pack b { background:#ffd84a; color:#2a0f5e; padding:6px 14px; border-radius:14px; font-size:17px; }

@@ -4,7 +4,7 @@ import re
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import (BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
+from aiogram.types import (BotCommand, CallbackQuery, PreCheckoutQuery, InlineKeyboardButton, InlineKeyboardMarkup,
                            MenuButtonWebApp, Message, WebAppInfo)
 
 from uno.store import WELCOME_COINS
@@ -91,6 +91,26 @@ async def blocked(msg: Message, subs, payload: str = "") -> bool:
         await msg.answer(SUB_TEXT, reply_markup=sub_kb(missing, payload))
         return True
     return False
+
+
+@dp.pre_checkout_query()
+async def pre_checkout(q: PreCheckoutQuery):
+    await q.answer(ok=True)
+
+
+@dp.message(F.successful_payment)
+async def paid(msg: Message, store=None):
+    """Telegram Stars to'lovi o'tdi: tanga beramiz (bir xil to'lov ikki marta hisoblanmaydi)."""
+    sp = msg.successful_payment
+    try:
+        _, pack_id, uid = sp.invoice_payload.split(":")
+        got = store.add_purchase(uid, pack_id, sp.total_amount, sp.telegram_payment_charge_id)
+    except Exception:
+        logging.exception("to'lovni qayta ishlashda xato")
+        await msg.answer("To'lov qabul qilindi, lekin tanga berishda xato bo'ldi. Adminga yozing, albatta hal qilinadi.")
+        return
+    if got:
+        await msg.answer(f"✅ Rahmat! Hisobingizga <b>+{got:,} 🪙</b> qo'shildi. Do'konda ishlating 🛍", parse_mode="HTML")
 
 
 @dp.callback_query(F.data.startswith("wd:"))

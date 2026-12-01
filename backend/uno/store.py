@@ -20,7 +20,7 @@ DAILY = [50, 60, 70, 80, 90, 100, 200]
 TZ_SHIFT = 5 * 3600
 # Pul yechish (haqiqiy to'lovni admin qo'lda bajaradi). Qiymatlar .env orqali o'zgaradi
 WITHDRAW_RATE = int(os.getenv("WITHDRAW_RATE", "2000"))              # 1000 tanga = shuncha so'm
-WITHDRAW_MIN_COINS = int(os.getenv("WITHDRAW_MIN_COINS", "100000"))  # eng kam yechiladigan miqdor
+WITHDRAW_MIN_COINS = int(os.getenv("WITHDRAW_MIN_COINS", "20000"))  # eng kam yechiladigan miqdor
 WITHDRAW_MIN_REFS = int(os.getenv("WITHDRAW_MIN_REFS", "5"))         # shuncha do'st taklif qilgan bo'lishi kerak
 
 
@@ -44,6 +44,8 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             # qaysi manbadan (reklama) yoki qaysi do'st taklifi bilan kelgan: birinchi marta kirgandagina yoziladi
             self.db.execute("CREATE TABLE IF NOT EXISTS attribution(user_id TEXT PRIMARY KEY, source TEXT, referrer TEXT, paid INTEGER NOT NULL DEFAULT 0)")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS payments(
+                charge_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, pack TEXT NOT NULL, stars INTEGER NOT NULL, coins INTEGER NOT NULL, created_at INTEGER NOT NULL)""")
             self.db.execute("""CREATE TABLE IF NOT EXISTS withdrawals(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, coins INTEGER NOT NULL, som INTEGER NOT NULL,
                 details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', note TEXT, created_at INTEGER NOT NULL, decided_at INTEGER)""")
@@ -51,7 +53,7 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
-            for col, typ in (("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
+            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
                 if col not in cols:
                     self.db.execute(f"ALTER TABLE players ADD COLUMN {col} {typ}")
             for col in ("bot_games", "bot_wins"):
@@ -165,6 +167,22 @@ class Store:
             )
             self.db.commit()
 
+    # --- tanga sotib olish (Telegram Stars) ---
+    def add_purchase(self, pid: str, pack_id: str, stars: int, charge_id: str, now: int | None = None) -> int | None:
+        """To'lov o'tdi: tanga beradi. Sotib olingan tangalar 'locked' (pulga yechib bo'lmaydi, do'konda ishlatiladi).
+        Bir xil to'lov ikki marta hisoblanmaydi (None)."""
+        pack = shop.PACKS.get(pack_id)
+        if not pack:
+            raise ValueError("noma'lum paket")
+        with self.lock:
+            cur = self.db.execute("INSERT OR IGNORE INTO payments(charge_id, user_id, pack, stars, coins, created_at) VALUES(?,?,?,?,?,?)",
+                                  (charge_id, pid, pack_id, stars, pack["coins"], int(now if now is not None else time.time())))
+            if cur.rowcount == 0:
+                return None
+            self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (pack["coins"], pack["coins"], pid))
+            self.db.commit()
+        return pack["coins"]
+
     # --- pul yechish ---
     @staticmethod
     def withdraw_som(coins: int) -> int:
@@ -183,9 +201,9 @@ class Store:
         if self.referrals(pid) < WITHDRAW_MIN_REFS:
             raise ValueError(f"yechish uchun {WITHDRAW_MIN_REFS} ta do'st taklif qilishingiz kerak")
         with self.lock:
-            row = self.db.execute("SELECT coins FROM players WHERE id=?", (pid,)).fetchone()
-            if not row or row["coins"] < coins:
-                raise ValueError("tanga yetmaydi")
+            row = self.db.execute("SELECT coins, locked FROM players WHERE id=?", (pid,)).fetchone()
+            if not row or row["coins"] - min(row["locked"], row["coins"]) < coins:
+                raise ValueError("yechish mumkin bo'lgan tanga yetmaydi (sotib olingan tangalar yechilmaydi)")
             if self.db.execute("SELECT 1 FROM withdrawals WHERE user_id=? AND status='pending'", (pid,)).fetchone():
                 raise ValueError("avvalgi so'rovingiz hali ko'rib chiqilmoqda")
             som = self.withdraw_som(coins)
@@ -274,8 +292,9 @@ class Store:
             if row["coins"] < item["price"]:
                 raise ValueError(f"tanga yetmaydi (kerak: {item['price']})")
             owned.add(item_id)
-            self.db.execute("UPDATE players SET coins=coins-?, owned=? WHERE id=?",
-                            (item["price"], ",".join(sorted(owned - shop.FREE)), pid))
+            locked = max(0, row["locked"] - item["price"])    # avval sotib olingan tangalar sarflanadi
+            self.db.execute("UPDATE players SET coins=coins-?, locked=?, owned=? WHERE id=?",
+                            (item["price"], locked, ",".join(sorted(owned - shop.FREE)), pid))
             self.db.commit()
 
     def sell(self, pid: str, item_id: str) -> int:

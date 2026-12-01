@@ -21,6 +21,7 @@ from uno.subs import Subscriptions, load_channels
 load_dotenv()
 log = logging.getLogger("uno")
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
+BRAND_NAME = "Karta Jangi"
 DEV = os.getenv("DEV") == "1"  # Telegramsiz brauzerda sinash uchun
 TURN_SECONDS = float(os.getenv("TURN_SECONDS", "40"))              # bitta yurish uchun vaqt
 DISCONNECT_SECONDS = float(os.getenv("DISCONNECT_SECONDS", "15"))  # aloqasi uzilgan o'yinchiga muhlat (qayta ulansin)
@@ -334,6 +335,17 @@ async def ws_endpoint(ws: WebSocket):
                         await ws.send_json({"type": "admin_stats", "stats": stats(), "starts": store.start_stats(),
                                             "players": store.count_players(), "sources": store.source_stats(10)})
                     continue
+                elif t == "buy_coins":
+                    pack = shop.PACKS.get(str(msg.get("pack", "")))
+                    if not pack or not tgbot:
+                        await ws.send_json({"type": "error", "message": "To'lov hozir mavjud emas"})
+                        continue
+                    from aiogram.types import LabeledPrice
+                    url = await tgbot.create_invoice_link(
+                        title=f"{pack['coins']:,} tanga", description=f"{BRAND_NAME}: do'kon uchun {pack['coins']:,} tanga",
+                        payload=f"pack:{msg['pack']}:{pid}", currency="XTR", prices=[LabeledPrice(label=f"{pack['coins']:,} tanga", amount=pack["stars"])])
+                    await ws.send_json({"type": "invoice", "url": url})
+                    continue
                 elif t == "withdraw_info":
                     await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid),
                                         "profile": store.profile(pid)})
@@ -357,7 +369,7 @@ async def ws_endpoint(ws: WebSocket):
                     await ws.send_json({"type": "profile", "profile": store.profile(pid), "daily": got})
                     continue
                 elif t == "shop":
-                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "profile": store.profile(pid)})
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "profile": store.profile(pid)})
                     continue
                 elif t in ("buy", "equip", "sell"):
                     try:
@@ -370,7 +382,7 @@ async def ws_endpoint(ws: WebSocket):
                         room.deco[pid] = user["deco"]
                         manager.dirty.add(room.code)
                         await flush(room)
-                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "profile": store.profile(pid)})
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "profile": store.profile(pid)})
                     continue
                 elif t == "profile":
                     await ws.send_json({"type": "profile", "profile": store.profile(pid)})
