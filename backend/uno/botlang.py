@@ -79,6 +79,26 @@ T = {
         "ru": "❌ Заявка #{id} отклонена, {coins} монет возвращены на ваш счёт.",
         "en": "❌ Request #{id} was rejected, {coins} coins were returned to your balance.",
     },
+    "tp_got": {
+        "uz": "✅ Chek qabul qilindi (#{id}). Admin tekshirib, tangani qo'shadi. Natija haqida xabar beramiz.",
+        "ru": "✅ Чек получен (#{id}). Администратор проверит и зачислит монеты. Мы сообщим о результате.",
+        "en": "✅ Receipt received (#{id}). The admin will check it and add your coins. We'll let you know.",
+    },
+    "tp_none": {
+        "uz": "Avval ilovada «Tanga olish» → paket → «Kartaga o'tkazish» ni tanlang, so'ng chekni shu yerga yuboring.",
+        "ru": "Сначала в приложении выберите «Купить монеты» → пакет → «Перевод на карту», затем отправьте чек сюда.",
+        "en": "First pick “Buy coins” → a pack → “Card transfer” in the app, then send the receipt here.",
+    },
+    "tp_ok": {
+        "uz": "✅ To'lovingiz #{id} tasdiqlandi: <b>+{coins} 🪙</b> hisobingizga qo'shildi. Do'konda ishlating 🛍",
+        "ru": "✅ Ваш платёж #{id} подтверждён: <b>+{coins} 🪙</b> зачислено. Тратьте в магазине 🛍",
+        "en": "✅ Your payment #{id} is confirmed: <b>+{coins} 🪙</b> added. Spend them in the shop 🛍",
+    },
+    "tp_no": {
+        "uz": "❌ To'lovingiz #{id} tasdiqlanmadi. Savol bo'lsa, adminga yozing.",
+        "ru": "❌ Платёж #{id} не подтверждён. Если есть вопросы, напишите администратору.",
+        "en": "❌ Payment #{id} was not confirmed. Contact the admin if you have questions.",
+    },
     "rules": {
         "uz": None,
         "ru": (f"<b>Правила {BRAND}</b>\n"

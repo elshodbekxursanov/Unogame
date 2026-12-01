@@ -114,6 +114,99 @@ async def paid(msg: Message, store=None):
         await msg.answer(tr("paid_ok", lang_of(msg.from_user, store), coins=f"{got:,}"), parse_mode="HTML")
 
 
+@dp.message(F.photo | F.document)
+async def receipt(msg: Message, bot: Bot, subs=None, store=None, admins=None):
+    """Foydalanuvchi to'lov chekini yubordi: adminlarga tugmalar bilan uzatamiz."""
+    if not store or not msg.from_user:
+        return
+    lang = lang_of(msg.from_user, store)
+    fid = msg.photo[-1].file_id if msg.photo else (msg.document.file_id if msg.document else None)
+    tp = store.attach_receipt(str(msg.from_user.id), fid) if fid else None
+    if not tp:
+        await msg.answer(tr("tp_none", lang))
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"tp:ok:{tp['id']}"),
+                                                InlineKeyboardButton(text="❌ Rad etish", callback_data=f"tp:no:{tp['id']}")]])
+    caption = (f"💳 <b>Tanga to'lovi #{tp['id']}</b>\nFoydalanuvchi: {msg.from_user.full_name} (ID {tp['user_id']})\n"
+               f"Paket: {tp['coins']:,} tanga → <b>{tp['som']:,} so'm</b>\n\nKartangizga pul tushganini tekshirib, tasdiqlang.")
+    for admin in admins or ():
+        try:
+            if msg.photo:
+                await bot.send_photo(admin, fid, caption=caption, reply_markup=kb, parse_mode="HTML")
+            else:
+                await bot.send_document(admin, fid, caption=caption, reply_markup=kb, parse_mode="HTML")
+        except Exception:
+            log.exception("adminga chek yuborib bo'lmadi")
+    await msg.answer(tr("tp_got", lang, id=tp["id"]))
+
+
+@dp.callback_query(F.data.startswith("tp:"))
+async def topup_decision(cb: CallbackQuery, bot: Bot, store=None, admins=None):
+    if not is_admin(cb.from_user.id, admins) or not store:
+        await cb.answer("Faqat admin uchun", show_alert=True)
+        return
+    _, act, tid = cb.data.split(":")
+    try:
+        tp = store.decide_topup(int(tid), act == "ok")
+    except ValueError as e:
+        await cb.answer(str(e), show_alert=True)
+        return
+    ok = tp["status"] == "approved"
+    if cb.message:
+        mark = "✅ TASDIQLANDI, tanga qo'shildi" if ok else "❌ RAD ETILDI"
+        try:
+            await cb.message.edit_caption(caption=f"{cb.message.html_text}\n\n{mark}", parse_mode="HTML")
+        except Exception:
+            pass
+    if tp["user_id"].isdigit():
+        try:
+            ulang = store.get_lang(tp["user_id"]) or "uz"
+            await bot.send_message(int(tp["user_id"]), tr("tp_ok", ulang, id=tp["id"], coins=f"{tp['coins']:,}") if ok else tr("tp_no", ulang, id=tp["id"]), parse_mode="HTML")
+        except Exception:
+            pass
+    await cb.answer("Bajarildi")
+
+
+@dp.message(Command("karta"))
+async def set_card(msg: Message, command: CommandObject, store=None, admins=None):
+    """Admin: to'lov kartasi. /karta 8600123456789012 Ism Familiya"""
+    if not await admin_only(msg, admins):
+        return
+    arg = (command.args or "").strip()
+    if not arg:
+        await msg.answer(f"Hozirgi karta: <code>{store.get_setting('pay_card') or '—'}</code> {store.get_setting('pay_owner') or ''}\n"
+                         "O'zgartirish: <code>/karta 8600123456789012 Ism Familiya</code>", parse_mode="HTML")
+        return
+    tokens = arg.split()
+    digits = []
+    while tokens and tokens[0].isdigit():
+        digits.append(tokens.pop(0))
+    num, owner = "".join(digits), " ".join(tokens)
+    if not 12 <= len(num) <= 19:
+        await msg.answer("Karta raqamini to'g'ri yozing: <code>/karta 8600 1234 5678 9012 Ism Familiya</code>", parse_mode="HTML")
+        return
+    store.set_setting("pay_card", num)
+    store.set_setting("pay_owner", owner.strip())
+    await msg.answer(f"✅ Karta saqlandi: <code>{num}</code> {owner.strip()}\nEndi ilovada «Tanga olish» da «Kartaga o'tkazish» tugmasi chiqadi.", parse_mode="HTML")
+
+
+@dp.message(Command("tanga_ber"))
+async def grant(msg: Message, command: CommandObject, store=None, admins=None):
+    """Admin: qo'lda tanga berish. /tanga_ber ID SON"""
+    if not await admin_only(msg, admins):
+        return
+    parts = (command.args or "").split()
+    if len(parts) != 2 or not parts[0].isdigit() or not re.fullmatch(r"-?\d{1,9}", parts[1]):
+        await msg.answer("Foydalanish: <code>/tanga_ber ID SON</code> (masalan <code>/tanga_ber 123456789 500</code>)", parse_mode="HTML")
+        return
+    try:
+        store.grant_coins(parts[0], int(parts[1]))
+    except ValueError as e:
+        await msg.answer(f"Xato: {e}")
+        return
+    await msg.answer(f"✅ {parts[0]} ga {int(parts[1]):+,} 🪙")
+
+
 @dp.callback_query(F.data.startswith("wd:"))
 async def withdraw_decision(cb: CallbackQuery, bot: Bot, store=None, admins=None):
     if not is_admin(cb.from_user.id, admins) or not store:
@@ -245,6 +338,8 @@ ADMIN_HELP = (
     "/tekshir <code>ID</code>: shu foydalanuvchi kanallarga obuna ekanini tekshirish (ID'ni u botga /id yozib bilib beradi)\n"
     "/ochir_foydalanuvchi <code>ID</code>: foydalanuvchi so'rovi bo'yicha uning ma'lumotini o'chirish\n"
     "/yechish: kutilayotgan pul yechish so'rovlari\n"
+    "/karta <code>8600… Ism</code>: tanga sotib olish uchun karta (chek shu kartaga)\n"
+    "/tanga_ber <code>ID SON</code>: qo'lda tanga berish\n"
     "/statistika (yoki /stat): statistika — /start bosganlar, onlayn, manbalar\n"
     "/admin: shu panel\n\n"
     "Muhim: bot kanalda <b>administrator</b> bo'lishi shart. Kanal ID'sini bilish uchun kanaldan biror postni shu botga yo'llang (forward)."

@@ -354,6 +354,23 @@ async def ws_endpoint(ws: WebSocket):
                     with contextlib.suppress(ValueError):
                         store.set_lang(pid, str(msg.get("lang", "")))
                     continue
+                elif t == "topup":
+                    card = store.get_setting("pay_card")
+                    if not card:
+                        await ws.send_json({"type": "error", "message": "To'lov hozir mavjud emas"})
+                        continue
+                    try:
+                        tp = store.create_topup(pid, str(msg.get("pack", "")))
+                    except ValueError as e:
+                        await ws.send_json({"type": "error", "message": str(e)})
+                        continue
+                    await ws.send_json({"type": "topup", "topup": tp, "card": {"number": card, "owner": store.get_setting("pay_owner") or ""}})
+                    continue
+                elif t == "topup_info":
+                    card = store.get_setting("pay_card")
+                    await ws.send_json({"type": "topup", "pending": store.topups(pid, pending_only=True, limit=1),
+                                        "card": {"number": card, "owner": store.get_setting("pay_owner") or ""} if card else None})
+                    continue
                 elif t == "withdraw_info":
                     await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid),
                                         "profile": store.profile(pid)})
@@ -377,7 +394,7 @@ async def ws_endpoint(ws: WebSocket):
                     await ws.send_json({"type": "profile", "profile": store.profile(pid), "daily": got})
                     continue
                 elif t == "shop":
-                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "profile": store.profile(pid)})
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "card_pay": bool(store.get_setting("pay_card")), "profile": store.profile(pid)})
                     continue
                 elif t in ("buy", "equip", "sell"):
                     try:
@@ -390,7 +407,7 @@ async def ws_endpoint(ws: WebSocket):
                         room.deco[pid] = user["deco"]
                         manager.dirty.add(room.code)
                         await flush(room)
-                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "profile": store.profile(pid)})
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "card_pay": bool(store.get_setting("pay_card")), "profile": store.profile(pid)})
                     continue
                 elif t == "profile":
                     await ws.send_json({"type": "profile", "profile": store.profile(pid)})

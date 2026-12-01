@@ -45,6 +45,7 @@ export default function App() {
   const [adminStats, setAdminStats] = useState(null);
   const [shop, setShop] = useState(null);
   const [wd, setWd] = useState(null);
+  const [tp, setTp] = useState(null);
   const [lang, setLangState] = useState(getLang());
   const onLang = (l) => { setLang(l); setLangState(l); ws.current?.send?.(JSON.stringify({ type: "lang", lang: l })); };
   const [stats, setStats] = useState(null);       // onlayn ko'rsatkichlar
@@ -115,6 +116,7 @@ export default function App() {
           if (tg?.openInvoice) tg.openInvoice(m.url, (status) => { if (status === "paid") { sock.send(JSON.stringify({ type: "shop" })); haptic("medium"); } });
           else setError(t("To'lov faqat Telegram ichida ishlaydi"));
         }
+        else if (m.type === "topup") setTp(m);
         else if (m.type === "withdraw") { setWd(m); setProfile(m.profile); }
         else if (m.type === "shop") { setShop(m); setProfile(m.profile); }
         else if (m.type === "react") window.dispatchEvent(new CustomEvent("kj-react", { detail: m }));
@@ -185,8 +187,8 @@ export default function App() {
   else if (screen === "rank") view = <Rank rank={rank} send={send} go={go} me={profile.id} />;
   else if (screen === "admin") view = <Admin data={adminStats} send={send} go={go} />;
   else if (screen === "withdraw") view = <Withdraw data={wd} send={send} go={go} profile={profile} />;
-  else if (screen === "shop") view = <Shop data={shop} send={send} go={go} />;
-  else if (screen === "coins") view = <Shop data={shop} send={send} go={go} initial="coins" />;
+  else if (screen === "shop") view = <Shop data={shop} send={send} go={go} tp={tp} />;
+  else if (screen === "coins") view = <Shop data={shop} send={send} go={go} tp={tp} initial="coins" />;
   else if (screen === "settings") view = <Settings go={go} onLang={onLang} />;
   else view = <Home profile={profile} stats={stats} go={go} send={send} demo={__OFFLINE__} />;
 

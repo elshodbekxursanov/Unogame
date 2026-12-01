@@ -46,6 +46,9 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS attribution(user_id TEXT PRIMARY KEY, source TEXT, referrer TEXT, paid INTEGER NOT NULL DEFAULT 0)")
             self.db.execute("""CREATE TABLE IF NOT EXISTS payments(
                 charge_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, pack TEXT NOT NULL, stars INTEGER NOT NULL, coins INTEGER NOT NULL, created_at INTEGER NOT NULL)""")
+            self.db.execute("""CREATE TABLE IF NOT EXISTS topups(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, pack TEXT NOT NULL, som INTEGER NOT NULL, coins INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending', receipt TEXT, created_at INTEGER NOT NULL, decided_at INTEGER)""")
             self.db.execute("""CREATE TABLE IF NOT EXISTS withdrawals(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, coins INTEGER NOT NULL, som INTEGER NOT NULL,
                 details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', note TEXT, created_at INTEGER NOT NULL, decided_at INTEGER)""")
@@ -182,6 +185,64 @@ class Store:
             self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (pack["coins"], pack["coins"], pid))
             self.db.commit()
         return pack["coins"]
+
+    # --- kartaga o'tkazma orqali tanga olish (chek + admin tasdig'i) ---
+    def create_topup(self, pid: str, pack_id: str, now: int | None = None) -> dict:
+        pack = shop.PACKS.get(pack_id)
+        if not pack:
+            raise ValueError("noma'lum paket")
+        with self.lock:
+            if self.db.execute("SELECT 1 FROM topups WHERE user_id=? AND status='pending'", (pid,)).fetchone():
+                raise ValueError("avvalgi to'lovingiz hali tasdiqlanmagan")
+            cur = self.db.execute("INSERT INTO topups(user_id, pack, som, coins, created_at) VALUES(?,?,?,?,?)",
+                                  (pid, pack_id, pack["som"], pack["coins"], int(now if now is not None else time.time())))
+            self.db.commit()
+            return dict(self.db.execute("SELECT * FROM topups WHERE id=?", (cur.lastrowid,)).fetchone())
+
+    def attach_receipt(self, pid: str, file_id: str) -> dict | None:
+        """Foydalanuvchi chek rasmini yubordi: oxirgi kutilayotgan to'lovga biriktiriladi."""
+        with self.lock:
+            row = self.db.execute("SELECT * FROM topups WHERE user_id=? AND status='pending' ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
+            if not row:
+                return None
+            self.db.execute("UPDATE topups SET receipt=? WHERE id=?", (file_id, row["id"]))
+            self.db.commit()
+            return dict(self.db.execute("SELECT * FROM topups WHERE id=?", (row["id"],)).fetchone())
+
+    def decide_topup(self, tid: int, ok: bool, now: int | None = None) -> dict:
+        """Admin: tasdiqlasa tanga beriladi (pulga yechilmaydi), rad etsa hech narsa o'zgarmaydi."""
+        with self.lock:
+            row = self.db.execute("SELECT * FROM topups WHERE id=?", (tid,)).fetchone()
+            if not row:
+                raise ValueError("to'lov topilmadi")
+            if row["status"] != "pending":
+                raise ValueError("bu to'lov allaqachon ko'rib chiqilgan")
+            self.db.execute("UPDATE topups SET status=?, decided_at=? WHERE id=?",
+                            ("approved" if ok else "rejected", int(now if now is not None else time.time()), tid))
+            if ok:
+                self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (row["coins"], row["coins"], row["user_id"]))
+            self.db.commit()
+            return dict(self.db.execute("SELECT * FROM topups WHERE id=?", (tid,)).fetchone())
+
+    def topups(self, pid: str | None = None, pending_only: bool = False, limit: int = 10) -> list[dict]:
+        q, a, cond = "SELECT * FROM topups", [], []
+        if pid is not None:
+            cond.append("user_id=?"); a.append(pid)
+        if pending_only:
+            cond.append("status='pending'")
+        if cond:
+            q += " WHERE " + " AND ".join(cond)
+        with self.lock:
+            rows = self.db.execute(q + " ORDER BY id DESC LIMIT ?", (*a, limit)).fetchall()
+        return [dict(r) for r in rows]
+
+    def grant_coins(self, pid: str, coins: int) -> None:
+        """Admin: qo'lda tanga berish (oddiy tanga, yechilishi mumkin; manfiy bo'lsa ayiradi)."""
+        with self.lock:
+            cur = self.db.execute("UPDATE players SET coins=MAX(0, coins+?) WHERE id=?", (int(coins), pid))
+            if cur.rowcount == 0:
+                raise ValueError("profil topilmadi")
+            self.db.commit()
 
     # --- pul yechish ---
     @staticmethod

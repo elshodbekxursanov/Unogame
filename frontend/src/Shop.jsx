@@ -4,6 +4,7 @@ import { Avatar, TopBar } from "./ui.jsx";
 import Card from "./Card.jsx";
 import { BGS, FX, TABLES, TITLES, WINFX, nameCls, titleStyle } from "./cosmetics.js";
 import { PlayFx, WinFx } from "./Fx.jsx";
+import { BOT } from "./ui.jsx";
 
 // narxga qarab noyoblik darajasi
 const RARITY = [
@@ -27,10 +28,13 @@ function Preview({ it, me }) {
   return <div className="bgpv" data-bgp={it.id} style={{ background: BGS[it.id] }} />;
 }
 
-export default function Shop({ data, send, go, initial = "back" }) {
+export default function Shop({ data, send, go, tp, initial = "back" }) {
   const [cat, setCat] = useState(initial);
   const [sure, setSure] = useState(null);   // sotishni tasdiqlash: bosilgan buyum id'si
-  useEffect(() => { send({ type: "shop" }); }, []); // eslint-disable-line
+  useEffect(() => { send({ type: "shop" }); send({ type: "topup_info" }); }, []); // eslint-disable-line
+  const [copied, setCopied] = useState(false);
+  const cur = tp?.topup ?? tp?.pending?.[0];   // kutilayotgan kartali to'lov
+  const card = tp?.card;
   const p = data?.profile;
   const owned = new Set(p?.owned ?? []);
   const cats = data?.cats ?? {};
@@ -48,12 +52,23 @@ export default function Shop({ data, send, go, initial = "back" }) {
       <div className="list">
         {cat === "coins" && (
           <div className="packs">
+            {cur && card && (
+              <div className="panel tpbox">
+                <b>{t("Kartaga o'tkazing:")} {cur.som.toLocaleString()} {t("so'm")}</b>
+                <button className="cardnum" onClick={() => { navigator.clipboard?.writeText(card.number); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{card.number} <small>{copied ? t("Nusxalandi ✓") : t("Nusxalash")}</small></button>
+                {card.owner && <small>{card.owner}</small>}
+                <small>{t("To'lovdan keyin chek rasmini botga yuboring: admin tekshirib, tangani qo'shadi ({n} 🪙).", { n: cur.coins.toLocaleString() })}</small>
+                {BOT && <button className="invbtn" onClick={() => (window.Telegram?.WebApp?.openTelegramLink ? window.Telegram.WebApp.openTelegramLink(`https://t.me/${BOT}`) : window.open(`https://t.me/${BOT}`, "_blank"))}>📎 {t("Chekni botga yuborish")}</button>}
+                <small className="wdwarn">{cur.receipt ? t("Chek yuborilgan, admin tekshirmoqda…") : t("Chek hali yuborilmagan")}</small>
+              </div>
+            )}
             <p className="hint">{t("Telegram Stars yoki so'm bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi (pulga yechib bo'lmaydi).")}</p>
             {packs.map(([id, k]) => (
               <div key={id} className="panel pack">
                 <span className="pk">🪙 {k.coins.toLocaleString()}<small>{t(k.title)}</small></span>
                 <span className="packrow">
                   <button className="st" onClick={() => send({ type: "buy_coins", pack: id, method: "stars" })}>⭐ {k.stars}</button>
+                  {data?.card_pay && <button className="sm" onClick={() => send({ type: "topup", pack: id })}>🏦 {k.som.toLocaleString()} {t("so'm")}</button>}
                   {data?.som_pay && <button className="sm" onClick={() => send({ type: "buy_coins", pack: id, method: "som" })}>💳 {k.som.toLocaleString()} {t("so'm")}</button>}
                 </span>
               </div>

@@ -306,3 +306,25 @@ def test_lang_saved():
     assert s.get_lang("1") == "ru"
     with pytest.raises(ValueError):
         s.set_lang("1", "xx")
+
+
+def test_topup_card_flow():
+    import pytest
+    from uno import shop
+    from uno.store import Store
+    s = Store(":memory:")
+    s.touch("1", "Ali")
+    tp = s.create_topup("1", "p15")
+    assert tp["status"] == "pending" and tp["som"] == shop.PACKS["p15"]["som"]
+    with pytest.raises(ValueError):
+        s.create_topup("1", "p30")                                  # bitta kutilayotgan
+    assert s.attach_receipt("1", "FILE1")["receipt"] == "FILE1"
+    r = s.decide_topup(tp["id"], ok=True)
+    p = s.profile("1")
+    assert r["status"] == "approved" and p["coins"] == shop.PACKS["p15"]["coins"] and p["locked"] == p["coins"]
+    with pytest.raises(ValueError):
+        s.decide_topup(tp["id"], ok=True)                           # ikki marta emas
+    assert s.attach_receipt("1", "X") is None                       # kutilayotgan to'lov yo'q
+    t2 = s.create_topup("1", "p30"); s.decide_topup(t2["id"], ok=False)
+    assert s.profile("1")["coins"] == shop.PACKS["p15"]["coins"]    # rad etilsa o'zgarmaydi
+    s.grant_coins("1", 100); assert s.profile("1")["coins"] == shop.PACKS["p15"]["coins"] + 100
