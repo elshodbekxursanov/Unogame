@@ -4,7 +4,7 @@ import { Avatar, TopBar } from "./ui.jsx";
 import Card from "./Card.jsx";
 import { BGS, FX, TABLES, TITLES, WINFX, nameCls, titleStyle } from "./cosmetics.js";
 import { PlayFx, WinFx } from "./Fx.jsx";
-import { BOT } from "./ui.jsx";
+import { BOT, IdChip } from "./ui.jsx";
 
 // narxga qarab noyoblik darajasi
 const RARITY = [
@@ -57,6 +57,8 @@ export default function Shop({ data, send, go, tp, initial = "back" }) {
                 <b>{t("Kartaga o'tkazing:")} {cur.som.toLocaleString()} {t("so'm")}</b>
                 <button className="cardnum" onClick={() => { navigator.clipboard?.writeText(card.number); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{card.number} <small>{copied ? t("Nusxalandi ✓") : t("Nusxalash")}</small></button>
                 {card.owner && <small>{card.owner}</small>}
+                <IdChip id={cur.user_id} />
+                <small className="wdwarn">{t("Chekni yuborganda ID raqamingizni ham yozing (yuqorida).")}</small>
                 <small>{t("To'lovdan keyin chek rasmini botga yuboring: admin tekshirib, tangani qo'shadi ({n} 🪙).", { n: cur.coins.toLocaleString() })}</small>
                 {(tp?.bot || BOT) ? <button className="invbtn" onClick={() => { const u = `https://t.me/${tp?.bot || BOT}`; if (window.Telegram?.WebApp?.openTelegramLink) window.Telegram.WebApp.openTelegramLink(u); else window.open(u, "_blank"); }}>📎 {t("Chekni botga yuborish")}</button> : <small className="wdwarn">{t("Chek rasmini shu bot chatiga yuboring.")}</small>}
                 <small className="wdwarn">{cur.receipt ? t("Chek yuborilgan, admin tekshirmoqda…") : t("Chek hali yuborilmagan")}</small>

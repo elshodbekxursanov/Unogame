@@ -87,6 +87,16 @@ export function Online({ stats }) {
   );
 }
 
+export function IdChip({ id }) {
+  const [ok, setOk] = useState(false);
+  if (!id) return null;
+  return (
+    <button className="idchip" onClick={() => { navigator.clipboard?.writeText(String(id)); setOk(true); setTimeout(() => setOk(false), 1800); }}>
+      ID: <b>{id}</b> <small>{ok ? tr("Nusxalandi ✓") : tr("Nusxalash")}</small>
+    </button>
+  );
+}
+
 export function TitleBadge({ id }) {
   const t = TITLES[id];
   if (!t || id === "title_new") return null;
