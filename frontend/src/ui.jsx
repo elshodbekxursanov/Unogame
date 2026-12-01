@@ -1,7 +1,7 @@
 import { t as tr } from "./i18n.js";
 import { useState } from "react";
 import { BRAND } from "./brand.js";
-import { TITLES, frameCss, setThemeMode, titleStyle } from "./cosmetics.js";
+import { TITLES, frameCss, titleStyle } from "./cosmetics.js";
 
 const tg = window.Telegram?.WebApp;
 const COLORS = ["#8e24aa", "#00897b", "#f4511e", "#3949ab", "#c79100", "#d81b60", "#0288d1", "#6d4c41"];
@@ -101,13 +101,6 @@ export function SupportBtn({ username }) {
   if (!username) return null;
   const open = () => { const u = `https://t.me/${username}`; if (tg?.openTelegramLink) tg.openTelegramLink(u); else window.open(u, "_blank"); };
   return <button className="supportbtn" onClick={open}>💬 {tr("To'lov kelmadimi? Adminga yozish")} <small>@{username}</small></button>;
-}
-
-// kunduzgi / tungi rejimni bir bosishda almashtirish (bosh sahifada)
-export function ThemeToggle() {
-  const [, tick] = useState(0);
-  const dark = document.documentElement.dataset.theme === "dark";
-  return <button className="themebtn" aria-label={tr("Mavzu")} onClick={() => { setThemeMode(dark ? "light" : "dark"); tick((n) => n + 1); }}>{dark ? "☀️" : "🌙"}</button>;
 }
 
 export const STAKES = [0, 100, 400, 800, 2000];

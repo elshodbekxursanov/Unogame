@@ -1,6 +1,6 @@
 import { t } from "./i18n.js";
 import { useEffect, useState } from "react";
-import { Avatar, Logo, Online, ThemeToggle, XpBar } from "./ui.jsx";
+import { Avatar, Logo, Online, XpBar } from "./ui.jsx";
 import { nameCls } from "./cosmetics.js";
 
 const NAV = [
@@ -35,7 +35,6 @@ export default function Home({ profile, stats, go, send, demo }) {
             <XpBar profile={profile} />
           </div>
         </button>
-        <ThemeToggle />
         <div className="coins">🪙 {(profile?.coins ?? 0).toLocaleString()}</div>
       </div>
 

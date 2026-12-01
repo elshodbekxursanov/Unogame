@@ -69,7 +69,7 @@ export const FRAMES = {
 
 // ---------- fon ----------
 export const BGS = {
-  bg_purple: "radial-gradient(ellipse at 50% -8%, #5a2aa8 0%, transparent 55%), linear-gradient(#1a0836,#0d0420)",
+  bg_purple: "radial-gradient(ellipse at 50% -10%, #3a3f9a 0%, transparent 55%), linear-gradient(180deg,#0f1233,#161a44 60%,#0c0f2b)",
   bg_night: "radial-gradient(ellipse at 50% -8%, #1f3a7a 0%, transparent 55%), linear-gradient(#0a1330,#04060f)",
   bg_sun: "radial-gradient(ellipse at 50% -8%, #d9692a 0%, transparent 55%), linear-gradient(#4a1a3e,#1a0820)",
   bg_ocean: "radial-gradient(ellipse at 50% -8%, #1b8ab5 0%, transparent 55%), linear-gradient(#0a2f4a,#04141f)",
@@ -95,7 +95,7 @@ export const BGS_LIGHT = {
   bg_galaxy: "linear-gradient(180deg,#eceaff,#f7f0ff 50%,#fff3fb)",
   bg_holo: "linear-gradient(135deg,#ffeaf5,#eefbff 50%,#f4ffee)",
 };
-export const bgFor = (id) => (document.documentElement.dataset.theme === "light" ? BGS_LIGHT : BGS)[id] || (document.documentElement.dataset.theme === "light" ? BGS_LIGHT.bg_purple : BGS.bg_purple);
+export const bgFor = (id) => BGS[id] || BGS.bg_purple;
 
 export const TITLES = {
   title_new: { icon: "🌱", name: "Yangi o'yinchi", g: ["#4a7c59", "#2f5a3e"] },

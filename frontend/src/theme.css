@@ -1,133 +1,56 @@
-/* ===== Och, toza dizayn (standart). Qorong'u mavzu: Sozlamalar → Mavzu ===== */
-:root[data-theme="light"] {
-  --ink:#1b1f3b; --soft:#6a7094; --surface:#ffffff; --line:rgba(27,31,59,.10); --panel:#ffffff;
-  --acc:#5b6cff; --acc2:#7a5bff; --mint:#17c18a; --sun:#ffb42e; --coral:#ff5d73;
-  --sh:0 8px 26px rgba(54,66,170,.10), 0 1px 3px rgba(54,66,170,.06);
-  color-scheme:light;
+/* ===== Toza tungi dizayn: to'q ko'k fon, yumshoq shisha kartochkalar, tekis tugmalar ===== */
+:root {
+  --ink:#f3f5ff; --soft:rgba(220,226,255,.68); --line:rgba(255,255,255,.10); --panel:rgba(255,255,255,.065);
+  --acc:#7b8bff; --mint:#2fd69a; --sun:#ffc83d; --coral:#ff6b7d;
+  --sh:0 10px 28px rgba(0,0,0,.28);
+  color-scheme:dark;
 }
-:root[data-theme="light"] body {
-  color:var(--ink); font-family:"Inter","SF Pro Display",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; letter-spacing:-.01em;
-  background:var(--bg-img, linear-gradient(180deg,#eef2ff,#f8f9ff 45%,#fff5ee)); background-attachment:fixed;
+body {
+  font-family:"Inter","SF Pro Display",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; letter-spacing:-.01em; color:var(--ink);
+  background:var(--bg-img, radial-gradient(ellipse at 50% -10%, #3a3f9a 0%, transparent 55%), linear-gradient(180deg,#0f1233,#161a44 60%,#0c0f2b)); background-attachment:fixed;
 }
-:root[data-theme="light"] .panel { background:var(--surface); border:1px solid rgba(27,31,59,.06); border-radius:22px; box-shadow:var(--sh); }
-:root[data-theme="light"] .hint, :root[data-theme="light"] .empty, :root[data-theme="light"] .codebox, :root[data-theme="light"] .rsub,
-:root[data-theme="light"] .lvl, :root[data-theme="light"] .stats small, :root[data-theme="light"] .rw small, :root[data-theme="light"] .switchrow small,
-:root[data-theme="light"] .sub, :root[data-theme="light"] .botnotes, :root[data-theme="light"] .botme small, :root[data-theme="light"] .botone small,
-:root[data-theme="light"] .stakehint, :root[data-theme="light"] .tmain small, :root[data-theme="light"] .wdbox small, :root[data-theme="light"] .tpbox small,
-:root[data-theme="light"] .vipcard small, :root[data-theme="light"] .left, :root[data-theme="light"] .link, :root[data-theme="light"] .row i, :root[data-theme="light"] .ticker { color:var(--soft); text-shadow:none; }
-:root[data-theme="light"] .online { color:var(--soft); }
-:root[data-theme="light"] .online span { background:#fff; border:1px solid var(--line); box-shadow:var(--sh); }
-:root[data-theme="light"] .online b, :root[data-theme="light"] .botnotes b { color:var(--ink); }
-:root[data-theme="light"] .wdwarn { color:#d98200 !important; }
-:root[data-theme="light"] .rtitle { color:#c47d00; }
-:root[data-theme="light"] .meinfo small, :root[data-theme="light"] .lvl span { color:var(--acc); }
-:root[data-theme="light"] .code { color:var(--acc); }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:22px; box-shadow:var(--sh); backdrop-filter:blur(8px); }
+.hint, .empty, .codebox, .rsub, .lvl, .stats small, .rw small, .switchrow small, .sub, .botnotes, .stakehint, .tmain small, .wdbox small, .tpbox small, .vipcard small, .left, .link, .row i, .ticker, .online { color:var(--soft); text-shadow:none; }
+.online span { background:var(--panel); border:1px solid var(--line); }
+.online b, .botnotes b { color:var(--ink); }
+.wdwarn { color:#ffc15a !important; }
 
-/* tugmalar: tekis, yumshoq soyali */
-:root[data-theme="light"] .btn { border-radius:18px; box-shadow:0 10px 22px rgba(60,70,170,.22); text-shadow:none; letter-spacing:-.01em; }
-:root[data-theme="light"] .btn:active { transform:scale(.98); box-shadow:0 4px 10px rgba(60,70,170,.2); }
-:root[data-theme="light"] .btn.y { background:linear-gradient(135deg,#ffc83d,#ff9a1f); color:#3a2000; box-shadow:0 10px 22px rgba(255,160,30,.38); }
-:root[data-theme="light"] .btn.b { background:linear-gradient(135deg,#6a7bff,#4b57e8); box-shadow:0 10px 22px rgba(80,95,240,.32); }
-:root[data-theme="light"] .btn.p { background:linear-gradient(135deg,#9a6bff,#6c3fe8); box-shadow:0 10px 22px rgba(120,80,240,.32); }
-:root[data-theme="light"] .btn.r { background:linear-gradient(135deg,#ff6b7d,#e8384f); box-shadow:0 10px 22px rgba(240,70,90,.3); }
-:root[data-theme="light"] .pill.g { background:linear-gradient(135deg,#2fd69a,#17b27f); box-shadow:0 6px 14px rgba(25,190,140,.3); }
-:root[data-theme="light"] .btn small { opacity:.8; }
+/* tugmalar: tekis, yumshoq yorug'lik */
+.btn { border-radius:18px; text-shadow:none; letter-spacing:-.01em; box-shadow:0 10px 24px rgba(0,0,0,.35); }
+.btn:active { transform:scale(.98); box-shadow:0 4px 10px rgba(0,0,0,.3); }
+.btn.y { background:linear-gradient(135deg,#ffc83d,#ff9a1f); color:#3a2000; box-shadow:0 10px 26px rgba(255,160,30,.35); }
+.btn.b { background:linear-gradient(135deg,#6a7bff,#4b57e8); box-shadow:0 10px 26px rgba(80,95,240,.35); }
+.btn.p { background:linear-gradient(135deg,#9a6bff,#6c3fe8); box-shadow:0 10px 26px rgba(120,80,240,.35); }
+.btn.r { background:linear-gradient(135deg,#ff6b7d,#e8384f); box-shadow:0 10px 26px rgba(240,70,90,.32); }
+.pill.g { background:linear-gradient(135deg,#2fd69a,#17b27f); box-shadow:0 6px 14px rgba(25,190,140,.3); }
 
-:root[data-theme="light"] .topbar h2 { color:var(--ink); font-weight:800; }
-:root[data-theme="light"] .iconbtn, :root[data-theme="light"] .gear, :root[data-theme="light"] .reactbtn { background:#fff; border:1px solid var(--line); box-shadow:var(--sh); color:var(--ink); }
-:root[data-theme="light"] .coins, :root[data-theme="light"] .coinbar, :root[data-theme="light"] .timer { background:#fff; border:1px solid var(--line); box-shadow:var(--sh); color:var(--ink); }
-:root[data-theme="light"] .gname { color:var(--ink); }
-:root[data-theme="light"] .xp { background:rgba(27,31,59,.10); }
-:root[data-theme="light"] .toast { background:#1b1f3b; color:#fff; border:0; box-shadow:0 12px 30px rgba(20,24,70,.35); }
-:root[data-theme="light"] .reconnect { background:#ff5d73; color:#fff; }
+.topbar h2 { font-weight:800; }
+.iconbtn, .gear, .reactbtn, .coins, .coinbar, .timer { background:var(--panel); border:1px solid var(--line); box-shadow:var(--sh); }
+.xp { background:rgba(255,255,255,.14); }
+.toast { background:#fff; color:#1b1f3b; border:0; }
 
-/* maydonlar */
-:root[data-theme="light"] input.field, :root[data-theme="light"] .row input { background:#fff; color:var(--ink); border:1.5px solid #dfe3f4; box-shadow:0 2px 8px rgba(54,66,170,.05); }
-:root[data-theme="light"] input::placeholder { color:#a3a8c4; }
-:root[data-theme="light"] input:focus { border-color:var(--acc); box-shadow:0 0 0 4px rgba(91,108,255,.15); }
+input.field, .row input { background:rgba(255,255,255,.07); border:1.5px solid var(--line); }
+input:focus { border-color:var(--acc); box-shadow:0 0 0 4px rgba(123,139,255,.18); }
 
-/* pastki menyu */
-:root[data-theme="light"] .nav { background:#fff; border-radius:24px; padding:8px 4px; box-shadow:0 10px 30px rgba(54,66,170,.14); margin-top:4px; }
-:root[data-theme="light"] .nav button { color:var(--soft); font-weight:700; }
-:root[data-theme="light"] .nav button:hover { color:var(--acc); }
+.nav { background:var(--panel); border:1px solid var(--line); border-radius:24px; padding:8px 4px; box-shadow:var(--sh); backdrop-filter:blur(10px); }
+.nav button { color:var(--soft); font-weight:700; }
 
-/* tablar */
-:root[data-theme="light"] .tabs button, :root[data-theme="light"] .shop-tabs button, :root[data-theme="light"] .stakes button, :root[data-theme="light"] .langs button, :root[data-theme="light"] .mode {
-  background:#fff; border:1px solid var(--line); color:var(--soft); box-shadow:0 2px 8px rgba(54,66,170,.05); }
-:root[data-theme="light"] .tabs button.on, :root[data-theme="light"] .shop-tabs button.on, :root[data-theme="light"] .langs button.on, :root[data-theme="light"] .mode.on {
-  background:linear-gradient(135deg,#6a7bff,#7a5bff); color:#fff; border-color:transparent; box-shadow:0 8px 18px rgba(100,100,240,.35); }
-:root[data-theme="light"] .stakes button { color:var(--ink); }
-:root[data-theme="light"] .stakes button.on { background:linear-gradient(135deg,#ffc83d,#ff9a1f); color:#3a2000; box-shadow:0 8px 18px rgba(255,160,30,.4); border-color:transparent; }
-:root[data-theme="light"] .stepper { background:#fff; border:1px solid var(--line); box-shadow:var(--sh); }
-:root[data-theme="light"] .stepper button { background:#eef1ff; color:var(--acc); }
-:root[data-theme="light"] .switchrow input:checked ~ .sw, :root[data-theme="light"] .sw.on { background:var(--mint); }
-:root[data-theme="light"] .sw { background:#d6daee; }
-:root[data-theme="light"] .rico { background:#eef1ff; }
-:root[data-theme="light"] .slot { border-color:#c9cfe9; color:#a3a8c4; }
+.tabs button, .shop-tabs button, .stakes button, .langs button, .mode { background:var(--panel); border:1px solid var(--line); color:var(--soft); }
+.tabs button.on, .shop-tabs button.on, .langs button.on, .mode.on { background:linear-gradient(135deg,#6a7bff,#7a5bff); color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(100,100,240,.4); }
+.stakes button { color:var(--ink); }
+.stakes button.on { background:linear-gradient(135deg,#ffc83d,#ff9a1f); color:#3a2000; border-color:transparent; }
+.stepper button { background:rgba(255,255,255,.1); }
+.shopitem .pbtn { background:linear-gradient(135deg,#ffc83d,#ff9a1f); color:#3a2000; }
+.shopitem .pbtn.own { background:rgba(255,255,255,.1); color:var(--soft); }
+.taskrow .pbtn { background:linear-gradient(135deg,#ffc83d,#ff9a1f); color:#3a2000; }
+.taskrow .pbtn.own { background:rgba(255,255,255,.08); color:var(--soft); }
+.rankrow.me { border-color:var(--sun); box-shadow:0 8px 24px rgba(255,200,60,.2); }
+.vs { color:var(--coral); text-shadow:none; }
 
-/* ro'yxatlar / profil */
-:root[data-theme="light"] .rankrow.me { border-color:var(--sun); box-shadow:0 8px 24px rgba(255,170,30,.25); }
-:root[data-theme="light"] .botrow, :root[data-theme="light"] .stats { background:#fff; }
-:root[data-theme="light"] .vs { color:var(--coral); text-shadow:none; }
-:root[data-theme="light"] .rn, :root[data-theme="light"] .stats b, :root[data-theme="light"] .place { color:var(--ink); }
-:root[data-theme="light"] .av { border-color:#fff; box-shadow:0 3px 10px rgba(54,66,170,.2); }
-
-/* stol sahnasi: stol yorqin, atrofi toza */
-:root[data-theme="light"] .rim { box-shadow:0 0 0 4px rgba(255,255,255,.9), 0 20px 44px rgba(50,60,150,.28), inset 0 3px 4px rgba(255,255,255,.35); }
-:root[data-theme="light"] .felt { box-shadow:inset 0 0 30px rgba(0,0,0,.35), inset 0 0 0 3px rgba(0,0,0,.14); }
-:root[data-theme="light"] .avwrap { background:rgba(255,255,255,.55); box-shadow:0 4px 12px rgba(20,30,90,.28); }
-:root[data-theme="light"] .pname, :root[data-theme="light"] .badge { color:#fff; background:rgba(27,31,59,.78); }
-:root[data-theme="light"] .badge { background:#1b1f3b; }
-:root[data-theme="light"] .info { color:var(--ink); text-shadow:none; }
-:root[data-theme="light"] .catch { background:#1b1f3b; color:#ffe27a; }
-:root[data-theme="light"] .calluno { box-shadow:0 8px 18px rgba(200,40,40,.4); }
-:root[data-theme="light"] .calluno.on { box-shadow:0 0 0 3px var(--sun), 0 8px 18px rgba(200,40,40,.4); }
-:root[data-theme="light"] .ucard { filter:drop-shadow(0 4px 6px rgba(30,40,100,.3)); }
-:root[data-theme="light"] .hint.ticker { color:var(--soft); }
-
-/* oynalar */
-:root[data-theme="light"] .modal { background:rgba(30,36,90,.45); backdrop-filter:blur(4px); }
-:root[data-theme="light"] .sheet { background:#fff; color:var(--ink); border-radius:26px; }
-:root[data-theme="light"] .winmodal { background:radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.96), rgba(214,224,255,.95) 70%); color:var(--ink); }
-:root[data-theme="light"] .coinchip { color:var(--ink); text-shadow:none; background:#fff; box-shadow:var(--sh); padding:6px 16px; border-radius:16px; }
-:root[data-theme="light"] .lostchip { background:#ffe9ec !important; color:#c0213a !important; }
-:root[data-theme="light"] .ribbon.lost { background:linear-gradient(#6a7bff,#4b57e8); border-color:#9aa6ff; }
-
-/* do'kon */
-:root[data-theme="light"] .shopitem { background:#fff; }
-:root[data-theme="light"] .shopitem .pbtn { background:linear-gradient(135deg,#ffc83d,#ff9a1f); color:#3a2000; }
-:root[data-theme="light"] .shopitem .pbtn.own { background:#eef1ff; color:var(--acc); }
-:root[data-theme="light"] .shopitem .pbtn.on { background:var(--mint); color:#fff; }
-:root[data-theme="light"] .sellbtn { color:var(--soft) !important; }
-:root[data-theme="light"] .sellbtn.sure { color:var(--coral) !important; background:#ffe9ec; }
-:root[data-theme="light"] .tablepv { box-shadow:0 0 0 5px #fff, 0 6px 14px rgba(40,50,130,.25); }
-:root[data-theme="light"] .pack { background:#fff; border-color:#ffd9a0 !important; }
-:root[data-theme="light"] .packrow .sm { color:#053b25; }
-:root[data-theme="light"] .tpbox { background:#f2fff9; border-color:var(--mint) !important; box-shadow:0 8px 22px rgba(25,190,140,.18); }
-:root[data-theme="light"] .cardnum { background:#fff; color:var(--ink); border-color:var(--sun); }
-:root[data-theme="light"] .cardnum small { color:#c47d00; }
-:root[data-theme="light"] .idchip { background:#f4f6ff; color:var(--ink); }
-:root[data-theme="light"] .idchip small { color:var(--acc); }
-:root[data-theme="light"] .supportbtn { background:#eaf5ff; color:#1d6fb8; border-color:#b9ddff; }
-:root[data-theme="light"] .supportbtn small { color:#3b8fd6; }
-:root[data-theme="light"] .invbtn.alt { background:#eef1ff; color:var(--acc); }
-
-/* mukofotlar / sezon */
-:root[data-theme="light"] .vipcard { background:linear-gradient(135deg,#fff7e0,#fff); border-color:#ffd37a !important; }
-:root[data-theme="light"] .seasonbox { background:linear-gradient(135deg,#fff8e6,#f2f0ff); border-color:#ffd37a !important; }
-:root[data-theme="light"] .wheel { border-color:#fff; box-shadow:0 12px 30px rgba(54,66,170,.28), inset 0 0 14px rgba(0,0,0,.12); }
-:root[data-theme="light"] .wpointer { color:var(--ink); text-shadow:none; }
-:root[data-theme="light"] .prizechip { color:#d98200; }
-:root[data-theme="light"] .taskrow { border-color:var(--line); }
-:root[data-theme="light"] .taskrow .pbtn { background:linear-gradient(135deg,#ffc83d,#ff9a1f); }
-:root[data-theme="light"] .taskrow .pbtn.own { background:#eef1ff; color:#9aa0c2; }
-:root[data-theme="light"] .adbtn { background:#f2fff9; color:var(--ink); }
-:root[data-theme="light"] .dailygot { background:#fff; color:var(--ink); }
-:root[data-theme="light"] .reactbar { background:#fff; border:1px solid var(--line); box-shadow:var(--sh); }
-:root[data-theme="light"] .tbadge { box-shadow:0 2px 6px rgba(40,50,130,.2); }
-
-/* qorong'u fonlardagi bezaklar: ochiq mavzuda pastel */
-:root[data-theme="light"][data-bg="bg_galaxy"] body::before { background-image:radial-gradient(circle at 12% 18%, #8a7bff 0 1.6px, transparent 2.6px), radial-gradient(circle at 78% 12%, #ff7eb6 0 1.8px, transparent 2.8px), radial-gradient(circle at 35% 62%, #5bb8ff 0 1.6px, transparent 2.6px), radial-gradient(circle at 88% 55%, #8a7bff 0 1.8px, transparent 2.8px), radial-gradient(circle at 55% 88%, #ff9ac8 0 1.6px, transparent 2.6px), radial-gradient(circle at 20% 90%, #5bb8ff 0 1.8px, transparent 2.8px); }
-:root[data-theme="light"][data-bg="bg_aurora"] body::before { opacity:.5; }
-:root[data-theme="light"][data-bg="bg_neon"] body::before { opacity:.28; }
-:root[data-theme="light"][data-bg="bg_holo"] body::before { mix-blend-mode:multiply; opacity:.22; }
+.modal { background:rgba(8,10,35,.62); backdrop-filter:blur(5px); }
+.sheet { background:#171a46; border:1px solid var(--line); border-radius:26px; }
+.winmodal { background:radial-gradient(ellipse at 50% 30%, rgba(255,200,60,.28), rgba(8,10,35,.9) 70%); }
+.reactbar { background:#171a46; border:1px solid var(--line); }
+.rim { box-shadow:0 0 0 4px rgba(255,255,255,.14), 0 0 44px var(--rim-glow, rgba(110,100,255,.5)), 0 24px 40px rgba(0,0,0,.5), inset 0 3px 4px rgba(255,255,255,.3); }
+.supportbtn { background:rgba(64,167,227,.14); }
+.tpbox { background:rgba(47,214,154,.07); }
