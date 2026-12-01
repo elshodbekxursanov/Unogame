@@ -58,7 +58,7 @@ export default function Shop({ data, send, go, tp, initial = "back" }) {
                 <button className="cardnum" onClick={() => { navigator.clipboard?.writeText(card.number); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{card.number} <small>{copied ? t("Nusxalandi ✓") : t("Nusxalash")}</small></button>
                 {card.owner && <small>{card.owner}</small>}
                 <small>{t("To'lovdan keyin chek rasmini botga yuboring: admin tekshirib, tangani qo'shadi ({n} 🪙).", { n: cur.coins.toLocaleString() })}</small>
-                {BOT && <button className="invbtn" onClick={() => (window.Telegram?.WebApp?.openTelegramLink ? window.Telegram.WebApp.openTelegramLink(`https://t.me/${BOT}`) : window.open(`https://t.me/${BOT}`, "_blank"))}>📎 {t("Chekni botga yuborish")}</button>}
+                {(tp?.bot || BOT) ? <button className="invbtn" onClick={() => { const u = `https://t.me/${tp?.bot || BOT}`; if (window.Telegram?.WebApp?.openTelegramLink) window.Telegram.WebApp.openTelegramLink(u); else window.open(u, "_blank"); }}>📎 {t("Chekni botga yuborish")}</button> : <small className="wdwarn">{t("Chek rasmini shu bot chatiga yuboring.")}</small>}
                 <small className="wdwarn">{cur.receipt ? t("Chek yuborilgan, admin tekshirmoqda…") : t("Chek hali yuborilmagan")}</small>
               </div>
             )}

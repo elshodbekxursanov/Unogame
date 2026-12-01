@@ -206,6 +206,7 @@ const TABLE = [
   ["To'lovdan keyin chek rasmini botga yuboring: admin tekshirib, tangani qo'shadi ({n} 🪙).", "После оплаты отправьте фото чека боту: администратор проверит и зачислит монеты ({n} 🪙).", "After paying, send a photo of the receipt to the bot: the admin will check it and add the coins ({n} 🪙)."],
   ["Chekni botga yuborish", "Отправить чек боту", "Send receipt to the bot"],
   ["Chek yuborilgan, admin tekshirmoqda…", "Чек отправлен, администратор проверяет…", "Receipt sent, the admin is checking…"],
+  ["Chek rasmini shu bot chatiga yuboring.", "Отправьте фото чека в чат с этим ботом.", "Send the receipt photo to this bot's chat."],
   ["Chek hali yuborilmagan", "Чек ещё не отправлен", "Receipt not sent yet"],
   ["avvalgi to'lovingiz hali tasdiqlanmagan", "предыдущий платёж ещё не подтверждён", "your previous payment is not confirmed yet"],
   ["to'lov topilmadi", "платёж не найден", "payment not found"],

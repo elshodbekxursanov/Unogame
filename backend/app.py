@@ -35,6 +35,7 @@ MAX_MSG_BYTES = 4096
 RATE_LIMIT = (20.0, 40.0)  # bitta ulanish: sekundiga xabar, bir zumda ruxsat etilgan eng ko'pi
 manager = RoomManager()
 store = Store()
+BOT_NAME = ""  # botning username'i (Telegram o'zi aytadi)
 tgbot = None  # Telegram Bot API (obunani tekshirish uchun), lifespan'da yaratiladi
 
 
@@ -69,12 +70,16 @@ async def backup_loop():
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
-    global tgbot
+    global tgbot, BOT_NAME
     tasks = [asyncio.create_task(backup_loop())]
     if BOT_TOKEN:
         from aiogram import Bot
         from bot import run_bot
         tgbot = Bot(BOT_TOKEN)
+        try:
+            BOT_NAME = (await tgbot.get_me()).username or ""   # chek yuborish havolasi uchun
+        except Exception:
+            log.exception("bot username olinmadi")
         if subs.channels:
             log.info("majburiy obuna: %s", ", ".join(c.name for c in subs.channels))
         tasks.append(asyncio.create_task(run_bot(tgbot, subs, store, ADMIN_IDS, stats)))
@@ -364,11 +369,11 @@ async def ws_endpoint(ws: WebSocket):
                     except ValueError as e:
                         await ws.send_json({"type": "error", "message": str(e)})
                         continue
-                    await ws.send_json({"type": "topup", "topup": tp, "card": {"number": card, "owner": store.get_setting("pay_owner") or ""}})
+                    await ws.send_json({"type": "topup", "topup": tp, "bot": BOT_NAME, "card": {"number": card, "owner": store.get_setting("pay_owner") or ""}})
                     continue
                 elif t == "topup_info":
                     card = store.get_setting("pay_card")
-                    await ws.send_json({"type": "topup", "pending": store.topups(pid, pending_only=True, limit=1),
+                    await ws.send_json({"type": "topup", "pending": store.topups(pid, pending_only=True, limit=1), "bot": BOT_NAME,
                                         "card": {"number": card, "owner": store.get_setting("pay_owner") or ""} if card else None})
                     continue
                 elif t == "withdraw_info":
