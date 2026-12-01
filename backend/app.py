@@ -22,6 +22,7 @@ load_dotenv()
 log = logging.getLogger("uno")
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 BRAND_NAME = "Karta Jangi"
+PAY_BOT_TOKEN = os.getenv("PAY_BOT_TOKEN", "")   # ikkinchi bot (to'lovlar uchun, faqat adminlar). Bo'sh bo'lsa, hammasi asosiy botda
 PAYMENT_TOKEN = os.getenv("PAYMENT_TOKEN", "")   # BotFather > Payments (Click/Payme): so'mda to'lov uchun. Bo'sh bo'lsa, faqat Stars
 DEV = os.getenv("DEV") == "1"  # Telegramsiz brauzerda sinash uchun
 TURN_SECONDS = float(os.getenv("TURN_SECONDS", "40"))              # bitta yurish uchun vaqt
@@ -83,6 +84,12 @@ async def lifespan(app: FastAPI):
         if subs.channels:
             log.info("majburiy obuna: %s", ", ".join(c.name for c in subs.channels))
         tasks.append(asyncio.create_task(run_bot(tgbot, subs, store, ADMIN_IDS, stats)))
+        if PAY_BOT_TOKEN and ADMIN_IDS:
+            import bot as bot_module
+            import paybot
+            bot_module.PAYBOT = paybot.Api
+            tasks.append(asyncio.create_task(paybot.run_paybot(Bot(PAY_BOT_TOKEN), tgbot, store, ADMIN_IDS)))
+            log.info("to'lov boti ishga tushdi")
     yield
     for t in tasks:
         t.cancel()
@@ -120,6 +127,10 @@ def stats() -> dict:
 
 async def notify_admins_withdrawal(w: dict, name: str):
     """Yangi pul yechish so'rovi: adminlarga tugmalar bilan xabar."""
+    import bot as bot_module
+    if bot_module.PAYBOT:   # to'lov boti ulangan: so'rov o'sha yerga
+        await bot_module.PAYBOT.notify_withdrawal(w, name)
+        return
     if not tgbot:
         return
     from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup

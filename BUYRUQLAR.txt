@@ -91,3 +91,34 @@ https://t.me/unouyna_bot?start=src_tiktok
 https://t.me/unouyna_bot?start=src_youtube
 https://t.me/unouyna_bot?start=src_telegram_kanal
 (src_ dan keyin xohlagan nom: harf, raqam, _ va - )
+
+
+6) TO'LOV BOTI (ikkinchi bot, faqat adminlar uchun)
+---------------------------------------------------
+Ulash (bir marta):
+  1. @BotFather da: /newbot  -> yangi bot yarating, tokenni oling
+  2. Serverda:  cd ~/Unogame && bash deploy/set-paybot.sh 123456:AAAA...token
+  3. Yangi botga kirib /start bosing (admin ID'ingiz ADMIN_IDS da bo'lishi shart)
+  O'chirish:  bash deploy/set-paybot.sh off
+
+Buyruqlar (to'lov botida):
+/start yoki /menu         menyu tugmalari
+/soat                     bugungi pul yechish so'rovlari soat oralig'i bo'yicha (14:00-15:00 ...)
+/soat 2026-12-01          shu kunning so'rovlari
+/kunlik                   bugungi kirdi / chiqdi / farq
+/kunlik 2026-12-01        shu kun hisoboti
+/hafta                    oxirgi 7 kunlik hisobot
+/eksport                  butun kirim-chiqim bazasi CSV fayl
+/eksport 2026-12-01 2026-12-31   oraliq bo'yicha CSV
+/user 123456789           foydalanuvchi: balans, g'alabalar, so'rovlari, to'lovlari
+/chek 123456789           shu foydalanuvchiga chek yuborish (keyin rasmni yuboring)
+/bekor                    chek yuborishni bekor qilish
+/tozalash                 botdagi eski xabarlarni hozir o'chirish
+
+Qanday ishlaydi:
+- Pul yechish so'rovlari va to'lov cheklari asosiy botdan emas, shu botga keladi.
+- "✅ To'landi" bosganingizda chiqim bazaga yoziladi va "📎 Chek yuborish" tugmasi chiqadi:
+  bosib, chek rasmini yuborsangiz, u foydalanuvchiga asosiy bot orqali boradi.
+- Karta orqali tanga to'lovi tasdiqlansa "kirdi", Stars to'lovi esa Stars hisobida yoziladi.
+- Bot yuborgan xabarlar har 24 soatda o'chiriladi (baza yozuvlari saqlanib qoladi).
+- Har kuni yarim tundan keyin kechagi hisobot adminlarga o'zi keladi.

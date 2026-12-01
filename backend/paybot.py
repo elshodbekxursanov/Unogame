@@ -1,0 +1,379 @@
+"""To'lov boti: faqat adminlar uchun. Pul yechish so'rovlari soat oralig'i bo'yicha alohida saqlanadi (14:00–15:00 ...),
+kunlik kirim-chiqim bazaga yoziladi, bazani botdan ko'rish va CSV qilib olish mumkin, foydalanuvchiga chek yuborish mumkin.
+Botning o'zi yuborgan xabarlar har 24 soatda o'chiriladi (baza yozuvlari saqlanadi)."""
+import asyncio
+import contextlib
+import csv
+import io
+import logging
+import time
+
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import Command, CommandObject
+from aiogram.types import (BotCommand, BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message)
+
+from uno.botlang import tr
+
+log = logging.getLogger("paybot")
+pdp = Dispatcher()
+S = {"bot": None, "main": None, "store": None, "admins": frozenset(), "awaiting": {}}   # umumiy holat
+CLEAN_AFTER = 24 * 3600
+
+
+def kb(*rows):
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t, callback_data=d) for t, d in row] for row in rows])
+
+
+def is_admin(uid) -> bool:
+    return uid in S["admins"]
+
+
+async def say(chat_id: int, text: str = "", *, photo=None, document=None, **kw):
+    """Xabar yuboradi va uni 24 soatdan keyin o'chirish uchun eslab qoladi."""
+    bot = S["bot"]
+    if photo is not None:
+        m = await bot.send_photo(chat_id, photo, caption=text, parse_mode="HTML", **kw)
+    elif document is not None:
+        m = await bot.send_document(chat_id, document, caption=text, parse_mode="HTML", **kw)
+    else:
+        m = await bot.send_message(chat_id, text, parse_mode="HTML", disable_web_page_preview=True, **kw)
+    S["store"].remember_msg(chat_id, m.message_id)
+    return m
+
+
+def som(n: int) -> str:
+    return f"{n:,}".replace(",", " ")
+
+
+def name_of(uid: str) -> str:
+    p = S["store"].profile(uid)
+    return (p.get("name") if p else None) or "?"
+
+
+def wd_text(w: dict) -> str:
+    st = {"pending": "⏳ kutilmoqda", "paid": "✅ to'langan", "rejected": "❌ rad etilgan"}[w["status"]]
+    hh = time.gmtime(w["created_at"] + 5 * 3600)
+    return (f"💸 <b>#{w['id']}</b> · {hh.tm_hour:02d}:{hh.tm_min:02d} · {st}\n{name_of(w['user_id'])} (ID <code>{w['user_id']}</code>)\n"
+            f"{w['coins']:,} tanga → <b>{som(w['som'])} so'm</b>\nRekvizit: <code>{w['details']}</code>")
+
+
+def wd_kb(w: dict):
+    if w["status"] == "pending":
+        return kb([("✅ To'landi", f"wd:ok:{w['id']}"), ("❌ Rad etish", f"wd:no:{w['id']}")])
+    if w["status"] == "paid":
+        return kb([("📎 Chek yuborish", f"rc:{w['id']}")])
+    return None
+
+
+MENU = kb([("📥 So'rovlar (soat bo'yicha)", "m:hours")], [("💰 Bugungi hisobot", "m:today"), ("📊 7 kun", "m:week")],
+          [("📁 Bazani yuklab olish (CSV)", "m:csv")], [("🔎 Foydalanuvchi", "m:user"), ("🧹 Tozalash", "m:clean")])
+MENU_TEXT = ("<b>💳 To'lov boti</b>\nPul yechish so'rovlari soat oralig'i bo'yicha saqlanadi, kirim-chiqim bazada.\n\n"
+             "Buyruqlar: /soat · /kunlik · /hafta · /eksport · /user ID · /chek ID · /tozalash")
+
+
+def report_text(r: dict) -> str:
+    net = r["in"] - r["out"]
+    return (f"📅 <b>{r['day']}</b>\n🟢 Kirdi (karta): <b>{som(r['in'])} so'm</b> ({r['n_in']} ta)\n"
+            f"🔴 Chiqdi (yechish): <b>{som(r['out'])} so'm</b> ({r['n_out']} ta)\n"
+            f"⭐ Stars: <b>{r['stars']}</b> ({r['n_stars']} ta)\n"
+            f"{'📈' if net >= 0 else '📉'} Farq: <b>{som(net)} so'm</b>")
+
+
+# ---------------- admin tekshiruvi ----------------
+@pdp.message(~F.from_user.id.func(is_admin))
+async def not_admin(msg: Message):
+    await msg.answer("Bu bot faqat admin uchun.")
+
+
+@pdp.callback_query(~F.from_user.id.func(is_admin))
+async def not_admin_cb(cb: CallbackQuery):
+    await cb.answer("Faqat admin uchun", show_alert=True)
+
+
+# ---------------- menyu va hisobotlar ----------------
+@pdp.message(Command("start", "menu"))
+async def start(msg: Message):
+    await say(msg.chat.id, MENU_TEXT, reply_markup=MENU)
+
+
+async def send_hours(chat_id: int, day: str):
+    store = S["store"]
+    slots = store.withdrawals_by_hour(day)
+    if not slots:
+        await say(chat_id, f"📅 {day}: pul yechish so'rovi yo'q.", reply_markup=kb([("◀️ Kecha", f"hd:{store.day_str(store.day_bounds(day)[0] - 3600)}")]))
+        return
+    rows = [[(f"{s['hour']:02d}:00–{(s['hour'] + 1) % 24:02d}:00 · {s['total']} ta" + (f" · ⏳{s['pending']}" if s["pending"] else " · ✅"), f"h:{day}:{s['hour']}")] for s in slots]
+    prev = store.day_str(store.day_bounds(day)[0] - 3600)
+    rows.append([("◀️ Oldingi kun", f"hd:{prev}"), ("🏠 Menyu", "m:menu")])
+    await say(chat_id, f"📥 <b>{day}</b>: pul yechish so'rovlari (soat oralig'i bo'yicha)", reply_markup=kb(*rows))
+
+
+@pdp.message(Command("soat"))
+async def hours_cmd(msg: Message, command: CommandObject):
+    await send_hours(msg.chat.id, (command.args or "").strip() or S["store"].day_str())
+
+
+@pdp.callback_query(F.data.startswith("hd:"))
+async def hours_day(cb: CallbackQuery):
+    await send_hours(cb.message.chat.id, cb.data[3:])
+    await cb.answer()
+
+
+@pdp.callback_query(F.data.startswith("h:"))
+async def hour_requests(cb: CallbackQuery):
+    _, day, hour = cb.data.split(":", 2)
+    store = S["store"]
+    for s in store.withdrawals_by_hour(day):
+        if s["hour"] == int(hour):
+            await say(cb.message.chat.id, f"🕒 <b>{day} · {s['hour']:02d}:00–{(s['hour'] + 1) % 24:02d}:00</b> ({s['total']} ta)")
+            for wid in s["ids"]:
+                w = store.get_withdrawal(wid)
+                await say(cb.message.chat.id, wd_text(w), reply_markup=wd_kb(w))
+    await cb.answer()
+
+
+@pdp.message(Command("kunlik"))
+async def daily(msg: Message, command: CommandObject):
+    day = (command.args or "").strip() or S["store"].day_str()
+    try:
+        await say(msg.chat.id, report_text(S["store"].ledger_summary(day)), reply_markup=kb([("🏠 Menyu", "m:menu")]))
+    except ValueError:
+        await say(msg.chat.id, "Sana: <code>/kunlik 2026-12-01</code>")
+
+
+@pdp.message(Command("hafta"))
+async def week_cmd(msg: Message):
+    await send_week(msg.chat.id)
+
+
+async def send_week(chat_id: int):
+    rows = S["store"].ledger_days(7)
+    lines = [f"{r['day']}: 🟢 {som(r['in'])} · 🔴 {som(r['out'])} · ⭐ {r['stars']}" for r in rows]
+    tin, tout = sum(r["in"] for r in rows), sum(r["out"] for r in rows)
+    await say(chat_id, "📊 <b>Oxirgi 7 kun</b> (kirdi · chiqdi · Stars)\n" + "\n".join(lines) + f"\n\nJami: 🟢 {som(tin)} · 🔴 {som(tout)} · farq <b>{som(tin - tout)}</b> so'm",
+              reply_markup=kb([("🏠 Menyu", "m:menu")]))
+
+
+async def send_csv(chat_id: int, day_from=None, day_to=None):
+    rows = S["store"].ledger_rows(day_from, day_to)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["id", "vaqt (UTC+5)", "tur", "miqdor", "valyuta", "havola", "foydalanuvchi", "izoh"])
+    for r in rows:
+        w.writerow([r["id"], time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(r["ts"] + 5 * 3600)), "KIRDI" if r["kind"] == "in" else "CHIQDI",
+                    r["amount"], r["currency"], r["ref"], r["user_id"], r["note"]])
+    data = ("﻿" + buf.getvalue()).encode("utf-8")   # BOM: Excel o'zbekcha harflarni to'g'ri ochadi
+    await say(chat_id, f"📁 Kirim-chiqim bazasi: {len(rows)} ta yozuv", document=BufferedInputFile(data, filename="kirim-chiqim.csv"))
+
+
+@pdp.message(Command("eksport"))
+async def export_cmd(msg: Message, command: CommandObject):
+    a = (command.args or "").split()
+    try:
+        await send_csv(msg.chat.id, a[0] if a else None, a[1] if len(a) > 1 else (a[0] if a else None))
+    except ValueError:
+        await say(msg.chat.id, "Sana: <code>/eksport 2026-12-01 2026-12-31</code> (yoki bo'sh: hammasi)")
+
+
+@pdp.message(Command("user"))
+async def user_cmd(msg: Message, command: CommandObject):
+    uid = (command.args or "").strip()
+    if not uid.isdigit():
+        await say(msg.chat.id, "Foydalanish: <code>/user 123456789</code>")
+        return
+    u = S["store"].user_summary(uid)
+    if not u:
+        await say(msg.chat.id, "Bunday foydalanuvchi topilmadi.")
+        return
+    wl = "\n".join(f"  #{w['id']} {som(w['som'])} so'm {w['status']}" for w in u["withdrawals"]) or "  —"
+    tl = "\n".join(f"  #{t['id']} {som(t['som'])} so'm {t['status']}" for t in u["topups"]) or "  —"
+    await say(msg.chat.id, f"👤 <b>{u['name']}</b> (ID <code>{uid}</code>)\n🪙 {u['coins']:,} (sotib olingan 🔒 {min(u['locked'], u['coins']):,})\n"
+                           f"🏆 {u['wins']}/{u['games']} · taklif qilganlar: {u['referrals']} · daraja {u['level']}\n\n"
+                           f"💸 Pul yechish:\n{wl}\n\n💳 Tanga to'lovlari:\n{tl}\n\nChek yuborish: <code>/chek {uid}</code>")
+
+
+# ---------------- menyu tugmalari ----------------
+@pdp.callback_query(F.data.startswith("m:"))
+async def menu(cb: CallbackQuery):
+    act, chat = cb.data[2:], cb.message.chat.id
+    store = S["store"]
+    if act == "menu":
+        await say(chat, MENU_TEXT, reply_markup=MENU)
+    elif act == "hours":
+        await send_hours(chat, store.day_str())
+    elif act == "today":
+        await say(chat, report_text(store.ledger_summary(store.day_str())), reply_markup=kb([("🏠 Menyu", "m:menu")]))
+    elif act == "week":
+        await send_week(chat)
+    elif act == "csv":
+        await send_csv(chat)
+    elif act == "user":
+        await say(chat, "Foydalanuvchini ko'rish: <code>/user 123456789</code>")
+    elif act == "clean":
+        n = await cleanup(force=True)
+        await say(chat, f"🧹 {n} ta eski xabar o'chirildi (baza yozuvlari saqlanadi).")
+    await cb.answer()
+
+
+# ---------------- to'lovlarni tasdiqlash ----------------
+async def notify_user(uid: str, key: str, **kw):
+    lang = S["store"].get_lang(uid) or "uz"
+    with contextlib.suppress(Exception):
+        await S["main"].send_message(int(uid), tr(key, lang, **kw), parse_mode="HTML")
+
+
+@pdp.callback_query(F.data.startswith("wd:"))
+async def wd_decide(cb: CallbackQuery):
+    _, act, wid = cb.data.split(":")
+    try:
+        w = S["store"].decide_withdrawal(int(wid), act == "ok")
+    except ValueError as e:
+        await cb.answer(str(e), show_alert=True)
+        return
+    ok = w["status"] == "paid"
+    with contextlib.suppress(Exception):
+        await cb.message.edit_text(wd_text(w), parse_mode="HTML", reply_markup=wd_kb(w))
+    if w["user_id"].isdigit():
+        if ok:
+            await notify_user(w["user_id"], "wd_paid", id=w["id"], som=f"{w['som']:,}")
+        else:
+            await notify_user(w["user_id"], "wd_rejected", id=w["id"], coins=f"{w['coins']:,}")
+    await cb.answer("Bajarildi")
+    if ok:
+        await say(cb.message.chat.id, f"✅ #{w['id']} to'landi (kirim-chiqim bazasiga yozildi). Foydalanuvchiga chek yuborasizmi?",
+                  reply_markup=kb([("📎 Chek yuborish", f"rc:{w['id']}"), ("Yo'q", "m:menu")]))
+
+
+@pdp.callback_query(F.data.startswith("tp:"))
+async def tp_decide(cb: CallbackQuery):
+    _, act, tid = cb.data.split(":")
+    try:
+        tp = S["store"].decide_topup(int(tid), act == "ok")
+    except ValueError as e:
+        await cb.answer(str(e), show_alert=True)
+        return
+    ok = tp["status"] == "approved"
+    with contextlib.suppress(Exception):
+        await cb.message.edit_caption(caption=f"{cb.message.html_text}\n\n{'✅ TASDIQLANDI, tanga qo`shildi' if ok else '❌ RAD ETILDI'}", parse_mode="HTML")
+    if tp["user_id"].isdigit():
+        await notify_user(tp["user_id"], "tp_ok" if ok else "tp_no", id=tp["id"], coins=f"{tp['coins']:,}")
+    await cb.answer("Bajarildi")
+
+
+# ---------------- foydalanuvchiga chek yuborish ----------------
+@pdp.callback_query(F.data.startswith("rc:"))
+async def ask_receipt(cb: CallbackQuery):
+    w = S["store"].get_withdrawal(int(cb.data[3:]))
+    if not w:
+        await cb.answer("Topilmadi", show_alert=True)
+        return
+    S["awaiting"][cb.from_user.id] = {"uid": w["user_id"], "wid": w["id"]}
+    await say(cb.message.chat.id, f"📎 Endi chek rasmini (yoki faylni) shu yerga yuboring: u {name_of(w['user_id'])} (ID {w['user_id']}) ga boradi. Bekor qilish: /bekor")
+    await cb.answer()
+
+
+@pdp.message(Command("chek"))
+async def receipt_cmd(msg: Message, command: CommandObject):
+    uid = (command.args or "").strip()
+    if not uid.isdigit():
+        await say(msg.chat.id, "Foydalanish: <code>/chek 123456789</code>, so'ng chek rasmini yuboring.")
+        return
+    S["awaiting"][msg.from_user.id] = {"uid": uid, "wid": 0}
+    await say(msg.chat.id, f"📎 Chek rasmini shu yerga yuboring: u ID {uid} ga boradi. Bekor qilish: /bekor")
+
+
+@pdp.message(Command("bekor"))
+async def cancel(msg: Message):
+    S["awaiting"].pop(msg.from_user.id, None)
+    await say(msg.chat.id, "Bekor qilindi.")
+
+
+@pdp.message(F.photo | F.document)
+async def got_file(msg: Message):
+    target = S["awaiting"].get(msg.from_user.id)
+    if not target:
+        await say(msg.chat.id, "Chek yuborish uchun avval so'rov yonidagi «📎 Chek yuborish» tugmasini yoki <code>/chek ID</code> ni bosing.")
+        return
+    fid = msg.photo[-1].file_id if msg.photo else msg.document.file_id
+    buf = io.BytesIO()
+    await S["bot"].download(fid, destination=buf)
+    data = BufferedInputFile(buf.getvalue(), filename="chek.jpg" if msg.photo else (msg.document.file_name or "chek"))
+    lang = S["store"].get_lang(target["uid"]) or "uz"
+    caption = tr("wd_receipt", lang, id=target["wid"]) if target["wid"] else "🧾"
+    try:
+        if msg.photo:
+            await S["main"].send_photo(int(target["uid"]), data, caption=caption)
+        else:
+            await S["main"].send_document(int(target["uid"]), data, caption=caption)
+    except Exception as e:
+        await say(msg.chat.id, f"❌ Yuborib bo'lmadi: {e}\n(Foydalanuvchi asosiy botni to'xtatgan bo'lishi mumkin.)")
+        return
+    S["awaiting"].pop(msg.from_user.id, None)
+    await say(msg.chat.id, f"✅ Chek ID {target['uid']} ga yuborildi.")
+
+
+# ---------------- asosiy bot bilan aloqa ----------------
+async def notify_withdrawal(w: dict, name: str):
+    for admin in S["admins"]:
+        with contextlib.suppress(Exception):
+            await say(admin, "🔔 <b>Yangi pul yechish so'rovi</b>\n" + wd_text(w), reply_markup=wd_kb(w))
+
+
+async def notify_topup(tp: dict, name: str, data: bytes, filename: str, as_photo: bool):
+    caption = (f"💳 <b>Tanga to'lovi #{tp['id']}</b>\nFoydalanuvchi: {name} (ID <code>{tp['user_id']}</code>)\n"
+               f"Paket: {tp['coins']:,} tanga → <b>{som(tp['som'])} so'm</b>\n\nKartangizga pul tushganini tekshirib, tasdiqlang.")
+    markup = kb([("✅ Tasdiqlash", f"tp:ok:{tp['id']}"), ("❌ Rad etish", f"tp:no:{tp['id']}")])
+    f = BufferedInputFile(data, filename=filename)
+    for admin in S["admins"]:
+        with contextlib.suppress(Exception):
+            await say(admin, caption, photo=f if as_photo else None, document=None if as_photo else f, reply_markup=markup)
+
+
+class Api:   # asosiy bot shu obyekt orqali ishlaydi
+    notify_withdrawal = staticmethod(notify_withdrawal)
+    notify_topup = staticmethod(notify_topup)
+
+
+# ---------------- 24 soatlik tozalash va kunlik hisobot ----------------
+async def cleanup(force: bool = False) -> int:
+    store = S["store"]
+    cutoff = int(time.time()) - (0 if force else CLEAN_AFTER)
+    n = 0
+    for chat_id, mid in store.old_msgs(cutoff):
+        with contextlib.suppress(Exception):
+            await S["bot"].delete_message(chat_id, mid)
+            n += 1
+    store.forget_msgs(cutoff)
+    return n
+
+
+async def maintenance_loop():
+    """Har 10 daqiqada: yangi kun boshlansa, kechagi hisobotni adminlarga yuboradi; 24 soatdan eski xabarlarni o'chiradi."""
+    store = S["store"]
+    while True:
+        try:
+            today = store.day_str()
+            if store.get_setting("paybot_day") not in (None, today):
+                y = store.day_str(time.time() - 86400)
+                for admin in S["admins"]:
+                    with contextlib.suppress(Exception):
+                        await say(admin, "🗓 <b>Kunlik hisobot</b>\n" + report_text(store.ledger_summary(y)))
+            store.set_setting("paybot_day", today)
+            await cleanup()
+        except Exception:
+            log.exception("to'lov botining tozalash sikli")
+        await asyncio.sleep(600)
+
+
+async def run_paybot(pay_bot: Bot, main_bot: Bot, store, admins):
+    S.update(bot=pay_bot, main=main_bot, store=store, admins=frozenset(admins))
+    with contextlib.suppress(Exception):
+        await pay_bot.set_my_commands([BotCommand(command="menu", description="Menyu"), BotCommand(command="soat", description="So'rovlar soat bo'yicha"),
+                                       BotCommand(command="kunlik", description="Kunlik kirim-chiqim"), BotCommand(command="hafta", description="7 kunlik hisobot"),
+                                       BotCommand(command="eksport", description="Bazani CSV qilib olish"), BotCommand(command="user", description="Foydalanuvchi ma'lumoti"),
+                                       BotCommand(command="chek", description="Foydalanuvchiga chek yuborish")])
+    task = asyncio.create_task(maintenance_loop())
+    try:
+        await pdp.start_polling(pay_bot, handle_signals=False)
+    finally:
+        task.cancel()

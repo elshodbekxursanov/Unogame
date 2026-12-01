@@ -79,6 +79,11 @@ T = {
         "ru": "❌ Заявка #{id} отклонена, {coins} монет возвращены на ваш счёт.",
         "en": "❌ Request #{id} was rejected, {coins} coins were returned to your balance.",
     },
+    "wd_receipt": {
+        "uz": "🧾 To'lov cheki (so'rov #{id})",
+        "ru": "🧾 Чек выплаты (заявка #{id})",
+        "en": "🧾 Payment receipt (request #{id})",
+    },
     "tp_got": {
         "uz": "✅ Chek qabul qilindi (#{id}). Admin tekshirib, tangani qo'shadi. Natija haqida xabar beramiz.",
         "ru": "✅ Чек получен (#{id}). Администратор проверит и зачислит монеты. Мы сообщим о результате.",

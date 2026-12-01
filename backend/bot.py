@@ -27,6 +27,7 @@ def normalize_chat(arg: str) -> str:
     return "@" + m.group(1) if m else arg
 
 dp = Dispatcher()
+PAYBOT = None   # to'lov boti ulangan bo'lsa (paybot.Api), cheklar va so'rovlar o'sha yerga boradi
 
 RULES = (
     f"<b>{BRAND} qoidalari</b>\n"
@@ -124,6 +125,13 @@ async def receipt(msg: Message, bot: Bot, subs=None, store=None, admins=None):
     tp = store.attach_receipt(str(msg.from_user.id), fid) if fid else None
     if not tp:
         await msg.answer(tr("tp_none", lang))
+        return
+    if PAYBOT:   # to'lov boti ulangan: chek o'sha botga uzatiladi
+        import io
+        buf = io.BytesIO()
+        await bot.download(fid, destination=buf)
+        await PAYBOT.notify_topup(tp, msg.from_user.full_name, buf.getvalue(), "chek.jpg" if msg.photo else (msg.document.file_name or "chek"), bool(msg.photo))
+        await msg.answer(tr("tp_got", lang, id=tp["id"]))
         return
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"tp:ok:{tp['id']}"),
                                                 InlineKeyboardButton(text="❌ Rad etish", callback_data=f"tp:no:{tp['id']}")]])

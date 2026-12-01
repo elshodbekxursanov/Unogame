@@ -341,3 +341,27 @@ def test_withdraw_exempt_from_referrals():
     assert s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")["status"] == "pending"   # ruxsat berilgan
     s.touch("2", "Vali"); s.db.execute("UPDATE players SET coins=? WHERE id='2'", (sm.WITHDRAW_MIN_COINS,)); s.db.commit()
     assert s.request_withdrawal("2", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012", exempt=True)["som"] > 0   # admin
+
+
+def test_ledger_and_hourly_slots():
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    s.touch("1", "Ali")
+    base = 1_800_000_000 - (1_800_000_000 + sm.TZ_SHIFT) % 86400          # shu kunning boshi (UTC+5 bo'yicha)
+    day = s.day_str(base + 10)
+    # 14:00-15:00 va 09:00 da ikki so'rov
+    s.db.execute("UPDATE players SET coins=? WHERE id='1'", (sm.WITHDRAW_MIN_COINS * 5,)); s.db.commit()
+    s.set_wd_free("1", True)
+    w1 = s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012", now=base + 14 * 3600 + 60)
+    s.decide_withdrawal(w1["id"], ok=True, now=base + 14 * 3600 + 120)
+    s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012", now=base + 9 * 3600)
+    slots = s.withdrawals_by_hour(day)
+    assert [x["hour"] for x in slots] == [9, 14] and slots[1]["total"] == 1 and slots[0]["pending"] == 1
+    tp = s.create_topup("1", "p15", now=base + 100); s.decide_topup(tp["id"], ok=True, now=base + 200)
+    s.add_purchase("1", "p30", 30, "chg-1", now=base + 300)
+    sm_ = s.ledger_summary(day)
+    assert sm_["in"] == 3000 and sm_["out"] == s.withdraw_som(sm.WITHDRAW_MIN_COINS) and sm_["stars"] == 30
+    assert len(s.ledger_rows(day, day)) == 3
+    s.remember_msg(5, 10, now=1000); s.remember_msg(5, 11, now=999999)
+    assert s.old_msgs(5000) == [(5, 10)]
+    s.forget_msgs(5000); assert s.old_msgs(10 ** 9) == [(5, 11)]

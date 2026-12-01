@@ -1,6 +1,7 @@
 """O'yinchilar statistikasi (SQLite): g'alabalar, seriya, tanga, daraja."""
 import os
 import time
+from datetime import datetime, timedelta, timezone
 import sqlite3
 import threading
 from pathlib import Path
@@ -46,6 +47,11 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS attribution(user_id TEXT PRIMARY KEY, source TEXT, referrer TEXT, paid INTEGER NOT NULL DEFAULT 0)")
             self.db.execute("""CREATE TABLE IF NOT EXISTS payments(
                 charge_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, pack TEXT NOT NULL, stars INTEGER NOT NULL, coins INTEGER NOT NULL, created_at INTEGER NOT NULL)""")
+            # kirim-chiqim daftari (so'm, Stars alohida) va to'lov botining yuborgan xabarlari (24 soatda tozalanadi)
+            self.db.execute("""CREATE TABLE IF NOT EXISTS ledger(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, kind TEXT NOT NULL, amount INTEGER NOT NULL,
+                currency TEXT NOT NULL DEFAULT 'UZS', ref TEXT, user_id TEXT, note TEXT)""")
+            self.db.execute("CREATE TABLE IF NOT EXISTS botmsgs(chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, ts INTEGER NOT NULL)")
             self.db.execute("""CREATE TABLE IF NOT EXISTS topups(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, pack TEXT NOT NULL, som INTEGER NOT NULL, coins INTEGER NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending', receipt TEXT, created_at INTEGER NOT NULL, decided_at INTEGER)""")
@@ -170,6 +176,87 @@ class Store:
             )
             self.db.commit()
 
+    # --- kirim-chiqim daftari va hisobotlar ---
+    def _ledger(self, now, kind, amount, currency, ref, user_id, note):
+        """Qulf allaqachon olingan holatda chaqiriladi."""
+        self.db.execute("INSERT INTO ledger(ts, kind, amount, currency, ref, user_id, note) VALUES(?,?,?,?,?,?,?)",
+                        (int(now if now is not None else time.time()), kind, amount, currency, ref, user_id, note))
+
+    @staticmethod
+    def day_bounds(day: str) -> tuple[int, int]:
+        """'2026-12-01' -> shu kunning boshi va oxiri (UTC soniyalarida), kun O'zbekiston vaqti bilan."""
+        d = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        start = int(d.timestamp()) - TZ_SHIFT
+        return start, start + 86400
+
+    @staticmethod
+    def day_str(ts: int | None = None) -> str:
+        return (datetime.fromtimestamp(int(ts if ts is not None else time.time()), timezone.utc) + timedelta(seconds=TZ_SHIFT)).strftime("%Y-%m-%d")
+
+    def ledger_summary(self, day: str) -> dict:
+        a, b = self.day_bounds(day)
+        with self.lock:
+            rows = self.db.execute("SELECT kind, currency, SUM(amount) s, COUNT(*) n FROM ledger WHERE ts>=? AND ts<? GROUP BY kind, currency", (a, b)).fetchall()
+        out = {"day": day, "in": 0, "out": 0, "stars": 0, "n_in": 0, "n_out": 0, "n_stars": 0}
+        for r in rows:
+            if r["currency"] == "XTR":
+                out["stars"] += r["s"]; out["n_stars"] += r["n"]
+            elif r["kind"] == "in":
+                out["in"] += r["s"]; out["n_in"] += r["n"]
+            else:
+                out["out"] += r["s"]; out["n_out"] += r["n"]
+        return out
+
+    def ledger_days(self, n: int = 7, now: int | None = None) -> list[dict]:
+        now = int(now if now is not None else time.time())
+        return [self.ledger_summary(self.day_str(now - i * 86400)) for i in range(n)]
+
+    def ledger_rows(self, day_from: str | None = None, day_to: str | None = None) -> list[dict]:
+        a = self.day_bounds(day_from)[0] if day_from else 0
+        b = self.day_bounds(day_to)[1] if day_to else 2 ** 62
+        with self.lock:
+            rows = self.db.execute("SELECT * FROM ledger WHERE ts>=? AND ts<? ORDER BY id", (a, b)).fetchall()
+        return [dict(r) for r in rows]
+
+    def withdrawals_by_hour(self, day: str) -> list[dict]:
+        """Kun ichidagi pul yechish so'rovlari soat oralig'i bo'yicha: [{hour, total, pending}]"""
+        a, b = self.day_bounds(day)
+        with self.lock:
+            rows = self.db.execute("SELECT * FROM withdrawals WHERE created_at>=? AND created_at<? ORDER BY id", (a, b)).fetchall()
+        slots: dict[int, dict] = {}
+        for r in rows:
+            h = ((r["created_at"] - a) // 3600) % 24
+            s = slots.setdefault(h, {"hour": h, "total": 0, "pending": 0, "ids": []})
+            s["total"] += 1; s["pending"] += r["status"] == "pending"; s["ids"].append(r["id"])
+        return [slots[h] for h in sorted(slots)]
+
+    def get_withdrawal(self, wid: int) -> dict | None:
+        with self.lock:
+            r = self.db.execute("SELECT * FROM withdrawals WHERE id=?", (wid,)).fetchone()
+        return dict(r) if r else None
+
+    def user_summary(self, pid: str) -> dict | None:
+        p = self.profile(pid)
+        if not p:
+            return None
+        return {**p, "withdrawals": self.withdrawals(pid, limit=5), "topups": self.topups(pid, limit=5)}
+
+    # --- to'lov boti yuborgan xabarlar (24 soatda o'chiriladi) ---
+    def remember_msg(self, chat_id: int, message_id: int, now: int | None = None) -> None:
+        with self.lock:
+            self.db.execute("INSERT INTO botmsgs VALUES(?,?,?)", (chat_id, message_id, int(now if now is not None else time.time())))
+            self.db.commit()
+
+    def old_msgs(self, older_than: int) -> list[tuple[int, int]]:
+        with self.lock:
+            rows = self.db.execute("SELECT chat_id, message_id FROM botmsgs WHERE ts<?", (older_than,)).fetchall()
+        return [(r[0], r[1]) for r in rows]
+
+    def forget_msgs(self, older_than: int) -> None:
+        with self.lock:
+            self.db.execute("DELETE FROM botmsgs WHERE ts<?", (older_than,))
+            self.db.commit()
+
     # --- tanga sotib olish (Telegram Stars) ---
     def add_purchase(self, pid: str, pack_id: str, stars: int, charge_id: str, now: int | None = None) -> int | None:
         """To'lov o'tdi: tanga beradi. Sotib olingan tangalar 'locked' (pulga yechib bo'lmaydi, do'konda ishlatiladi).
@@ -183,6 +270,7 @@ class Store:
             if cur.rowcount == 0:
                 return None
             self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (pack["coins"], pack["coins"], pid))
+            self._ledger(now, "in", stars, "XTR", f"stars:{charge_id[:24]}", pid, f"{pack['coins']} tanga (Stars)")
             self.db.commit()
         return pack["coins"]
 
@@ -221,6 +309,7 @@ class Store:
                             ("approved" if ok else "rejected", int(now if now is not None else time.time()), tid))
             if ok:
                 self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (row["coins"], row["coins"], row["user_id"]))
+                self._ledger(now, "in", row["som"], "UZS", f"topup#{tid}", row["user_id"], f"{row['coins']} tanga (karta)")
             self.db.commit()
             return dict(self.db.execute("SELECT * FROM topups WHERE id=?", (tid,)).fetchone())
 
@@ -294,6 +383,8 @@ class Store:
                             ("paid" if ok else "rejected", note[:200], int(now if now is not None else time.time()), wid))
             if not ok:
                 self.db.execute("UPDATE players SET coins=coins+? WHERE id=?", (row["coins"], row["user_id"]))
+            else:
+                self._ledger(now, "out", row["som"], "UZS", f"withdraw#{wid}", row["user_id"], f"{row['coins']} tanga yechildi")
             self.db.commit()
             return dict(self.db.execute("SELECT * FROM withdrawals WHERE id=?", (wid,)).fetchone())
 
