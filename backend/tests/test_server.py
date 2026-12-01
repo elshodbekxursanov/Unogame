@@ -453,3 +453,22 @@ def test_stake_room_checks_and_charges(url):
             assert app_module.store.balance("stk1") == 600                # tikish yechildi
             await send(a, type="leave")
     asyncio.run(run())
+
+
+def test_receipt_upload_from_app(url):
+    import base64
+    async def run():
+        async with websockets.connect(url) as a:
+            await send(a, **dev("rc1")); await recv(a)
+            app_module.store.set_setting("pay_card", "5614681870613209")
+            await send(a, type="receipt", image="data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff" + b"0" * 2000).decode())
+            m = await recv(a)
+            assert m["type"] == "error"                                   # paket tanlanmagan
+            await send(a, type="topup", pack="p15"); m = await recv(a)
+            assert m["type"] == "topup" and m["topup"]["status"] == "pending"
+            await send(a, type="receipt", image="data:image/jpeg;base64," + base64.b64encode(b"hello").decode())
+            assert (await recv(a))["type"] == "error"                     # rasm emas
+            await send(a, type="receipt", image="data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff" + b"0" * 2000).decode())
+            m = await recv(a)
+            assert m["type"] == "topup" and m["sent"] and m["pending"][0]["receipt"] == "app"
+    asyncio.run(run())

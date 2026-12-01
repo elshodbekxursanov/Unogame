@@ -33,6 +33,7 @@ BOT_DELAY = tuple(float(x) for x in os.getenv("BOT_DELAY", "1.8,2.8").split(",")
 BACKUP_HOURS = float(os.getenv("BACKUP_HOURS", "6"))               # 0 bo'lsa, zaxira nusxa o'chiriladi
 BACKUP_KEEP = int(os.getenv("BACKUP_KEEP", "20"))
 MAX_MSG_BYTES = 4096
+MAX_RECEIPT_BYTES = 1_500_000   # chek rasmi (base64) uchun alohida limit
 RATE_LIMIT = (20.0, 40.0)  # bitta ulanish: sekundiga xabar, bir zumda ruxsat etilgan eng ko'pi
 manager = RoomManager()
 store = Store()
@@ -143,6 +144,24 @@ async def notify_admins_withdrawal(w: dict, name: str):
     for admin in ADMIN_IDS:
         with contextlib.suppress(Exception):
             await tgbot.send_message(admin, text, reply_markup=kb, parse_mode="HTML")
+
+
+async def deliver_receipt(tp: dict, name: str, raw: bytes):
+    """Ilovadan yuklangan chek rasmini adminlarga (to'lov botiga yoki asosiy botga) tugmalar bilan uzatadi."""
+    import bot as bot_module
+    if bot_module.PAYBOT:
+        await bot_module.PAYBOT.notify_topup(tp, name, raw, "chek.jpg", True)
+        return
+    if not tgbot:
+        return
+    from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"tp:ok:{tp['id']}"),
+                                                InlineKeyboardButton(text="❌ Rad etish", callback_data=f"tp:no:{tp['id']}")]])
+    caption = (f"💳 <b>Tanga to'lovi #{tp['id']}</b>\nFoydalanuvchi: {name} (ID {tp['user_id']})\n"
+               f"Paket: {tp['coins']:,} tanga → <b>{tp['som']:,} so'm</b>")
+    for admin in ADMIN_IDS:
+        with contextlib.suppress(Exception):
+            await tgbot.send_photo(admin, BufferedInputFile(raw, filename="chek.jpg"), caption=caption, reply_markup=kb, parse_mode="HTML")
 
 
 async def need_sub(pid: str, fresh: bool = False) -> list[dict]:
@@ -314,7 +333,7 @@ async def ws_endpoint(ws: WebSocket):
             if not bucket.take():
                 await ws.send_json({"type": "error", "message": "Juda tez, sekinroq"})
                 continue
-            if len(text) > MAX_MSG_BYTES:
+            if len(text) > (MAX_RECEIPT_BYTES if text.startswith('{"type":"receipt"') else MAX_MSG_BYTES):
                 await ws.send_json({"type": "error", "message": "Xabar juda katta"})
                 continue
             try:
@@ -382,6 +401,24 @@ async def ws_endpoint(ws: WebSocket):
                         await ws.send_json({"type": "error", "message": str(e)})
                         continue
                     await ws.send_json({"type": "topup", "topup": tp, "bot": BOT_NAME, "card": {"number": card, "owner": store.get_setting("pay_owner") or ""}})
+                    continue
+                elif t == "receipt":
+                    import base64
+                    pend = store.topups(pid, pending_only=True, limit=1)
+                    if not pend:
+                        await ws.send_json({"type": "error", "message": "avval paketni tanlang"})
+                        continue
+                    try:
+                        raw = base64.b64decode(str(msg.get("image", "")).split(",")[-1], validate=False)
+                    except Exception:
+                        raw = b""
+                    if not (1000 < len(raw) <= 1_100_000) or not (raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n"):
+                        await ws.send_json({"type": "error", "message": "chek rasmi noto'g'ri yoki juda katta"})
+                        continue
+                    tp = store.attach_receipt(pid, "app")
+                    asyncio.create_task(deliver_receipt(tp, user["name"], raw))
+                    await ws.send_json({"type": "topup", "pending": store.topups(pid, pending_only=True, limit=1), "bot": BOT_NAME, "sent": True,
+                                        "card": {"number": store.get_setting("pay_card") or "", "owner": store.get_setting("pay_owner") or ""}})
                     continue
                 elif t == "topup_info":
                     card = store.get_setting("pay_card")

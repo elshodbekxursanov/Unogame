@@ -489,3 +489,8 @@ html[data-bg="bg_holo"] body::before { content:""; position:fixed; inset:0; poin
 .seat .avwrap { transition:box-shadow .4s ease, transform .4s ease; }
 .avwrap.active { transform:scale(1.07); }
 .felt, .rim { transition:filter .5s; }
+
+label.invbtn { display:block; text-align:center; cursor:pointer; }
+.invbtn.upl { background:linear-gradient(100deg,#2bd67b,#1fb866); color:#06301a; }
+.invbtn.upl.busy { opacity:.6; }
+.invbtn.alt { background:rgba(255,255,255,.12); font-size:13px; padding:8px; }

@@ -33,6 +33,25 @@ export default function Shop({ data, send, go, tp, initial = "back" }) {
   const [sure, setSure] = useState(null);   // sotishni tasdiqlash: bosilgan buyum id'si
   useEffect(() => { send({ type: "shop" }); send({ type: "topup_info" }); }, []); // eslint-disable-line
   const [copied, setCopied] = useState(false);
+  const [upl, setUpl] = useState(false);    // chek rasmi yuklanmoqda
+  const [sentOk, setSentOk] = useState(false);
+  useEffect(() => { if (tp?.sent) { setUpl(false); setSentOk(true); } }, [tp]);
+  // rasmni kichraytirib (<=1280px, JPEG) serverga yuboramiz
+  const sendReceipt = (file) => {
+    if (!file) return;
+    setUpl(true);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      send({ type: "receipt", image: c.toDataURL("image/jpeg", 0.82) });
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => setUpl(false);
+    img.src = URL.createObjectURL(file);
+  };
   const cur = tp?.topup ?? tp?.pending?.[0];   // kutilayotgan kartali to'lov
   const card = tp?.card;
   const p = data?.profile;
@@ -60,8 +79,12 @@ export default function Shop({ data, send, go, tp, initial = "back" }) {
                 <IdChip id={cur.user_id} />
                 <small className="wdwarn">{t("Chekni yuborganda ID raqamingizni ham yozing (yuqorida).")}</small>
                 <small>{t("To'lovdan keyin chek rasmini botga yuboring: admin tekshirib, tangani qo'shadi ({n} 🪙).", { n: cur.coins.toLocaleString() })}</small>
-                {(tp?.bot || BOT) ? <button className="invbtn" onClick={() => { const u = `https://t.me/${tp?.bot || BOT}`; if (window.Telegram?.WebApp?.openTelegramLink) window.Telegram.WebApp.openTelegramLink(u); else window.open(u, "_blank"); }}>📎 {t("Chekni botga yuborish")}</button> : <small className="wdwarn">{t("Chek rasmini shu bot chatiga yuboring.")}</small>}
-                <small className="wdwarn">{cur.receipt ? t("Chek yuborilgan, admin tekshirmoqda…") : t("Chek hali yuborilmagan")}</small>
+                <label className={`invbtn upl ${upl ? "busy" : ""}`}>
+                  {upl ? t("Yuborilmoqda…") : `📎 ${t("Chek rasmini tanlab yuborish")}`}
+                  <input type="file" accept="image/*" hidden disabled={upl} onChange={(e) => { sendReceipt(e.target.files?.[0]); e.target.value = ""; }} />
+                </label>
+                {(tp?.bot || BOT) ? <button className="invbtn alt" onClick={() => { const u = `https://t.me/${tp?.bot || BOT}`; if (window.Telegram?.WebApp?.openTelegramLink) window.Telegram.WebApp.openTelegramLink(u); else window.open(u, "_blank"); }}>📎 {t("Chekni botga yuborish")}</button> : <small className="wdwarn">{t("Chek rasmini shu bot chatiga yuboring.")}</small>}
+                <small className="wdwarn">{cur.receipt || sentOk ? `✅ ${t("Chek yuborilgan, admin tekshirmoqda…")}` : t("Chek hali yuborilmagan")}</small>
               </div>
             )}
             <p className="hint">{t("Telegram Stars yoki so'm bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi (pulga yechib bo'lmaydi).")}</p>
