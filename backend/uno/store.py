@@ -15,7 +15,7 @@ WIN_XP, PLAY_XP = 120, 40
 BOT_WIN_COINS, BOT_PLAY_COINS = 60, 15
 BOT_WIN_XP, BOT_PLAY_XP = 60, 20
 # Do'st taklifi: taklif qilingan odam birinchi o'yinini tugatgach, ikkalasi tanga oladi
-REF_COINS, WELCOME_COINS, REF_CAP = 500, 200, 50
+REF_COINS, WELCOME_COINS, REF_CAP = 200, 200, 50
 # Kunlik bonus: ketma-ket kirgan sari ko'payadi (7 kunlik davr), kun O'zbekiston vaqti bilan (UTC+5)
 DAILY = [50, 60, 70, 80, 90, 100, 200]
 TZ_SHIFT = 5 * 3600

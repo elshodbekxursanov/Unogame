@@ -104,7 +104,7 @@ const TABLE = [
   ["Botlarga qarshi", "Против ботов", "Versus bots"],
   ["tangaga bezaklar", "украшения за монеты", "cosmetics for coins"],
   ["Do'stni taklif qil", "Пригласить друга", "Invite a friend"],
-  ["+500 🪙 har biri uchun", "+500 🪙 за каждого", "+500 🪙 for each"],
+  ["+200 🪙 har biri uchun", "+200 🪙 за каждого", "+200 🪙 for each"],
   ["taklif qilinganlar:", "приглашено:", "invited:"],
   ["{b} o'ynaymiz! Kiring, birinchi o'yinda bonus olasiz:", "Играем в {b}! Заходите, за первую игру получите бонус:", "Let's play {b}! Join and get a bonus for your first game:"],
   // o'yin

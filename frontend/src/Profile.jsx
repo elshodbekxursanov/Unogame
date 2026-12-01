@@ -30,7 +30,7 @@ export default function Profile({ profile: p, go }) {
         <button className="panel row" onClick={() => go("settings")}><span>⚙️ {t("Sozlamalar")}</span><i>›</i></button>
         {BOT && (
           <button className="panel row" onClick={() => shareLink(t("{b} o'ynaymiz! Kiring, birinchi o'yinda bonus olasiz:", { b: BRAND.name }), `ref_${p?.id}`)}>
-            <span>📨 {t("Do'stni taklif qil")}<small className="sub"> {t("+500 🪙 har biri uchun")}{p?.referrals ? ` · ${t("taklif qilinganlar:")} ${p.referrals}` : ""}</small></span><i>›</i>
+            <span>📨 {t("Do'stni taklif qil")}<small className="sub"> {t("+200 🪙 har biri uchun")}{p?.referrals ? ` · ${t("taklif qilinganlar:")} ${p.referrals}` : ""}</small></span><i>›</i>
           </button>
         )}
       </div>
