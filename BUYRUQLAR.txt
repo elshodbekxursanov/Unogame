@@ -122,6 +122,7 @@ Buyruqlar (to'lov botida):
 /user 123456789           foydalanuvchi: balans, g'alabalar, so'rovlari, to'lovlari
 /tanga_ber 123456789 500  qo'lda tanga BERISH                  [asosiy botdan ko'chirilgan]
 /tanga_ol 123456789 500   qo'lda tanga OLISH (ayirish)
+/tanga_qoy 123456789 0    balansni ANIQ songa qo'yish (sinov tangalarini tozalash uchun)
 /karta 5614681870613209 Ism Familiya   to'lov kartasi                 [asosiy botdan ko'chirilgan]
 /ruxsat 123456789         do'st taklif qilmasdan pul yechishga ruxsat (bekor: /ruxsat_ochir ID)
 /aloqa @username          foydalanuvchilar sizga yoza oladigan akkaunt (ilovada "Adminga yozish" tugmasi)

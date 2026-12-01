@@ -121,3 +121,11 @@ def test_support_flow():
     assert "tanga kelmadi" in pay.sent[-1][2][0] and "/javob 9" in pay.sent[-1][2][0]
     asyncio.run(paybot.reply_user(msg, types.SimpleNamespace(args="9 Tekshiryapman", command="javob")))
     assert main.sent[-1][1] == 9 and "Tekshiryapman" in main.sent[-1][2][0]
+
+
+def test_set_balance_command():
+    st, pay, _ = setup()
+    st.touch("9", "Vali"); st.grant_coins("9", 1_000_000_000)
+    msg = types.SimpleNamespace(chat=types.SimpleNamespace(id=1), from_user=types.SimpleNamespace(id=1))
+    asyncio.run(paybot.set_balance(msg, types.SimpleNamespace(args="9 250", command="tanga_qoy")))
+    assert st.balance("9") == 250

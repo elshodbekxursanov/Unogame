@@ -24,7 +24,7 @@ CLEAN_AFTER = 24 * 3600
 COMMANDS = [
     ("menu", "Menyu"), ("soat", "So'rovlar soat oralig'i bo'yicha"), ("kunlik", "Kunlik kirim-chiqim"), ("hafta", "7 kunlik hisobot"),
     ("eksport", "Bazani CSV qilib olish"), ("user", "Foydalanuvchi ma'lumoti: ID"), ("chek", "Foydalanuvchiga chek yuborish: ID"),
-    ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("tanga_ol", "Tanga olish (ayirish): ID SON"), ("haftalik", "Haftalik g'oliblar"), ("sezon", "Joriy sezon reytingi"), ("sovrin", "Haftalik sovrin matni"), ("javob", "Foydalanuvchiga javob: ID matn"), ("aloqa", "Aloqa akkaunti: @username"), ("karta", "To'lov kartasi: raqam Ism"),
+    ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("tanga_ol", "Tanga olish (ayirish): ID SON"), ("tanga_qoy", "Balansni aniq songa qo'yish: ID SON"), ("haftalik", "Haftalik g'oliblar"), ("sezon", "Joriy sezon reytingi"), ("sovrin", "Haftalik sovrin matni"), ("javob", "Foydalanuvchiga javob: ID matn"), ("aloqa", "Aloqa akkaunti: @username"), ("karta", "To'lov kartasi: raqam Ism"),
     ("ruxsat", "Do'st shartisiz yechish: ID"), ("ruxsat_ochir", "Ruxsatni bekor qilish: ID"), ("tozalash", "Eski xabarlarni o'chirish"),
 ]
 
@@ -450,6 +450,23 @@ async def weekly_cmd(msg: Message, command: CommandObject):
     cur = (command.args or "").strip().lower() == "hozir"
     week = store.week_id() - (0 if cur else 1)
     await say(msg.chat.id, f"🏆 <b>{'Joriy' if cur else 'O`tgan'} hafta g'oliblari</b>\n{await weekly_text(week)}\nSovrin: {store.get_setting('prize') or '—'}")
+
+
+@pdp.message(Command("tanga_qoy"))
+async def set_balance(msg: Message, command: CommandObject):
+    """Balansni aniq songa qo'yish: /tanga_qoy ID SON (masalan sinov tangalarini tozalash: /tanga_qoy 123456789 0)"""
+    parts = (command.args or "").split()
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit() or len(parts[1]) > 12:
+        await say(msg.chat.id, "Foydalanish: <code>/tanga_qoy 123456789 0</code> (balans aniq shu songa tushadi)")
+        return
+    store = S["store"]
+    before = store.balance(parts[0])
+    try:
+        store.set_coins(parts[0], int(parts[1]))
+    except ValueError as e:
+        await say(msg.chat.id, f"Xato: {e}")
+        return
+    await say(msg.chat.id, f"✅ {parts[0]}: {before:,} → {int(parts[1]):,} 🪙")
 
 
 @pdp.message(Command("tanga_ol"))

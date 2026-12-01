@@ -354,6 +354,15 @@ class Store:
             rows = self.db.execute(q + " ORDER BY id DESC LIMIT ?", (*a, limit)).fetchall()
         return [dict(r) for r in rows]
 
+    def set_coins(self, pid: str, coins: int) -> None:
+        """Admin: balansni aniq songa qo'yadi (sotib olingan 'locked' qismi balansdan oshmaydi)."""
+        coins = max(0, int(coins))
+        with self.lock:
+            cur = self.db.execute("UPDATE players SET coins=?, locked=MIN(locked, ?) WHERE id=?", (coins, coins, pid))
+            if cur.rowcount == 0:
+                raise ValueError("profil topilmadi")
+            self.db.commit()
+
     def grant_coins(self, pid: str, coins: int) -> None:
         """Admin: qo'lda tanga berish (oddiy tanga, yechilishi mumkin; manfiy bo'lsa ayiradi)."""
         with self.lock:
