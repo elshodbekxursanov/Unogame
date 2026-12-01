@@ -44,12 +44,15 @@ export default function Game({ state, send, emojis = [] }) {
   const prevN = useRef(g.discard_n);
   const [bubbles, setBubbles] = useState({});    // o'yinchi -> {e, k}: tepasida ko'rinadigan emoji-reaksiya
   const [emBar, setEmBar] = useState(false);
+  const [burst, setBurst] = useState(null);     // maxsus karta tashlanganda markazda katta belgi
   const [fxShow, setFxShow] = useState(null);     // oxirgi tashlangan karta effekti
   const prevFx = useRef(g.discard_n);
   useEffect(() => {
     if (g.discard_n === prevFx.current) return;
     prevFx.current = g.discard_n;
     if (g.last?.a !== "play") return;
+    const sym = { skip: "⊘", reverse: "⇄", "+2": "+2", "+4": "+4", wild: "🌈" }[g.last.card?.v];
+    if (sym) { const k = Date.now(); setBurst({ sym, c: g.last.card.c === "W" ? (g.last.color || "B") : g.last.card.c, k }); setTimeout(() => setBurst((b) => (b?.k === k ? null : b)), 1100); }
     const cfg = FX[state.players.find((p) => p.id === g.last.p)?.fx];
     if (!cfg) return;
     const key = Date.now();
@@ -72,13 +75,15 @@ export default function Game({ state, send, emojis = [] }) {
   const total0 = Object.values(g.counts).reduce((a, b) => a + b, 0);
   const fresh = useRef(!g.last && !g.winner && Object.values(g.counts).every((c) => c === 7) && total0 > 0);
   const [dealt, setDealt] = useState(fresh.current ? 0 : null);   // null = tarqatish tugagan
+  const [vs, setVs] = useState(fresh.current);                     // o'yin boshida "VS" ekrani
+  useEffect(() => { if (vs) { const t = setTimeout(() => setVs(false), 2200); return () => clearTimeout(t); } }, []); // eslint-disable-line
   useEffect(() => {
-    if (dealt === null) return;
+    if (dealt === null || vs) return;
     const need = state.players.length * 7;
     if (dealt >= need) { setDealt(null); return; }
     const t = setTimeout(() => { sfx.play(); setDealt(dealt + 1); }, (5500 / need) * (0.6 + Math.random() * 0.8));
     return () => clearTimeout(t);
-  }, [dealt]); // eslint-disable-line
+  }, [dealt, vs]); // eslint-disable-line
   const dealing = dealt !== null;
   // dealt-ta karta aylana bo'ylab navbat bilan: k-o'yinchiga necha karta tushgan
   const shown = (idx) => {
@@ -189,6 +194,7 @@ export default function Game({ state, send, emojis = [] }) {
             </g>
             <g fill="rgba(130,255,230,.34)"><polygon points="98,20 126,38 98,56" /><polygon points="102,144 74,162 102,180" /></g>
           </svg>
+          {myTurn && g.drawn === null && !dealing && <div className="drawarrow">▼</div>}
           <div className={`stack ${myTurn && g.drawn === null ? "can" : ""}`} onClick={() => !dealing && myTurn && g.drawn === null && send({ type: "draw" })}>
             {[3, 2, 1, 0].map((d) => <div key={d} className="layer" style={{ transform: `translate(${-d * 1.6}px, ${-d * 1.6}px)` }}><Card back /></div>)}
             <small className="left">{g.draw_left}</small>
@@ -205,6 +211,7 @@ export default function Game({ state, send, emojis = [] }) {
               );
             })}
             {fxShow && <PlayFx key={fxShow.key} cfg={fxShow.cfg} />}
+            {burst && <div key={burst.k} className={`actburst c-${burst.c}`}>{burst.sym}</div>}
             <div className={`colordot c-${g.color}`} title={t(COLOR_NAMES[g.color])} />
           </div>
         </div>
@@ -245,6 +252,13 @@ export default function Game({ state, send, emojis = [] }) {
         })}
       </div>
 
+      {vs && (
+        <div className="vsscreen">
+          <div className="vsside a">{state.players.filter((_, i) => i % 2 === 0).map((p) => <div key={p.id} className="vsp"><Avatar p={p} size={74} /><b>{p.id === me ? t("Siz") : p.name}</b></div>)}</div>
+          <div className="vsmark">VS</div>
+          <div className="vsside b">{state.players.filter((_, i) => i % 2 === 1).map((p) => <div key={p.id} className="vsp"><Avatar p={p} size={74} /><b>{p.name}</b></div>)}</div>
+        </div>
+      )}
       {g.winner && (
         <div className="modal winmodal">
           {iWon && WINFX[theme.win] && <WinFx cfg={WINFX[theme.win]} />}
