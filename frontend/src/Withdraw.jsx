@@ -23,6 +23,7 @@ export default function Withdraw({ data, send, go, profile }) {
     <div className="screen">
       <TopBar title={t("Pul yechish")} onBack={() => go("home")} />
       <div className="list">
+        <SupportBtn username={data?.support} />
         <div className="panel wdbox">
           <div className="wdbal">🪙 {(p?.coins ?? 0).toLocaleString()}</div>
           <small>{t("Yechish mumkin:")} <b>{free.toLocaleString()}</b>{(p?.locked ?? 0) > 0 && ` · ${t("sotib olingan")} ${Math.min(p.locked, p.coins).toLocaleString()} 🔒 (${t("faqat do'konda")})`}</small>
@@ -48,7 +49,6 @@ export default function Withdraw({ data, send, go, profile }) {
           {pending && <small className="wdwarn">{t("Avvalgi so'rovingiz ko'rib chiqilmoqda, tugagach yangisini yuborasiz.")}</small>}
           <small className="wdnote">{t("So'rov adminga yuboriladi va to'lov qo'lda amalga oshiriladi. Tanga so'rov paytida ushlab turiladi, rad etilsa qaytariladi. Soxta yoki ko'p akkauntli taklif aniqlansa, so'rov rad etiladi.")}</small>
         </div>
-        <SupportBtn username={data?.support} />
         {data?.created && <div className="panel wdbox" style={{ borderColor: "#5be08a" }}>✅ {t("So'rov yuborildi. Natija haqida bot orqali xabar keladi.")}</div>}
         {(data?.items ?? []).map((w) => (
           <div key={w.id} className="panel wdrow">
