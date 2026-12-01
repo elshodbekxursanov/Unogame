@@ -15,13 +15,15 @@ from uno.auth import validate_init_data
 from uno.engine import GameError
 from uno import shop
 from uno.rooms import RoomManager
-from uno.store import Store, prune_backups
+from uno.store import AD_CAP, AD_COINS, SEASON_PRIZES, VIP_DAYS, VIP_STARS, Store, prune_backups
 from uno.subs import Subscriptions, load_channels
 
 load_dotenv()
 log = logging.getLogger("uno")
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 BRAND_NAME = "Karta Jangi"
+ADSGRAM_BLOCK_ID = os.getenv("ADSGRAM_BLOCK_ID", "")     # Adsgram.ai: reklama bloki (bo'sh bo'lsa, reklama tugmasi chiqmaydi)
+ADSGRAM_SECRET = os.getenv("ADSGRAM_SECRET", "")         # Adsgram mukofot havolasidagi maxfiy so'z
 PAY_BOT_TOKEN = os.getenv("PAY_BOT_TOKEN", "")   # ikkinchi bot (to'lovlar uchun, faqat adminlar). Bo'sh bo'lsa, hammasi asosiy botda
 PAYMENT_TOKEN = os.getenv("PAYMENT_TOKEN", "")   # BotFather > Payments (Click/Payme): so'mda to'lov uchun. Bo'sh bo'lsa, faqat Stars
 DEV = os.getenv("DEV") == "1"  # Telegramsiz brauzerda sinash uchun
@@ -86,6 +88,9 @@ async def lifespan(app: FastAPI):
         if subs.channels:
             log.info("majburiy obuna: %s", ", ".join(c.name for c in subs.channels))
         tasks.append(asyncio.create_task(run_bot(tgbot, subs, store, ADMIN_IDS, stats)))
+        import reminders
+        from bot import webapp_kb
+        tasks.append(asyncio.create_task(reminders.reminder_loop(tgbot, store, webapp_kb)))
         if PAY_BOT_TOKEN and ADMIN_IDS:
             import bot as bot_module
             import paybot
@@ -299,6 +304,19 @@ async def authenticate(msg: dict) -> dict | None:
     return validate_init_data(msg.get("initData", ""), BOT_TOKEN)
 
 
+@app.get("/adsgram/reward")
+async def adsgram_reward(userid: str = "", secret: str = ""):
+    """Adsgram reklama ko'rilgach shu havolani o'zi chaqiradi (server-server): foydalanuvchiga tanga beriladi."""
+    import hmac
+    if not ADSGRAM_SECRET or not hmac.compare_digest(secret, ADSGRAM_SECRET) or not userid.isdigit():
+        return {"ok": False}
+    try:
+        store.ad_reward(userid)
+    except ValueError:
+        return {"ok": False}
+    return {"ok": True}
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     await ws.accept()
@@ -441,6 +459,47 @@ async def ws_endpoint(ws: WebSocket):
                     prof = store.profile(pid)
                     await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid), "profile": prof,
                                         "exempt": bool(prof.get("wd_free")) or (pid.isdigit() and int(pid) in ADMIN_IDS), "created": True})
+                    continue
+                elif t == "tasks":
+                    prof = store.profile(pid)
+                    await ws.send_json({"type": "tasks", "tasks": store.tasks_today(pid), "profile": prof, "vip_stars": VIP_STARS, "vip_days": VIP_DAYS,
+                                        "ads": {"block": ADSGRAM_BLOCK_ID, "coins": AD_COINS, "left": max(0, AD_CAP - (prof["ad_n"] if prof["ad_day"] == store._day() else 0))} if ADSGRAM_BLOCK_ID else None,
+                                        "prize": store.get_setting("prize") or ""})
+                    continue
+                elif t == "claim_task":
+                    try:
+                        got = store.claim_task(pid, str(msg.get("key", "")))
+                    except ValueError as e:
+                        await ws.send_json({"type": "error", "message": str(e)})
+                        continue
+                    prof = store.profile(pid)
+                    await ws.send_json({"type": "tasks", "tasks": store.tasks_today(pid), "profile": prof, "got": got, "vip_stars": VIP_STARS, "vip_days": VIP_DAYS,
+                                        "ads": None if not ADSGRAM_BLOCK_ID else {"block": ADSGRAM_BLOCK_ID, "coins": AD_COINS, "left": max(0, AD_CAP - (prof["ad_n"] if prof["ad_day"] == store._day() else 0))},
+                                        "prize": store.get_setting("prize") or ""})
+                    continue
+                elif t == "spin":
+                    try:
+                        res = store.spin_wheel(pid)
+                    except ValueError as e:
+                        await ws.send_json({"type": "error", "message": str(e)})
+                        continue
+                    await ws.send_json({"type": "spin", "result": res, "profile": store.profile(pid)})
+                    continue
+                elif t == "weekly":
+                    await ws.send_json({"type": "weekly", "rows": store.weekly_top(), "left": store.week_left(), "prize": store.get_setting("prize") or "", "me": store.profile(pid)})
+                    continue
+                elif t == "season":
+                    await ws.send_json({"type": "season", "rows": store.season_top(), "me": store.season_me(pid), "left": store.season_left(),
+                                        "number": store.season_id() + 1, "prizes": list(SEASON_PRIZES)})
+                    continue
+                elif t == "buy_vip":
+                    if not tgbot:
+                        await ws.send_json({"type": "error", "message": "To'lov hozir mavjud emas"})
+                        continue
+                    from aiogram.types import LabeledPrice
+                    url = await tgbot.create_invoice_link(title=f"VIP {VIP_DAYS} kun", description=f"{BRAND_NAME}: VIP {VIP_DAYS} kun. Kunlik bonus x2, 2 ta g'ildirak urinishi, VIP belgisi",
+                                                          payload=f"vip:vip30:{pid}", currency="XTR", provider_token="", prices=[LabeledPrice(label=f"VIP {VIP_DAYS} kun", amount=VIP_STARS)])
+                    await ws.send_json({"type": "invoice", "url": url})
                     continue
                 elif t == "daily":
                     try:

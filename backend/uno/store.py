@@ -19,6 +19,25 @@ REF_COINS, WELCOME_COINS, REF_CAP = 500, 200, 50
 # Kunlik bonus: ketma-ket kirgan sari ko'payadi (7 kunlik davr), kun O'zbekiston vaqti bilan (UTC+5)
 DAILY = [50, 60, 70, 80, 90, 100, 200]
 TZ_SHIFT = 5 * 3600
+REF_MIN_GAMES = int(os.getenv("REF_MIN_GAMES", "3"))     # taklif qilingan odam shuncha o'yin tugatgach mukofot beriladi (soxta akkauntlarga qarshi)
+VIP_DAYS, VIP_STARS = 30, 100                             # VIP: 30 kun, 100 Stars
+AD_COINS, AD_CAP = 25, 5                                  # reklama: har biriga tanga (pulga yechilmaydi) va kunlik limit
+# kunlik topshiriqlar: (kalit, maqsad, tanga, nomi). Mukofot faqat do'konda ishlatiladi (yechilmaydi)
+TASKS = [
+    ("daily", 1, 20, "Kunlik bonusni ol"),
+    ("play3", 3, 50, "3 ta o'yin o'yna"),
+    ("pvp1", 1, 60, "Odamlar bilan 1 ta o'yin o'yna"),
+    ("win1", 1, 80, "1 ta o'yinda yut"),
+    ("spin", 1, 20, "Omad g'ildiragini aylantir"),
+    ("ad", 1, 30, "Reklama ko'r"),
+]
+# Sezon: 45 kun (1.5 oy). Ball = olingan XP + ochko (g'alaba +50, qatnashish +10). Faqat ODAMLAR bilan o'yinlar hisoblanadi.
+SEASON_START = os.getenv("SEASON_START", "2026-12-01")   # birinchi sezon boshlanadigan kun (O'zbekiston vaqti)
+SEASON_DAYS = 45
+SEASON_WIN_POINTS, SEASON_PLAY_POINTS = 50, 10
+SEASON_PRIZES = (10000, 7500, 5000)                      # 1, 2, 3-o'rin sovrini (tanga)
+# omad g'ildiragi: (tanga, og'irlik)
+WHEEL = [(10, 30), (20, 28), (30, 20), (50, 12), (100, 7), (250, 2), (500, 1)]
 # Pul yechish (haqiqiy to'lovni admin qo'lda bajaradi). Qiymatlar .env orqali o'zgaradi
 WITHDRAW_RATE = int(os.getenv("WITHDRAW_RATE", "2000"))              # 1000 tanga = shuncha so'm
 WITHDRAW_MIN_COINS = int(os.getenv("WITHDRAW_MIN_COINS", "20000"))  # eng kam yechiladigan miqdor
@@ -48,6 +67,10 @@ class Store:
             self.db.execute("""CREATE TABLE IF NOT EXISTS payments(
                 charge_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, pack TEXT NOT NULL, stars INTEGER NOT NULL, coins INTEGER NOT NULL, created_at INTEGER NOT NULL)""")
             # kirim-chiqim daftari (so'm, Stars alohida) va to'lov botining yuborgan xabarlari (24 soatda tozalanadi)
+            self.db.execute("CREATE TABLE IF NOT EXISTS task_progress(user_id TEXT NOT NULL, day INTEGER NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, day, key))")
+            self.db.execute("CREATE TABLE IF NOT EXISTS season_scores(user_id TEXT NOT NULL, season INTEGER NOT NULL, score INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, games INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, season))")
+            self.db.execute("CREATE TABLE IF NOT EXISTS season_prizes(season INTEGER NOT NULL, place INTEGER NOT NULL, user_id TEXT NOT NULL, coins INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', PRIMARY KEY(season, place))")
+            self.db.execute("CREATE TABLE IF NOT EXISTS weekly(user_id TEXT NOT NULL, week INTEGER NOT NULL, wins INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, week))")
             self.db.execute("""CREATE TABLE IF NOT EXISTS ledger(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, kind TEXT NOT NULL, amount INTEGER NOT NULL,
                 currency TEXT NOT NULL DEFAULT 'UZS', ref TEXT, user_id TEXT, note TEXT)""")
@@ -62,7 +85,7 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
-            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("wd_free", "INTEGER NOT NULL DEFAULT 0"), ("lang", "TEXT NOT NULL DEFAULT ''"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
+            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("vip_until", "INTEGER NOT NULL DEFAULT 0"), ("spin_day", "INTEGER NOT NULL DEFAULT 0"), ("spin_n", "INTEGER NOT NULL DEFAULT 0"), ("remind", "INTEGER NOT NULL DEFAULT 1"), ("remind_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_n", "INTEGER NOT NULL DEFAULT 0"), ("wd_free", "INTEGER NOT NULL DEFAULT 0"), ("lang", "TEXT NOT NULL DEFAULT ''"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
                 if col not in cols:
                     self.db.execute(f"ALTER TABLE players ADD COLUMN {col} {typ}")
             for col in ("bot_games", "bot_wins"):
@@ -152,7 +175,7 @@ class Store:
             if not row or not row["referrer"] or row["paid"]:
                 return None
             me = self.db.execute("SELECT COALESCE(games,0) + COALESCE(bot_games,0) AS n FROM players WHERE id=?", (user_id,)).fetchone()
-            if not me or me["n"] < 1:
+            if not me or me["n"] < REF_MIN_GAMES:
                 return None
             ref = row["referrer"]
             exists = self.db.execute("SELECT 1 FROM players WHERE id=?", (ref,)).fetchone()
@@ -401,6 +424,214 @@ class Store:
             rows = self.db.execute(q + " ORDER BY id DESC LIMIT ?", (*a, limit)).fetchall()
         return [dict(r) for r in rows]
 
+    # --- kunlik topshiriqlar ---
+    def _bump(self, pid: str, key: str, now: int | None = None) -> None:
+        """Topshiriq progressini oshiradi (qulf olingan holatda chaqiriladi)."""
+        goal = next((t[1] for t in TASKS if t[0] == key), 1)
+        day = self._day(now)
+        self.db.execute("INSERT INTO task_progress(user_id, day, key, n) VALUES(?,?,?,1) ON CONFLICT(user_id, day, key) DO UPDATE SET n=MIN(n+1, ?)", (pid, day, key, goal))
+
+    def bump_task(self, pid: str, key: str, now: int | None = None) -> None:
+        with self.lock:
+            self._bump(pid, key, now)
+            self.db.commit()
+
+    def tasks_today(self, pid: str, now: int | None = None) -> list[dict]:
+        day = self._day(now)
+        with self.lock:
+            rows = {r["key"]: r for r in self.db.execute("SELECT key, n, claimed FROM task_progress WHERE user_id=? AND day=?", (pid, day)).fetchall()}
+        return [{"key": k, "goal": g, "reward": r, "title": title, "n": rows[k]["n"] if k in rows else 0, "claimed": bool(rows[k]["claimed"]) if k in rows else False}
+                for k, g, r, title in TASKS]
+
+    def claim_task(self, pid: str, key: str, now: int | None = None) -> int:
+        task = next((t for t in TASKS if t[0] == key), None)
+        if not task:
+            raise ValueError("topshiriq topilmadi")
+        day = self._day(now)
+        with self.lock:
+            row = self.db.execute("SELECT n, claimed FROM task_progress WHERE user_id=? AND day=? AND key=?", (pid, day, key)).fetchone()
+            if not row or row["n"] < task[1]:
+                raise ValueError("topshiriq hali bajarilmagan")
+            if row["claimed"]:
+                raise ValueError("mukofot olingan")
+            self.db.execute("UPDATE task_progress SET claimed=1 WHERE user_id=? AND day=? AND key=?", (pid, day, key))
+            self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (task[2], task[2], pid))
+            self.db.commit()
+        return task[2]
+
+    # --- omad g'ildiragi ---
+    def spin_wheel(self, pid: str, now: int | None = None, rng=None) -> dict:
+        import random as _r
+        rng = rng or _r
+        day = self._day(now)
+        with self.lock:
+            row = self.db.execute("SELECT * FROM players WHERE id=?", (pid,)).fetchone()
+            if not row:
+                raise ValueError("profil topilmadi")
+            used = row["spin_n"] if row["spin_day"] == day else 0
+            allowed = 2 if row["vip_until"] > int(now if now is not None else time.time()) else 1
+            if used >= allowed:
+                raise ValueError("bugungi urinishlar tugadi")
+            idx = rng.choices(range(len(WHEEL)), weights=[w for _, w in WHEEL])[0]
+            coins = WHEEL[idx][0]
+            self.db.execute("UPDATE players SET coins=coins+?, locked=locked+?, spin_day=?, spin_n=? WHERE id=?", (coins, coins, day, used + 1, pid))
+            self._bump(pid, "spin", now)
+            self.db.commit()
+        return {"index": idx, "coins": coins, "left": allowed - used - 1}
+
+    def spin_info(self, row, now: int | None = None) -> dict:
+        day = self._day(now)
+        allowed = 2 if row["vip_until"] > int(now if now is not None else time.time()) else 1
+        used = row["spin_n"] if row["spin_day"] == day else 0
+        return {"left": max(0, allowed - used), "prizes": [c for c, _ in WHEEL]}
+
+    # --- VIP (Telegram Stars) ---
+    def grant_vip(self, pid: str, stars: int, charge_id: str, now: int | None = None) -> int | None:
+        now = int(now if now is not None else time.time())
+        with self.lock:
+            cur = self.db.execute("INSERT OR IGNORE INTO payments(charge_id, user_id, pack, stars, coins, created_at) VALUES(?,?,?,?,?,?)",
+                                  (charge_id, pid, "vip30", stars, 0, now))
+            if cur.rowcount == 0:
+                return None
+            row = self.db.execute("SELECT vip_until FROM players WHERE id=?", (pid,)).fetchone()
+            until = max(now, row["vip_until"] if row else 0) + VIP_DAYS * 86400
+            self.db.execute("UPDATE players SET vip_until=? WHERE id=?", (until, pid))
+            self._ledger(now, "in", stars, "XTR", f"vip:{charge_id[:24]}", pid, f"VIP {VIP_DAYS} kun")
+            self.db.commit()
+        return until
+
+    # --- reklama (Adsgram server-to-server callback) ---
+    def ad_reward(self, pid: str, now: int | None = None) -> int:
+        day = self._day(now)
+        with self.lock:
+            row = self.db.execute("SELECT ad_day, ad_n FROM players WHERE id=?", (pid,)).fetchone()
+            if not row:
+                raise ValueError("profil topilmadi")
+            used = row["ad_n"] if row["ad_day"] == day else 0
+            if used >= AD_CAP:
+                raise ValueError("bugungi reklama limiti tugadi")
+            self.db.execute("UPDATE players SET coins=coins+?, locked=locked+?, ad_day=?, ad_n=? WHERE id=?", (AD_COINS, AD_COINS, day, used + 1, pid))
+            self._bump(pid, "ad", now)
+            self.db.commit()
+        return AD_COINS
+
+    # --- sezon (1.5 oy): ball = XP + ochko, 1-3 o'rinlarga sovrin ---
+    @staticmethod
+    def season_id(now: int | None = None) -> int:
+        start = datetime.strptime(SEASON_START, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        start_day = (int(start.timestamp())) // 86400
+        return max(0, (Store._day(now) - start_day) // SEASON_DAYS)
+
+    def season_left(self, now: int | None = None) -> int:
+        now = int(now if now is not None else time.time())
+        start = datetime.strptime(SEASON_START, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        end_day = int(start.timestamp()) // 86400 + (self.season_id(now) + 1) * SEASON_DAYS
+        return max(0, end_day * 86400 - TZ_SHIFT - now)
+
+    def _season_add(self, pid: str, points: int, won: bool, now: int | None = None) -> None:
+        self.db.execute("INSERT INTO season_scores(user_id, season, score, wins, games) VALUES(?,?,?,?,1) "
+                        "ON CONFLICT(user_id, season) DO UPDATE SET score=score+?, wins=wins+?, games=games+1",
+                        (pid, self.season_id(now), points, 1 if won else 0, points, 1 if won else 0))
+
+    def season_top(self, season: int | None = None, n: int = 10, now: int | None = None) -> list[dict]:
+        season = self.season_id(now) if season is None else season
+        with self.lock:
+            rows = self.db.execute("SELECT p.id, p.name, p.photo, p.owned, p.equip, s.score, s.wins, s.games FROM season_scores s JOIN players p ON p.id=s.user_id "
+                                   "WHERE s.season=? ORDER BY s.score DESC, s.wins DESC, p.name LIMIT ?", (season, n)).fetchall()
+        out = []
+        for r in rows:
+            _, eq = self._owned_equip(r)
+            out.append({"id": r["id"], "name": r["name"], "photo": r["photo"], "score": r["score"], "wins": r["wins"], "games": r["games"],
+                        "frame": eq["frame"], "title": eq["title"], "nfx": eq["name"]})
+        return out
+
+    def season_me(self, pid: str, now: int | None = None) -> dict:
+        season = self.season_id(now)
+        with self.lock:
+            row = self.db.execute("SELECT score, wins, games FROM season_scores WHERE user_id=? AND season=?", (pid, season)).fetchone()
+            rank = (1 + self.db.execute("SELECT COUNT(*) FROM season_scores WHERE season=? AND score>?", (season, row["score"])).fetchone()[0]) if row else None
+        return {"score": row["score"] if row else 0, "wins": row["wins"] if row else 0, "games": row["games"] if row else 0, "rank": rank}
+
+    def finalize_due_seasons(self, now: int | None = None) -> list[int]:
+        """Tugagan sezonlarning 1-3 o'rinlarini sovrin jadvaliga yozadi (admin tasdiqlagach beriladi). Yangi yopilgan sezonlar ro'yxati."""
+        cur_id = self.season_id(now)
+        done = int(self.get_setting("season_final") or -1)
+        out = []
+        for sid in range(done + 1, cur_id):
+            top = self.season_top(sid, 3)
+            with self.lock:
+                for i, r in enumerate(top):
+                    self.db.execute("INSERT OR IGNORE INTO season_prizes(season, place, user_id, coins) VALUES(?,?,?,?)", (sid, i + 1, r["id"], SEASON_PRIZES[i]))
+                self.db.commit()
+            out.append(sid)
+        if cur_id - 1 > done:
+            self.set_setting("season_final", str(cur_id - 1))
+        return out
+
+    def season_prizes(self, season: int, pending_only: bool = False) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT * FROM season_prizes WHERE season=?" + (" AND status='pending'" if pending_only else "") + " ORDER BY place", (season,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def pay_season(self, season: int, ok: bool = True) -> list[dict]:
+        """Admin: sezon sovrinlarini beradi (oddiy tanga, yechilishi mumkin) yoki bekor qiladi. Berilganlar ro'yxati."""
+        prizes = self.season_prizes(season, pending_only=True)
+        with self.lock:
+            for p in prizes:
+                self.db.execute("UPDATE season_prizes SET status=? WHERE season=? AND place=?", ("paid" if ok else "cancelled", season, p["place"]))
+                if ok:
+                    self.db.execute("UPDATE players SET coins=coins+? WHERE id=?", (p["coins"], p["user_id"]))
+            self.db.commit()
+        return prizes if ok else []
+
+    # --- haftalik reyting ---
+    @staticmethod
+    def week_id(now: int | None = None) -> int:
+        return (Store._day(now) + 3) // 7          # dushanbadan boshlanadi (O'zbekiston vaqti)
+
+    def _weekly_win(self, pid: str, now: int | None = None) -> None:
+        self.db.execute("INSERT INTO weekly(user_id, week, wins) VALUES(?,?,1) ON CONFLICT(user_id, week) DO UPDATE SET wins=wins+1", (pid, self.week_id(now)))
+
+    def weekly_top(self, week: int | None = None, n: int = 10, now: int | None = None) -> list[dict]:
+        week = self.week_id(now) if week is None else week
+        with self.lock:
+            rows = self.db.execute("SELECT p.id, p.name, p.photo, p.owned, p.equip, w.wins FROM weekly w JOIN players p ON p.id=w.user_id WHERE w.week=? ORDER BY w.wins DESC, p.name LIMIT ?", (week, n)).fetchall()
+        out = []
+        for r in rows:
+            _, eq = self._owned_equip(r)
+            out.append({"id": r["id"], "name": r["name"], "photo": r["photo"], "wins": r["wins"], "frame": eq["frame"], "title": eq["title"], "nfx": eq["name"]})
+        return out
+
+    def week_left(self, now: int | None = None) -> int:
+        now = int(now if now is not None else time.time())
+        end_day = (self.week_id(now) + 1) * 7 - 3
+        return max(0, end_day * 86400 - TZ_SHIFT - now)
+
+    # --- eslatmalar (kunlik bonus eslatmasi) ---
+    def reminder_candidates(self, limit: int = 100, now: int | None = None) -> list[dict]:
+        day = self._day(now)
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT p.id, p.lang FROM players p JOIN starts s ON s.user_id=p.id WHERE p.remind=1 AND p.remind_day<>? AND p.daily_day<>? AND COALESCE(p.games,0)+COALESCE(p.bot_games,0) > 0 LIMIT ?", (day, day, limit)).fetchall()
+        return [{"id": r["id"], "lang": r["lang"] or "uz"} for r in rows]
+
+    def mark_reminded(self, pid: str, off: bool = False, now: int | None = None) -> None:
+        with self.lock:
+            self.db.execute("UPDATE players SET remind_day=?, remind=? WHERE id=?", (self._day(now), 0 if off else 1, pid))
+            self.db.commit()
+
+    def set_remind(self, pid: str, on: bool) -> None:
+        with self.lock:
+            self.db.execute("UPDATE players SET remind=? WHERE id=?", (1 if on else 0, pid))
+            self.db.commit()
+
+    # --- taklif sifati (soxta akkauntlarni aniqlash) ---
+    def referral_quality(self, pid: str) -> list[tuple[str, int]]:
+        with self.lock:
+            rows = self.db.execute("SELECT a.user_id, COALESCE(p.games,0)+COALESCE(p.bot_games,0) AS n FROM attribution a LEFT JOIN players p ON p.id=a.user_id "
+                                   "WHERE a.referrer=? AND a.paid=1", (pid,)).fetchall()
+        return [(r["user_id"], r["n"]) for r in rows]
+
     # --- til ---
     def get_lang(self, pid: str) -> str | None:
         with self.lock:
@@ -425,7 +656,8 @@ class Store:
         ready = last != today
         cur = streak if last == today - 1 or last == today else 0      # uzilgan bo'lsa, qaytadan
         nxt = cur + 1 if ready else cur
-        return {"ready": ready, "streak": cur, "next": DAILY[(max(nxt, 1) - 1) % len(DAILY)] if ready else 0}
+        amount = DAILY[(max(nxt, 1) - 1) % len(DAILY)] * (2 if row["vip_until"] > int(now if now is not None else time.time()) else 1)
+        return {"ready": ready, "streak": cur, "next": amount if ready else 0}
 
     def claim_daily(self, pid: str, now: int | None = None) -> dict:
         today = self._day(now)
@@ -437,6 +669,9 @@ class Store:
                 raise ValueError("bugungi bonus olingan")
             streak = row["daily_streak"] + 1 if row["daily_day"] == today - 1 else 1
             coins = DAILY[(streak - 1) % len(DAILY)]
+            if row["vip_until"] > int(now if now is not None else time.time()):
+                coins *= 2                                                # VIP: kunlik bonus ikki baravar
+            self._bump(pid, "daily", now)
             self.db.execute("UPDATE players SET coins=coins+?, daily_day=?, daily_streak=? WHERE id=?", (coins, today, streak, pid))
             self.db.commit()
         return {"coins": coins, "streak": streak}
@@ -528,6 +763,8 @@ class Store:
         p["owned"], p["equip"] = sorted(owned), equip
         p["emojis"] = [e for it in shop.ITEMS if it["cat"] == "emoji" and it["id"] in owned for e in it["emojis"]]
         p["daily"] = self.daily_info(p)
+        p["vip"] = p["vip_until"] > int(time.time())
+        p["spin"] = self.spin_info(p)
         p["referrals"] = self.referrals(pid)
         p["level"] = 1 + p["xp"] // LEVEL_XP
         p["xp_in"] = p["xp"] % LEVEL_XP
@@ -575,6 +812,14 @@ class Store:
                         (coins, xp, pid),
                     )
                 rewards[pid] = {"coins": coins, "xp": xp}
+                self._bump(pid, "play3")
+                if not vs_bots:
+                    self._season_add(pid, xp + (SEASON_WIN_POINTS if won else SEASON_PLAY_POINTS), won)
+                    self._bump(pid, "pvp1")
+                if won:
+                    self._bump(pid, "win1")
+                    if not vs_bots:
+                        self._weekly_win(pid)
             for pid in left:
                 if not vs_bots:
                     self.db.execute("UPDATE players SET games=games+1, streak=0 WHERE id=?", (pid,))

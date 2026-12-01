@@ -472,3 +472,32 @@ def test_receipt_upload_from_app(url):
             m = await recv(a)
             assert m["type"] == "topup" and m["sent"] and m["pending"][0]["receipt"] == "app"
     asyncio.run(run())
+
+
+def test_tasks_spin_weekly_over_ws(url):
+    async def run():
+        async with websockets.connect(url) as a:
+            await send(a, **dev("tw1")); await recv(a)
+            await send(a, type="tasks"); m = await recv(a)
+            assert m["type"] == "tasks" and len(m["tasks"]) == 6
+            await send(a, type="spin"); m = await recv(a)
+            assert m["type"] == "spin" and m["result"]["coins"] > 0
+            await send(a, type="spin"); m = await recv(a)
+            assert m["type"] == "error"                                      # bugun tugadi
+            await send(a, type="weekly"); m = await recv(a)
+            assert m["type"] == "weekly" and "left" in m
+    asyncio.run(run())
+
+
+def test_adsgram_callback(url):
+    from fastapi.testclient import TestClient
+    old = (app_module.ADSGRAM_SECRET,)
+    app_module.ADSGRAM_SECRET = "s3cret"
+    try:
+        app_module.store.touch("777", "Ad")
+        c = TestClient(app_module.app)
+        assert c.get("/adsgram/reward", params={"userid": "777", "secret": "bad"}).json() == {"ok": False}
+        assert c.get("/adsgram/reward", params={"userid": "777", "secret": "s3cret"}).json() == {"ok": True}
+        assert app_module.store.profile("777")["locked"] >= 25
+    finally:
+        app_module.ADSGRAM_SECRET = old[0]

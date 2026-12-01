@@ -13,6 +13,7 @@ import Admin from "./Admin.jsx";
 import Rank from "./Rank.jsx";
 import Shop from "./Shop.jsx";
 import Withdraw from "./Withdraw.jsx";
+import Rewards from "./Rewards.jsx";
 import { applyTheme } from "./cosmetics.js";
 import { getLang, setLang, t, tmsg } from "./i18n.js";
 import Settings from "./Settings.jsx";
@@ -46,6 +47,10 @@ export default function App() {
   const [shop, setShop] = useState(null);
   const [wd, setWd] = useState(null);
   const [tp, setTp] = useState(null);
+  const [tasks, setTasks] = useState(null);
+  const [spin, setSpin] = useState(null);
+  const [weekly, setWeekly] = useState(null);
+  const [season, setSeason] = useState(null);
   const [lang, setLangState] = useState(getLang());
   const onLang = (l) => { setLang(l); setLangState(l); ws.current?.send?.(JSON.stringify({ type: "lang", lang: l })); };
   const [stats, setStats] = useState(null);       // onlayn ko'rsatkichlar
@@ -117,6 +122,10 @@ export default function App() {
           else setError(t("To'lov faqat Telegram ichida ishlaydi"));
         }
         else if (m.type === "topup") setTp(m);
+        else if (m.type === "tasks") { setTasks(m); setProfile(m.profile); if (m.got) haptic("medium"); }
+        else if (m.type === "spin") { setSpin({ ...m, k: Date.now() }); setProfile(m.profile); }
+        else if (m.type === "weekly") setWeekly(m);
+        else if (m.type === "season") setSeason(m);
         else if (m.type === "withdraw") { setWd(m); setProfile(m.profile); }
         else if (m.type === "shop") { setShop(m); setProfile(m.profile); }
         else if (m.type === "react") window.dispatchEvent(new CustomEvent("kj-react", { detail: m }));
@@ -184,8 +193,9 @@ export default function App() {
   else if (screen === "bots") view = <Bots go={go} send={send} profile={profile} />;
   else if (screen === "create") view = <CreateRoom go={go} send={send} defaultName={profile.name} profile={profile} />;
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;
-  else if (screen === "rank") view = <Rank rank={rank} send={send} go={go} me={profile.id} />;
+  else if (screen === "rank") view = <Rank rank={rank} send={send} go={go} me={profile.id} weekly={weekly} season={season} />;
   else if (screen === "admin") view = <Admin data={adminStats} send={send} go={go} />;
+  else if (screen === "rewards") view = <Rewards data={tasks} send={send} go={go} profile={profile} spin={spin} />;
   else if (screen === "withdraw") view = <Withdraw data={wd} send={send} go={go} profile={profile} />;
   else if (screen === "shop") view = <Shop data={shop} send={send} go={go} tp={tp} />;
   else if (screen === "coins") view = <Shop data={shop} send={send} go={go} tp={tp} initial="coins" />;

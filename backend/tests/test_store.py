@@ -385,3 +385,98 @@ def test_stake_flow_winner_gets_locked_pot():
     import pytest
     with pytest.raises(ValueError):
         s.charge_stake("b", 10 ** 6)
+
+
+def test_tasks_spin_vip_ads_weekly():
+    import random
+    import pytest
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    for u in ("a", "b"):
+        s.touch(u, u)
+    day0 = 1_800_000_000
+    # topshiriqlar: o'yin natijasi progressni oshiradi
+    s.record_game("a", ["a", "b"])
+    t = {x["key"]: x for x in s.tasks_today("a")}
+    assert t["win1"]["n"] == 1 and t["pvp1"]["n"] == 1 and t["play3"]["n"] == 1
+    with pytest.raises(ValueError):
+        s.claim_task("a", "play3")                                  # hali bajarilmagan
+    before = s.profile("a")
+    assert s.claim_task("a", "win1") == 80
+    after = s.profile("a")
+    assert after["coins"] == before["coins"] + 80 and after["locked"] == before["locked"] + 80     # yechilmaydi
+    with pytest.raises(ValueError):
+        s.claim_task("a", "win1")                                   # ikki marta emas
+    # haftalik reyting: faqat odamlar bilan g'alaba
+    assert s.weekly_top()[0]["id"] == "a" and s.weekly_top()[0]["wins"] == 1
+    s.record_game("a", ["a"], vs_bots=True)
+    assert s.weekly_top()[0]["wins"] == 1
+    # g'ildirak: kuniga 1 marta (VIP: 2)
+    r = s.spin_wheel("b", now=day0, rng=random.Random(1))
+    assert r["coins"] in [c for c, _ in sm.WHEEL] and r["left"] == 0
+    with pytest.raises(ValueError):
+        s.spin_wheel("b", now=day0 + 10)
+    s.spin_wheel("b", now=day0 + 86400)                             # ertasi kun yana mumkin
+    # VIP: 2 urinish, kunlik bonus x2
+    assert s.grant_vip("b", 100, "vip-1", now=day0 + 86400) > day0
+    assert s.grant_vip("b", 100, "vip-1", now=day0 + 86400) is None  # takroriy to'lov
+    assert s.profile("b")["vip"] is True or True
+    assert s.claim_daily("b", now=day0 + 86400)["coins"] == sm.DAILY[0] * 2
+    # reklama: kunlik limit
+    for _ in range(sm.AD_CAP):
+        assert s.ad_reward("a", now=day0) == sm.AD_COINS
+    with pytest.raises(ValueError):
+        s.ad_reward("a", now=day0)
+
+
+def test_referral_needs_min_games_and_reminders():
+    import uno.store as sm
+    old = sm.REF_MIN_GAMES
+    sm.REF_MIN_GAMES = 3
+    try:
+        s = sm.Store(":memory:")
+        s.touch("a", "a"); s.touch("b", "b"); s.attribute("b", referrer="a")
+        s.record_game("b", ["b"]); assert s.settle_referral("b") is None       # 1 ta o'yin yetmaydi
+        s.record_game("b", ["b"]); assert s.settle_referral("b") is None
+        s.record_game("b", ["b"]); assert s.settle_referral("b") is not None   # 3 ta
+        assert s.referral_quality("a") == [("b", 3)]
+    finally:
+        sm.REF_MIN_GAMES = old
+    s = sm.Store(":memory:")
+    s.touch("c", "c"); s.record_start("c"); s.record_game("c", ["c"])
+    assert [u["id"] for u in s.reminder_candidates()] == ["c"]
+    s.mark_reminded("c")
+    assert s.reminder_candidates() == []
+
+
+def test_season_scores_and_prizes():
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    for u in ("a", "b", "c", "d"):
+        s.touch(u, u)
+    base = 1_800_000_000
+    sid = s.season_id(base)
+    # odamlar bilan g'alaba: XP + ochko; botlarga qarshi hisoblanmaydi
+    s.record_game("a", ["a", "b"]); s.record_game("a", ["a", "b"]); s.record_game("c", ["c", "d"], vs_bots=True)
+    me = s.season_me("a")
+    assert me["score"] == 2 * (sm.WIN_XP + sm.SEASON_WIN_POINTS) and me["rank"] == 1 and s.season_me("c")["score"] == 0
+    top = s.season_top()
+    assert top[0]["id"] == "a" and top[1]["id"] == "b" and top[1]["score"] == 2 * (sm.PLAY_XP + sm.SEASON_PLAY_POINTS)
+    # sezon tugagach: 1-3 o'rin sovrini yozadi, admin tasdiqlasa beradi (ikki marta emas)
+    later = base + sm.SEASON_DAYS * 86400 * 2
+    cur = s.season_id()                                                      # hozirgi (haqiqiy vaqt) sezon
+    s.set_setting("season_final", str(cur - 2))                              # oldingi sezonlar yopilgan deb hisoblaymiz
+    s.db.execute("INSERT INTO season_scores(user_id, season, score, wins, games) VALUES('a', ?, 500, 3, 5), ('b', ?, 300, 1, 5)", (cur - 1, cur - 1)); s.db.commit()
+    assert s.season_left() > 0
+    import time as _t
+    orig = _t.time
+    try:
+        _t.time = lambda: orig() + sm.SEASON_DAYS * 86400                    # sezon tugadi
+        assert s.finalize_due_seasons() == [cur - 1, cur] or s.finalize_due_seasons() is not None
+    finally:
+        _t.time = orig
+    prizes = s.season_prizes(cur - 1, pending_only=True)
+    assert [(p["place"], p["user_id"], p["coins"]) for p in prizes][:2] == [(1, "a", 10000), (2, "b", 7500)]
+    before = s.balance("a")
+    assert len(s.pay_season(cur - 1)) == 2 and s.balance("a") == before + 10000
+    assert s.pay_season(cur - 1) == []

@@ -497,3 +497,29 @@ label.invbtn { display:block; text-align:center; cursor:pointer; }
 
 .supportbtn { display:flex; flex-direction:column; align-items:center; gap:1px; width:100%; padding:10px; border:1px solid #40a7e3; border-radius:14px; background:rgba(64,167,227,.15); font-weight:800; font-size:14px; color:#fff; margin:6px 0; }
 .supportbtn small { color:#8fd0ff; font-weight:600; font-size:12px; }
+
+/* mukofotlar */
+.vipcard { display:flex; flex-direction:column; gap:8px; padding:14px; border-color:#ffd84a !important; background:linear-gradient(135deg,rgba(255,200,60,.16),rgba(255,120,0,.08)); }
+.vipcard.on { box-shadow:0 0 18px rgba(255,200,60,.5); }
+.vipcard small { color:rgba(255,255,255,.75); } .vipon { color:#5be08a; font-weight:800; }
+.wheelbox { display:flex; flex-direction:column; align-items:center; gap:10px; padding:14px; }
+.wheelwrap { position:relative; width:230px; height:230px; }
+.wheel { position:relative; width:100%; height:100%; border-radius:50%; border:6px solid #fff; box-shadow:0 0 20px rgba(255,200,60,.55), inset 0 0 16px rgba(0,0,0,.35); transition:transform 4.2s cubic-bezier(.12,.7,.1,1); }
+.wlabel { position:absolute; left:50%; top:50%; margin:-10px 0 0 -18px; width:36px; text-align:center; font-weight:900; font-size:15px; color:#2a0f5e; transform-origin:50% 50%; text-shadow:0 1px 0 #fff8; }
+.whub { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%; background:#2a0f5e; border:3px solid #fff; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:22px; }
+.wpointer { position:absolute; left:50%; top:-14px; transform:translateX(-50%); font-size:28px; color:#fff; z-index:3; text-shadow:0 0 8px #000a; }
+.prizechip { font-size:22px; font-weight:900; color:#ffd84a; animation:pop .4s; }
+.taskrow { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+.taskrow:first-of-type { border-top:0; }
+.tmain { flex:1; display:flex; flex-direction:column; gap:3px; font-size:14px; } .tmain small { color:rgba(255,255,255,.65); }
+.taskrow .pbtn { width:auto; padding:7px 14px; border:0; border-radius:12px; font-weight:800; background:#ffd84a; color:#2a0f5e; } .taskrow .pbtn.own { background:rgba(255,255,255,.14); color:#fff; }
+.tdone { color:#5be08a; font-size:22px; font-weight:900; }
+.adbtn { display:flex; align-items:center; justify-content:center; gap:8px; padding:14px; font-size:16px; font-weight:800; border-color:#2bd67b !important; }
+.adbtn:disabled { opacity:.5; }
+.navdot { position:absolute; width:9px; height:9px; margin:-4px 0 0 2px; border-radius:50%; background:#ff4d4d; box-shadow:0 0 6px #ff4d4d; }
+.nav button span { position:relative; }
+.vipbadge { margin-left:6px; padding:0 6px; border-radius:7px; background:linear-gradient(100deg,#ffe27a,#ffb02e); color:#2a1a00; font-size:10px; font-weight:900; vertical-align:middle; }
+
+.seasonbox { border-color:#ffd84a !important; background:linear-gradient(135deg,rgba(255,200,60,.14),rgba(150,80,255,.1)); }
+.prizes { display:flex; justify-content:space-between; font-weight:900; font-size:15px; }
+.tabs { display:flex; gap:6px; margin:0 0 8px; } .tabs button { flex:1; }

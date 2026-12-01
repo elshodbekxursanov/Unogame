@@ -106,7 +106,12 @@ async def paid(msg: Message, store=None):
     """Telegram Stars to'lovi o'tdi: tanga beramiz (bir xil to'lov ikki marta hisoblanmaydi)."""
     sp = msg.successful_payment
     try:
-        _, pack_id, uid = sp.invoice_payload.split(":")
+        kind, pack_id, uid = sp.invoice_payload.split(":")
+        if kind == "vip":
+            until = store.grant_vip(uid, sp.total_amount, sp.telegram_payment_charge_id)
+            if until:
+                await msg.answer(tr("vip_ok", lang_of(msg.from_user, store)), parse_mode="HTML")
+            return
         got = store.add_purchase(uid, pack_id, sp.total_amount, sp.telegram_payment_charge_id)
     except Exception:
         logging.exception("to'lovni qayta ishlashda xato")
@@ -375,6 +380,21 @@ async def help_request(msg: Message, command: CommandObject, bot: Bot, store=Non
     await msg.answer(tr("help_sent", lang))
 
 
+@dp.message(Command("eslatma"))
+async def toggle_remind(msg: Message, store=None):
+    """Kunlik bonus eslatmasini yoqish/o'chirish."""
+    if not store or not msg.from_user:
+        return
+    lang = lang_of(msg.from_user, store)
+    p = store.profile(str(msg.from_user.id))
+    if not p:
+        await msg.answer(tr("fallback", lang), reply_markup=webapp_kb(lang=lang))
+        return
+    on = not p.get("remind", 1)
+    store.set_remind(str(msg.from_user.id), on)
+    await msg.answer(tr("remind_on" if on else "remind_off", lang))
+
+
 @dp.message(Command("play"))
 async def play(msg: Message, subs=None, store=None):
     lang = lang_of(msg.from_user, store)
@@ -641,11 +661,11 @@ async def fallback(msg: Message, subs=None, store=None):
 
 USER_COMMANDS = {
     "uz": [("start", "O'yinni boshlash"), ("play", "Tez o'yin (odamlar bilan)"), ("bots", "Klassik: kompyuterga qarshi"),
-           ("rules", "O'yin qoidalari"), ("help", "Yordam"), ("maxfiylik", "Ma'lumotlar haqida"), ("yordam", "Adminga yozish"), ("id", "Mening Telegram ID'im")],
+           ("rules", "O'yin qoidalari"), ("help", "Yordam"), ("maxfiylik", "Ma'lumotlar haqida"), ("yordam", "Adminga yozish"), ("eslatma", "Eslatmalarni yoqish/o'chirish"), ("id", "Mening Telegram ID'im")],
     "ru": [("start", "Начать игру"), ("play", "Быстрая игра (с людьми)"), ("bots", "Классика: против компьютера"),
-           ("rules", "Правила игры"), ("help", "Помощь"), ("maxfiylik", "О ваших данных"), ("yordam", "Написать администратору"), ("id", "Мой Telegram ID")],
+           ("rules", "Правила игры"), ("help", "Помощь"), ("maxfiylik", "О ваших данных"), ("yordam", "Написать администратору"), ("eslatma", "Напоминания вкл/выкл"), ("id", "Мой Telegram ID")],
     "en": [("start", "Start the game"), ("play", "Quick match (with people)"), ("bots", "Classic: versus the computer"),
-           ("rules", "Game rules"), ("help", "Help"), ("maxfiylik", "About your data"), ("yordam", "Contact the admin"), ("id", "My Telegram ID")],
+           ("rules", "Game rules"), ("help", "Help"), ("maxfiylik", "About your data"), ("yordam", "Contact the admin"), ("eslatma", "Reminders on/off"), ("id", "My Telegram ID")],
 }
 # faqat adminlarga ko'rinadigan qo'shimcha buyruqlar ("/" bosganda ro'yxatda chiqadi)
 ADMIN_COMMANDS = [

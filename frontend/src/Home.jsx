@@ -4,7 +4,7 @@ import { Avatar, Logo, Online, XpBar } from "./ui.jsx";
 import { nameCls } from "./cosmetics.js";
 
 const NAV = [
-  ["rooms", "🚪", "Xonalar"], ["rank", "🏆", "Reyting"], ["shop", "🛍", "Do'kon"], ["profile", "👤", "Profil"], ["settings", "⚙️", "Sozlamalar"],
+  ["rooms", "🚪", "Xonalar"], ["rewards", "🎁", "Mukofot"], ["rank", "🏆", "Reyting"], ["shop", "🛍", "Do'kon"], ["profile", "👤", "Profil"], ["settings", "⚙️", "Sozlamalar"],
 ];
 
 export default function Home({ profile, stats, go, send, demo }) {
@@ -23,14 +23,14 @@ export default function Home({ profile, stats, go, send, demo }) {
     return () => window.removeEventListener("kj-daily", on);
   }, []);
   const daily = profile?.daily;
-  const nav = [...NAV, ...(profile?.admin ? [["admin", "📊", "Statistika"]] : [])].filter(([k]) => (k !== "rank" || !demo) && (k !== "shop" || !demo) && (k !== "rooms" || rooms));
+  const nav = [...NAV, ...(profile?.admin ? [["admin", "📊", "Statistika"]] : [])].filter(([k]) => (k !== "rank" || !demo) && (k !== "shop" || !demo) && (k !== "rewards" || !demo) && (k !== "rooms" || rooms));
   return (
     <div className="screen home">
       <div className="hbar">
         <button className="me" onClick={() => go("profile")}>
           <Avatar p={profile} size={46} />
           <div className="meinfo">
-            <b><span className={nameCls(profile?.equip?.name)}>{profile?.name}</span></b>
+            <b><span className={nameCls(profile?.equip?.name)}>{profile?.name}</span>{profile?.vip && <span className="vipbadge">VIP</span>}</b>
             <small>Lv.{profile?.level ?? 1}</small>
             <XpBar profile={profile} />
           </div>
@@ -69,7 +69,7 @@ export default function Home({ profile, stats, go, send, demo }) {
 
       <div className="nav">
         {nav.map(([k, ic, label]) => (
-          <button key={k} onClick={() => go(k)}><span>{ic}</span>{t(label)}</button>
+          <button key={k} onClick={() => go(k)}><span>{ic}{k === "rewards" && (profile?.daily?.ready || profile?.spin?.left > 0) && <i className="navdot" />}</span>{t(label)}</button>
         ))}
       </div>
     </div>

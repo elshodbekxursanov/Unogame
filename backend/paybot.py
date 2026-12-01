@@ -24,7 +24,7 @@ CLEAN_AFTER = 24 * 3600
 COMMANDS = [
     ("menu", "Menyu"), ("soat", "So'rovlar soat oralig'i bo'yicha"), ("kunlik", "Kunlik kirim-chiqim"), ("hafta", "7 kunlik hisobot"),
     ("eksport", "Bazani CSV qilib olish"), ("user", "Foydalanuvchi ma'lumoti: ID"), ("chek", "Foydalanuvchiga chek yuborish: ID"),
-    ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("tanga_ol", "Tanga olish (ayirish): ID SON"), ("javob", "Foydalanuvchiga javob: ID matn"), ("aloqa", "Aloqa akkaunti: @username"), ("karta", "To'lov kartasi: raqam Ism"),
+    ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("tanga_ol", "Tanga olish (ayirish): ID SON"), ("haftalik", "Haftalik g'oliblar"), ("sezon", "Joriy sezon reytingi"), ("sovrin", "Haftalik sovrin matni"), ("javob", "Foydalanuvchiga javob: ID matn"), ("aloqa", "Aloqa akkaunti: @username"), ("karta", "To'lov kartasi: raqam Ism"),
     ("ruxsat", "Do'st shartisiz yechish: ID"), ("ruxsat_ochir", "Ruxsatni bekor qilish: ID"), ("tozalash", "Eski xabarlarni o'chirish"),
 ]
 
@@ -60,6 +60,8 @@ def name_of(uid: str) -> str:
 
 
 def wd_text(w: dict) -> str:
+    q = S["store"].referral_quality(w["user_id"])
+    qline = f"\nTakliflar: {len(q)} ta, ularning o'yinlari: {', '.join(str(n) for _, n in q) or '—'}" if q else ""
     st = {"pending": "⏳ kutilmoqda", "paid": "✅ to'langan", "rejected": "❌ rad etilgan"}[w["status"]]
     hh = time.gmtime(w["created_at"] + 5 * 3600)
     return (f"💸 <b>#{w['id']}</b> · {hh.tm_hour:02d}:{hh.tm_min:02d} · {st}\n{name_of(w['user_id'])} (ID <code>{w['user_id']}</code>)\n"
@@ -394,6 +396,61 @@ async def reply_user(msg: Message, command: CommandObject):
     await say(msg.chat.id, f"✅ Javob {parts[0]} ga yuborildi.")
 
 
+@pdp.callback_query(F.data.startswith("sz:"))
+async def season_decide(cb: CallbackQuery):
+    _, act, sid = cb.data.split(":")
+    store = S["store"]
+    paid = store.pay_season(int(sid), act == "ok")
+    if act != "ok":
+        await cb.answer("Bekor qilindi")
+        return
+    for pz in paid:
+        if pz["user_id"].isdigit():
+            await notify_user(pz["user_id"], "season_prize", place=pz["place"], coins=f"{pz['coins']:,}")
+    await cb.answer("Sovrinlar berildi" if paid else "Allaqachon ko'rib chiqilgan", show_alert=not paid)
+    with contextlib.suppress(Exception):
+        await cb.message.edit_text(f"{cb.message.html_text}\n\n{'✅ SOVRINLAR BERILDI' if paid else 'ℹ️ allaqachon ko`rib chiqilgan'}", parse_mode="HTML")
+
+
+@pdp.message(Command("sezon"))
+async def season_cmd(msg: Message):
+    """Joriy sezon reytingi: /sezon"""
+    store = S["store"]
+    rows = store.season_top(None, 10)
+    lines = "\n".join(f"{i + 1}. {r['name']} (ID <code>{r['id']}</code>): {r['score']} ball ({r['wins']} g'alaba)" for i, r in enumerate(rows)) or "Hali ball yo'q."
+    await say(msg.chat.id, f"🏆 <b>{store.season_id() + 1}-sezon</b> (tugashiga {store.season_left() // 86400} kun)\nSovrinlar: {', '.join(f'{c:,}' for c in __import__('uno.store', fromlist=['x']).SEASON_PRIZES)} 🪙\n\n{lines}")
+
+
+@pdp.message(Command("sovrin"))
+async def set_prize(msg: Message, command: CommandObject):
+    """Haftalik reyting sovrini (ilovada ko'rinadi): /sovrin Telegram Premium 1 oy. O'chirish: /sovrin yoq"""
+    store = S["store"]
+    arg = (command.args or "").strip()
+    if not arg:
+        await say(msg.chat.id, f"Hozirgi sovrin: {store.get_setting('prize') or '—'}\nO'zgartirish: <code>/sovrin Telegram Premium 1 oy</code>")
+        return
+    store.set_setting("prize", "" if arg.lower() == "yoq" else arg[:120])
+    await say(msg.chat.id, "✅ Sovrin saqlandi." if arg.lower() != "yoq" else "Sovrin o'chirildi.")
+
+
+async def weekly_text(week: int) -> str:
+    store = S["store"]
+    rows = store.weekly_top(week, 3)
+    if not rows:
+        return "Bu haftada g'oliblar yo'q."
+    medals = ["🥇", "🥈", "🥉"]
+    return "\n".join(f"{medals[i]} {r['name']} (ID <code>{r['id']}</code>): {r['wins']} g'alaba" for i, r in enumerate(rows))
+
+
+@pdp.message(Command("haftalik"))
+async def weekly_cmd(msg: Message, command: CommandObject):
+    """Haftalik g'oliblar: /haftalik (o'tgan hafta), /haftalik hozir (joriy hafta)"""
+    store = S["store"]
+    cur = (command.args or "").strip().lower() == "hozir"
+    week = store.week_id() - (0 if cur else 1)
+    await say(msg.chat.id, f"🏆 <b>{'Joriy' if cur else 'O`tgan'} hafta g'oliblari</b>\n{await weekly_text(week)}\nSovrin: {store.get_setting('prize') or '—'}")
+
+
 @pdp.message(Command("tanga_ol"))
 async def take(msg: Message, command: CommandObject):
     """Qo'lda tanga olib qo'yish (ayirish): /tanga_ol ID SON"""
@@ -493,6 +550,21 @@ async def maintenance_loop():
                     with contextlib.suppress(Exception):
                         await say(admin, "🗓 <b>Kunlik hisobot</b>\n" + report_text(store.ledger_summary(y)))
             store.set_setting("paybot_day", today)
+            for sid in store.finalize_due_seasons():       # sezon tugadi: g'oliblar adminlarga, tasdiqlansa sovrin beriladi
+                prizes = store.season_prizes(sid, pending_only=True)
+                if prizes:
+                    lines = "\n".join(f"{['🥇','🥈','🥉'][p['place'] - 1]} {name_of(p['user_id'])} (ID <code>{p['user_id']}</code>): {p['coins']:,} 🪙" for p in prizes)
+                    for admin in S["admins"]:
+                        with contextlib.suppress(Exception):
+                            await say(admin, f"🏆 <b>{sid + 1}-sezon tugadi!</b> G'oliblar:\n{lines}\n\nShubhali (soxta) o'yinlarni tekshirib, sovrinni bering.",
+                                      reply_markup=kb([("✅ Sovrinlarni berish", f"sz:ok:{sid}"), ("❌ Bekor qilish", f"sz:no:{sid}")]))
+            wk = str(store.week_id())
+            if store.get_setting("paybot_week") not in (None, wk):   # yangi hafta: o'tgan hafta g'oliblari adminlarga
+                text = f"🏆 <b>O'tgan hafta g'oliblari</b>\n{await weekly_text(store.week_id() - 1)}\nSovrin: {store.get_setting('prize') or '—'}\n\nSovrinni o'zingiz yuborasiz."
+                for admin in S["admins"]:
+                    with contextlib.suppress(Exception):
+                        await say(admin, text)
+            store.set_setting("paybot_week", wk)
             await cleanup()
         except Exception:
             log.exception("to'lov botining tozalash sikli")

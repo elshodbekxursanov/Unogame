@@ -13,6 +13,7 @@ Namunalardagi ID, karta va havolalarni o'zingiznikiga almashtiring.
 /maxfiylik               ma'lumotlar haqida
 /id                      o'zining Telegram ID'sini ko'rish
 /yordam matn             adminga murojaat: /yordam to'lov qildim, tanga kelmadi
+/eslatma                 kunlik bonus eslatmasini yoqish/o'chirish
 
 
 2) BOT BUYRUQLARI: FAQAT ADMIN (ADMIN_IDS dagi akkauntdan)
@@ -82,6 +83,10 @@ bash deploy/set-channel.sh @kanalim                       majburiy obuna kanali 
 #   WITHDRAW_MIN_COINS=20000      eng kam yechish miqdori
 #   WITHDRAW_MIN_REFS=5           yechish uchun nechta do'st
 #   PAYMENT_TOKEN=...             Click/Payme provider tokeni (ixtiyoriy)
+#   SEASON_START=2026-12-01       1-sezon boshlanadigan kun (har sezon 45 kun)
+#   REF_MIN_GAMES=3               taklif mukofoti uchun do'st nechta o'yin tugatishi kerak
+#   ADSGRAM_BLOCK_ID=...          Adsgram reklama bloki ID (bo'sh bo'lsa reklama tugmasi chiqmaydi)
+#   ADSGRAM_SECRET=...            Adsgram mukofot havolasi uchun maxfiy so'z (Adsgram'da reward URL: https://DOMEN/adsgram/reward?userid=[userId]&secret=SIZNING_SOZINGIZ)
 nano .env
 
 
@@ -121,6 +126,9 @@ Buyruqlar (to'lov botida):
 /chek 123456789           shu foydalanuvchiga chek yuborish (keyin rasmni yuboring)
 /bekor                    chek yuborishni bekor qilish
 /tozalash                 botdagi eski xabarlarni hozir o'chirish
+/sezon                    joriy sezon reytingi (1.5 oy; 1-3 o'rin: 10 000 / 7 500 / 5 000 tanga)
+/sovrin Telegram Premium 1 oy   haftalik reyting sovrini matni (ilovada ko'rinadi; o'chirish: /sovrin yoq)
+/haftalik                 o'tgan hafta g'oliblari (joriy hafta: /haftalik hozir)
 
 Qanday ishlaydi:
 - Pul yechish so'rovlari va to'lov cheklari asosiy botdan emas, shu botga keladi.

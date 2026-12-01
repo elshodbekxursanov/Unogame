@@ -104,6 +104,31 @@ T = {
         "ru": "💬 <b>Ответ администратора:</b>\n{text}",
         "en": "💬 <b>Admin reply:</b>\n{text}",
     },
+    "vip_ok": {
+        "uz": "👑 <b>VIP faollashdi!</b> 30 kun: kunlik bonus x2, g'ildirakda 2 ta urinish.",
+        "ru": "👑 <b>VIP активирован!</b> 30 дней: ежедневный бонус x2, 2 попытки колеса.",
+        "en": "👑 <b>VIP activated!</b> 30 days: daily bonus x2, 2 wheel spins a day.",
+    },
+    "remind": {
+        "uz": "🎁 Kunlik bonus sizni kutmoqda! Kirib oling, qo'shimcha topshiriqlar ham bor 👇",
+        "ru": "🎁 Ежедневный бонус ждёт вас! Заходите и забирайте, есть и задания 👇",
+        "en": "🎁 Your daily bonus is waiting! Come grab it, there are tasks too 👇",
+    },
+    "remind_off": {
+        "uz": "🔕 Eslatmalar o'chirildi. Qayta yoqish: /eslatma",
+        "ru": "🔕 Напоминания отключены. Включить снова: /eslatma",
+        "en": "🔕 Reminders turned off. Turn them on again: /eslatma",
+    },
+    "remind_on": {
+        "uz": "🔔 Eslatmalar yoqildi. O'chirish: /eslatma",
+        "ru": "🔔 Напоминания включены. Отключить: /eslatma",
+        "en": "🔔 Reminders turned on. Turn off: /eslatma",
+    },
+    "season_prize": {
+        "uz": "🏆 <b>Sezon g'olibi!</b> Siz {place}-o'rinni egalladingiz: <b>+{coins} 🪙</b> hisobingizga qo'shildi. Tabriklaymiz!",
+        "ru": "🏆 <b>Победитель сезона!</b> Вы заняли {place}-е место: <b>+{coins} 🪙</b> зачислено. Поздравляем!",
+        "en": "🏆 <b>Season winner!</b> You took place #{place}: <b>+{coins} 🪙</b> added to your balance. Congratulations!",
+    },
     "tp_got": {
         "uz": "✅ Chek qabul qilindi (#{id}). Admin tekshirib, tangani qo'shadi. Natija haqida xabar beramiz.",
         "ru": "✅ Чек получен (#{id}). Администратор проверит и зачислит монеты. Мы сообщим о результате.",
