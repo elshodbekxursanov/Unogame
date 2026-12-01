@@ -14,6 +14,7 @@ import Rank from "./Rank.jsx";
 import Shop from "./Shop.jsx";
 import Withdraw from "./Withdraw.jsx";
 import { applyTheme } from "./cosmetics.js";
+import { getLang, setLang, t, tmsg } from "./i18n.js";
 import Settings from "./Settings.jsx";
 import Subscribe from "./Subscribe.jsx";
 import { haptic, sfx } from "./sfx.js";
@@ -44,6 +45,8 @@ export default function App() {
   const [adminStats, setAdminStats] = useState(null);
   const [shop, setShop] = useState(null);
   const [wd, setWd] = useState(null);
+  const [lang, setLangState] = useState(getLang());
+  const onLang = (l) => { setLang(l); setLangState(l); ws.current?.send?.(JSON.stringify({ type: "lang", lang: l })); };
   const [stats, setStats] = useState(null);       // onlayn ko'rsatkichlar
   const [needSub, setNeedSub] = useState([]);      // majburiy obuna: hali obuna bo'linmagan kanallar
   const [error, setError] = useState("");
@@ -59,7 +62,7 @@ export default function App() {
       ws.current.send(JSON.stringify(m));
       return true;
     }
-    setError("Aloqa tiklanmoqda, biroz kuting…");
+    setError(t("Aloqa tiklanmoqda, biroz kuting…"));
     return false;
   };
   const go = (s) => {
@@ -95,6 +98,7 @@ export default function App() {
         const m = JSON.parse(e.data);
         if (m.type === "hello") {
           setProfile(m.profile);
+          sock.send(JSON.stringify({ type: "lang", lang: getLang() }));   // bot xabarlari ham shu tilda
           if (m.stats) setStats(m.stats);
           setNeedSub(m.need_sub || []);
           if (m.in_room === false && inRoom.current) { setState(null); setScreen("home"); }  // xona yo'qolgan (masalan server qayta ishga tushgan)
@@ -102,14 +106,14 @@ export default function App() {
         else if (m.type === "state") { setState(m); setError(""); entry.current = null; }
         else if (m.type === "sub") {
           setNeedSub(m.need_sub || []);
-          if (m.need_sub?.length) setError("Hali obuna bo'lmagansiz");
+          if (m.need_sub?.length) setError(t("Hali obuna bo'lmagansiz"));
           else if (entry.current) { sock.send(JSON.stringify(entry.current)); entry.current = null; }  // obuna bo'ldi: kutilgan amalni bajaramiz
         }
         else if (m.type === "rooms") { setRooms(m.rooms); if (m.stats) setStats(m.stats); }
         else if (m.type === "rank") setRank(m);
         else if (m.type === "invoice") {
           if (tg?.openInvoice) tg.openInvoice(m.url, (status) => { if (status === "paid") { sock.send(JSON.stringify({ type: "shop" })); haptic("medium"); } });
-          else setError("To'lov faqat Telegram ichida ishlaydi");
+          else setError(t("To'lov faqat Telegram ichida ishlaydi"));
         }
         else if (m.type === "withdraw") { setWd(m); setProfile(m.profile); }
         else if (m.type === "shop") { setShop(m); setProfile(m.profile); }
@@ -118,7 +122,7 @@ export default function App() {
         else if (m.type === "stats") setStats(m.stats);
         else if (m.type === "left") { setState(null); setScreen("home"); sock.send(JSON.stringify({ type: "profile" })); }
         else if (m.type === "error") {
-          setError(m.message); sfx.error(); haptic("error");
+          setError(tmsg(m.message)); sfx.error(); haptic("error");
           if (m.code === "auth") { fatal.current = true; setStatus("fatal"); }
         }
       };
@@ -150,14 +154,14 @@ export default function App() {
   useEffect(() => { if (error) { const t = setTimeout(() => setError(""), 2800); return () => clearTimeout(t); } }, [error]);
 
   if (status === "fatal") {
-    return <div className="screen centered"><h3>Sessiya eskirgan</h3><p className="hint">Ilovani Telegram'dan qayta oching.</p></div>;
+    return <div className="screen centered"><h3>{t("Sessiya eskirgan")}</h3><p className="hint">{t("Ilovani Telegram'dan qayta oching.")}</p></div>;
   }
   if (status === "closed") {
     return (
       <div className="screen centered">
-        <h3>Aloqa uzildi</h3>
-        <p className="hint">Internetni tekshiring va qayta urinib ko'ring.</p>
-        <button className="btn y" onClick={() => location.reload()}>Qayta ulanish</button>
+        <h3>{t("Aloqa uzildi")}</h3>
+        <p className="hint">{t("Internetni tekshiring va qayta urinib ko'ring.")}</p>
+        <button className="btn y" onClick={() => location.reload()}>{t("Qayta ulanish")}</button>
       </div>
     );
   }
@@ -182,13 +186,14 @@ export default function App() {
   else if (screen === "admin") view = <Admin data={adminStats} send={send} go={go} />;
   else if (screen === "withdraw") view = <Withdraw data={wd} send={send} go={go} profile={profile} />;
   else if (screen === "shop") view = <Shop data={shop} send={send} go={go} />;
-  else if (screen === "settings") view = <Settings go={go} />;
+  else if (screen === "coins") view = <Shop data={shop} send={send} go={go} initial="coins" />;
+  else if (screen === "settings") view = <Settings go={go} onLang={onLang} />;
   else view = <Home profile={profile} stats={stats} go={go} send={send} demo={__OFFLINE__} />;
 
   return (
     <>
-      {view}
-      {status === "reconnecting" && <div className="reconnect">⟳ Qayta ulanmoqda…</div>}
+      <div key={lang} style={{ display: "contents" }}>{view}</div>
+      {status === "reconnecting" && <div className="reconnect">⟳ {t("Qayta ulanmoqda…")}</div>}
       {error && <div className="toast">{error}</div>}
     </>
   );

@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { useEffect, useRef, useState } from "react";
 import { TITLES, FX, WINFX, nameCls, theme } from "./cosmetics.js";
 import { PlayFx, WinFx } from "./Fx.jsx";
@@ -11,20 +12,20 @@ const COLOR_NAMES = { R: "Qizil", Y: "Sariq", G: "Yashil", B: "Ko'k" };
 const VAL = { skip: "Skip", reverse: "Reverse", "+2": "+2", wild: "Wild", "+4": "+4" };
 const CW = 64; // qo'ldagi karta kengligi (px)
 
-const cardName = (c) => `${c.c === "W" ? "" : COLOR_NAMES[c.c] + " "}${VAL[c.v] ?? c.v}`;
+const cardName = (c) => `${c.c === "W" ? "" : t(COLOR_NAMES[c.c]) + " "}${VAL[c.v] ?? c.v}`;
 
 function tickerText(last, nameOf) {
   if (!last) return "";
   const n = nameOf(last.p);
   if (last.a === "play") {
-    let t = `${n}: ${cardName(last.card)}`;
-    if (last.card.c === "W") t += ` → ${COLOR_NAMES[last.color]}`;
-    if (last.victim && last.n > 0) t += `  •  ${nameOf(last.victim)} ${last.n} ta oladi`;
-    if (last.victim && last.card.v === "skip") t += `  •  ${nameOf(last.victim)} o'tkazadi`;
-    return t;
+    let out = `${n}: ${cardName(last.card)}`;
+    if (last.card.c === "W") out += ` → ${t(COLOR_NAMES[last.color])}`;
+    if (last.victim && last.n > 0) out += `  •  ${t("{name} {n} ta oladi", { name: nameOf(last.victim), n: last.n })}`;
+    if (last.victim && last.card.v === "skip") out += `  •  ${t("{name} o'tkazadi", { name: nameOf(last.victim) })}`;
+    return out;
   }
-  if (last.a === "draw") return `${n} karta oldi`;
-  if (last.a === "caught") return `${nameOf(last.by)} ${n} ni ushladi! +2 karta`;
+  if (last.a === "draw") return t("{name} karta oldi", { name: n });
+  if (last.a === "caught") return t("{by} {name} ni ushladi! +2 karta", { by: nameOf(last.by), name: n });
   return "";
 }
 
@@ -106,7 +107,7 @@ export default function Game({ state, send, emojis = [] }) {
   useEffect(() => { if (myTurn) { sfx.turn(); haptic("medium"); } }, [myTurn]);
   useEffect(() => { if (g.winner) (g.winner === me ? sfx.win() : sfx.lose()); }, [g.winner]); // eslint-disable-line
 
-  const nameOf = (id) => (id === me ? "Siz" : state.players.find((p) => p.id === id)?.name ?? id);
+  const nameOf = (id) => (id === me ? t("Siz") : state.players.find((p) => p.id === id)?.name ?? id);
   const meIdx = state.players.findIndex((p) => p.id === me);
   const ring = state.players.map((_, k) => state.players[(meIdx + k) % state.players.length]);
   const seats = ring.map((p, k) => {
@@ -143,7 +144,7 @@ export default function Game({ state, send, emojis = [] }) {
       <div className="gamebar">
         <div className="timer">⏱ {g.winner ? "—" : mmss(left)}</div>
         <div className="gname">{state.name}</div>
-        <button className="gear" onClick={() => setMenu(true)} aria-label="Sozlamalar">⚙️</button>
+        <button className="gear" onClick={() => setMenu(true)} aria-label={t("Sozlamalar")}>⚙️</button>
       </div>
 
       <div className="tablewrap">
@@ -174,9 +175,9 @@ export default function Game({ state, send, emojis = [] }) {
                    style={active ? { background: `conic-gradient(#ffd54f ${pct}%, rgba(255,255,255,.22) 0)` } : undefined}>
                 <Avatar p={p} size={50} />
                 <span className="badge">{cnt}</span>
-                {cnt === 1 && <span className="unotag">{BRAND.call}</span>}
+                {cnt === 1 && <span className="unotag">{t(BRAND.call)}</span>}
               </div>
-              <div className="pname">{p.title && p.title !== "title_new" && TITLES[p.title] && <span className="ti">{TITLES[p.title].icon}</span>}<span className={nameCls(p.nfx)}>{isMe ? "Siz" : `${p.bot ? "🤖 " : ""}${p.name}`}</span></div>
+              <div className="pname">{p.title && p.title !== "title_new" && TITLES[p.title] && <span className="ti">{TITLES[p.title].icon}</span>}<span className={nameCls(p.nfx)}>{isMe ? t("Siz") : `${p.bot ? "🤖 " : ""}${p.name}`}</span></div>
             </div>
           );
         })}
@@ -204,31 +205,31 @@ export default function Game({ state, send, emojis = [] }) {
               );
             })}
             {fxShow && <PlayFx key={fxShow.key} cfg={fxShow.cfg} />}
-            <div className={`colordot c-${g.color}`} title={COLOR_NAMES[g.color]} />
+            <div className={`colordot c-${g.color}`} title={t(COLOR_NAMES[g.color])} />
           </div>
         </div>
       </div>
 
       <div className="ticker">{tickerText(g.last, nameOf) || " "}</div>
       <div className="info">
-        {g.winner ? `🏆 ${nameOf(g.winner)} yutdi!`
-          : dealing ? "Kartalar tarqatilmoqda…" : myTurn ? (g.drawn !== null ? "Tortilgan kartani o'ynang yoki o'tkazing" : "Sizning yuringiz!")
-          : `${nameOf(g.turn)} yurmoqda…`}
+        {g.winner ? t("🏆 {name} yutdi!", { name: nameOf(g.winner) })
+          : dealing ? t("Kartalar tarqatilmoqda…") : myTurn ? (g.drawn !== null ? t("Tortilgan kartani o'ynang yoki o'tkazing") : t("Sizning yuringiz!"))
+          : t("{name} yurmoqda…", { name: nameOf(g.turn) })}
       </div>
 
       <div className="actions">
-        {myTurn && g.drawn !== null && <button className="btn y small" onClick={() => send({ type: "pass" })}>O'tkazish</button>}
-        {canCatch && <button className="catch pulse" onClick={() => send({ type: "catch" })}>✋ {nameOf(g.vulnerable)} {BRAND.call.replace("!", "")} demadi!</button>}
+        {myTurn && g.drawn !== null && <button className="btn y small" onClick={() => send({ type: "pass" })}>{t("O'tkazish")}</button>}
+        {canCatch && <button className="catch pulse" onClick={() => send({ type: "catch" })}>✋ {t("{name} «{call}» demadi!", { name: nameOf(g.vulnerable), call: t(BRAND.call).replace("!", "") })}</button>}
       </div>
 
       {!g.winner && emojis.length > 0 && (
         <>
-          <button className="reactbtn" onClick={() => setEmBar(!emBar)} aria-label="Reaksiya">😀</button>
+          <button className="reactbtn" onClick={() => setEmBar(!emBar)} aria-label={t("Reaksiya")}>😀</button>
           {emBar && <div className="reactbar">{emojis.map((e) => <button key={e} onClick={() => { send({ type: "react", e }); setEmBar(false); }}>{e}</button>)}</div>}
         </>
       )}
 
-      <button className={`calluno bs-${theme.btn} ${uno || lastOne ? "on" : ""} ${lastOne ? "pulse" : ""}`} onClick={onUno}><small>{BRAND.callHint}</small>{BRAND.call}</button>
+      <button className={`calluno bs-${theme.btn} ${uno || lastOne ? "on" : ""} ${lastOne ? "pulse" : ""}`} onClick={onUno}><small>{t(BRAND.callHint)}</small>{t(BRAND.call)}</button>
 
       <div className="hand">
         {handShown.map(([c, i]) => {
@@ -249,30 +250,30 @@ export default function Game({ state, send, emojis = [] }) {
           {iWon && WINFX[theme.win] && <WinFx cfg={WINFX[theme.win]} />}
           <div className="win">
             <div className="crown">👑</div>
-            <div className={`ribbon ${iWon ? "" : "lost"}`}>{iWon ? "SIZ YUTDINGIZ!" : `${nameOf(g.winner).toUpperCase()} YUTDI!`}</div>
+            <div className={`ribbon ${iWon ? "" : "lost"}`}>{iWon ? t("SIZ YUTDINGIZ!") : t("{name} YUTDI!", { name: nameOf(g.winner).toUpperCase() })}</div>
             {state.reward && <div className="coinchip">🪙 +{state.reward.coins} &nbsp; ✨ +{state.reward.xp} XP</div>}
-            {state.reward?.bonus > 0 && <div className="hint">🎁 Do'st taklifi bonusi: +{state.reward.bonus} 🪙</div>}
+            {state.reward?.bonus > 0 && <div className="hint">🎁 {t("Do'st taklifi bonusi:")} +{state.reward.bonus} 🪙</div>}
             {isHost
-              ? <button className="btn y" onClick={() => send({ type: "rematch" })}>▶ Qayta o'ynash</button>
-              : <p className="hint">Xona egasi yangi o'yin boshlashini kuting…</p>}
-            <button className="btn p" onClick={() => send({ type: "leave" })}>🏠 Bosh sahifa</button>
+              ? <button className="btn y" onClick={() => send({ type: "rematch" })}>▶ {t("Qayta o'ynash")}</button>
+              : <p className="hint">{t("Xona egasi yangi o'yin boshlashini kuting…")}</p>}
+            <button className="btn p" onClick={() => send({ type: "leave" })}>🏠 {t("Bosh sahifa")}</button>
           </div>
         </div>
       )}
       {pickFor !== null && (
         <div className="modal" onClick={() => setPickFor(null)}>
           <div className="picker" onClick={(e) => e.stopPropagation()}>
-            {Object.keys(COLOR_NAMES).map((c) => <button key={c} className={`pick c-${c}`} onClick={() => chooseColor(c)}>{COLOR_NAMES[c]}</button>)}
+            {Object.keys(COLOR_NAMES).map((c) => <button key={c} className={`pick c-${c}`} onClick={() => chooseColor(c)}>{t(COLOR_NAMES[c])}</button>)}
           </div>
         </div>
       )}
       {menu && (
         <div className="modal" onClick={() => setMenu(false)}>
           <div className="sheet panel" onClick={(e) => e.stopPropagation()}>
-            <h3>Sozlamalar</h3>
+            <h3>{t("Sozlamalar")}</h3>
             <Toggles />
-            <button className="btn r" onClick={() => { setMenu(false); send({ type: "leave" }); }}>O'yindan chiqish</button>
-            <button className="link" onClick={() => setMenu(false)}>Yopish</button>
+            <button className="btn r" onClick={() => { setMenu(false); send({ type: "leave" }); }}>{t("O'yindan chiqish")}</button>
+            <button className="link" onClick={() => setMenu(false)}>{t("Yopish")}</button>
           </div>
         </div>
       )}

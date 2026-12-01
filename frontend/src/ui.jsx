@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n.js";
 import { useState } from "react";
 import { BRAND } from "./brand.js";
 import { TITLES, frameCss, titleStyle } from "./cosmetics.js";
@@ -52,7 +53,7 @@ export function Logo({ size = 220 }) {
 export function TopBar({ title, onBack, right }) {
   return (
     <div className="topbar">
-      <button className="iconbtn" onClick={onBack} style={{ visibility: onBack ? "visible" : "hidden" }} aria-label="Orqaga">←</button>
+      <button className="iconbtn" onClick={onBack} style={{ visibility: onBack ? "visible" : "hidden" }} aria-label={tr("Orqaga")}>←</button>
       <h2>{title}</h2>
       <div className="topright">{right}</div>
     </div>
@@ -79,9 +80,9 @@ export function Online({ stats }) {
   if (!stats) return null;
   return (
     <div className="online">
-      <span title="Hozir ilovada"><i className="dot" />Onlayn: <b>{stats.online}</b></span>
-      <span title="Hozir o'yinda">🎮 O'yinda: <b>{stats.playing}</b></span>
-      <span title="Qo'shilish mumkin bo'lgan xonalar">🚪 Ochiq xonalar: <b>{stats.open_rooms}</b></span>
+      <span title={tr("Hozir ilovada")}><i className="dot" />{tr("Onlayn:")} <b>{stats.online}</b></span>
+      <span title={tr("Hozir o'yinda")}>🎮 {tr("O'yinda:")} <b>{stats.playing}</b></span>
+      <span title={tr("Qo'shilish mumkin bo'lgan xonalar")}>🚪 {tr("Ochiq xonalar:")} <b>{stats.open_rooms}</b></span>
     </div>
   );
 }
@@ -89,5 +90,5 @@ export function Online({ stats }) {
 export function TitleBadge({ id }) {
   const t = TITLES[id];
   if (!t || id === "title_new") return null;
-  return <small className={`tbadge ${t.shine ? "shine" : ""}`} style={titleStyle(id)}>{t.icon} {t.name}</small>;
+  return <small className={`tbadge ${t.shine ? "shine" : ""}`} style={titleStyle(id)}>{t.icon} {tr(t.name)}</small>;
 }

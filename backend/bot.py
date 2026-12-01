@@ -8,6 +8,7 @@ from aiogram.types import (BotCommand, CallbackQuery, PreCheckoutQuery, InlineKe
                            MenuButtonWebApp, Message, WebAppInfo)
 
 from uno.store import WELCOME_COINS
+from uno.botlang import tr, lang_of
 from uno.subs import MEMBER_STATUSES, Channel, parse_channels
 
 log = logging.getLogger("uno.bot")
@@ -66,29 +67,29 @@ def _btn(text: str, path: str = "") -> InlineKeyboardButton:
     return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=f"{base_url()}{path}"))
 
 
-def webapp_kb(room: str | None = None) -> InlineKeyboardMarkup:
+def webapp_kb(room: str | None = None, lang: str = "uz") -> InlineKeyboardMarkup:
     if room:
-        return InlineKeyboardMarkup(inline_keyboard=[[_btn("🎴 O'ynash", f"/?room={room}")]])
+        return InlineKeyboardMarkup(inline_keyboard=[[_btn(tr("btn_play", lang), f"/?room={room}")]])
     return InlineKeyboardMarkup(inline_keyboard=[
-        [_btn("🎴 O'ynash")],
-        [_btn("⚡ Tez o'yin", "/?quick=1"), _btn("🎴 Klassik", "/?solo=1")],
+        [_btn(tr("btn_play", lang))],
+        [_btn(tr("btn_quick", lang), "/?quick=1"), _btn(tr("btn_classic", lang), "/?solo=1")],
     ])
 
 
 SUB_TEXT = "O'ynash uchun avval quyidagi kanallarga obuna bo'ling, so'ng «✅ Tekshirish» tugmasini bosing 👇"
 
 
-def sub_kb(missing: list[dict], payload: str = "") -> InlineKeyboardMarkup:
+def sub_kb(missing: list[dict], payload: str = "", lang: str = "uz") -> InlineKeyboardMarkup:
     rows = [[InlineKeyboardButton(text=f"📢 {c['name']}", url=c["url"])] for c in missing]
-    rows.append([InlineKeyboardButton(text="✅ Tekshirish", callback_data=f"chk:{payload}"[:64])])
+    rows.append([InlineKeyboardButton(text=tr("btn_check", lang), callback_data=f"chk:{payload}"[:64])])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-async def blocked(msg: Message, subs, payload: str = "") -> bool:
+async def blocked(msg: Message, subs, payload: str = "", lang: str = "uz") -> bool:
     """Obuna bo'lmagan bo'lsa, so'rovni to'xtatib, obuna tugmalarini ko'rsatadi."""
     missing = await subs.missing(msg.from_user.id) if subs and msg.from_user else []
     if missing:
-        await msg.answer(SUB_TEXT, reply_markup=sub_kb(missing, payload))
+        await msg.answer(tr("sub_text", lang), reply_markup=sub_kb(missing, payload, lang))
         return True
     return False
 
@@ -107,10 +108,10 @@ async def paid(msg: Message, store=None):
         got = store.add_purchase(uid, pack_id, sp.total_amount, sp.telegram_payment_charge_id)
     except Exception:
         logging.exception("to'lovni qayta ishlashda xato")
-        await msg.answer("To'lov qabul qilindi, lekin tanga berishda xato bo'ldi. Adminga yozing, albatta hal qilinadi.")
+        await msg.answer(tr("paid_err", lang_of(msg.from_user, store)))
         return
     if got:
-        await msg.answer(f"✅ Rahmat! Hisobingizga <b>+{got:,} 🪙</b> qo'shildi. Do'konda ishlating 🛍", parse_mode="HTML")
+        await msg.answer(tr("paid_ok", lang_of(msg.from_user, store), coins=f"{got:,}"), parse_mode="HTML")
 
 
 @dp.callback_query(F.data.startswith("wd:"))
@@ -129,8 +130,9 @@ async def withdraw_decision(cb: CallbackQuery, bot: Bot, store=None, admins=None
         await cb.message.edit_text(f"{cb.message.html_text}\n\n{'✅ TO\'LANDI' if ok else '❌ RAD ETILDI (tanga qaytarildi)'}", parse_mode="HTML")
     if w["user_id"].isdigit():
         try:
-            await bot.send_message(int(w["user_id"]), (f"✅ Pul yechish so'rovingiz #{w['id']} to'landi: <b>{w['som']:,} so'm</b>. Rahmat!"
-                                                        if ok else f"❌ So'rovingiz #{w['id']} rad etildi, {w['coins']:,} tanga hisobingizga qaytarildi."), parse_mode="HTML")
+            ulang = store.get_lang(w["user_id"]) or "uz"
+            await bot.send_message(int(w["user_id"]), tr("wd_paid", ulang, id=w["id"], som=f"{w['som']:,}") if ok
+                                   else tr("wd_rejected", ulang, id=w["id"], coins=f"{w['coins']:,}"), parse_mode="HTML")
         except Exception:
             pass
     await cb.answer("Bajarildi")
@@ -152,14 +154,15 @@ async def withdraw_list(msg: Message, store=None, admins=None):
 
 
 @dp.callback_query(F.data.startswith("chk:"))
-async def check_sub(cb: CallbackQuery, subs=None):
+async def check_sub(cb: CallbackQuery, subs=None, store=None):
+    lang = lang_of(cb.from_user, store)
     missing = await subs.missing(cb.from_user.id, fresh=True) if subs else []
     if missing:
-        await cb.answer("Hali hamma kanalga obuna bo'lmagansiz", show_alert=True)
+        await cb.answer(tr("sub_missing", lang), show_alert=True)
         return
     room = cb.data[4:] or None
     if cb.message:
-        await cb.message.edit_text("✅ Rahmat! Endi o'ynashingiz mumkin 👇", reply_markup=webapp_kb(room))
+        await cb.message.edit_text(tr("sub_ok", lang), reply_markup=webapp_kb(room, lang))
     await cb.answer()
 
 
@@ -182,48 +185,55 @@ async def start(msg: Message, command: CommandObject, subs=None, store=None):
         store.record_start(str(msg.from_user.id))   # /start statistikasi
     if store and msg.from_user:  # obunadan oldin yozamiz: obuna bo'lgach manba yo'qolmasin
         store.attribute(str(msg.from_user.id), source, referrer)
-    if await blocked(msg, subs, room or ""):
+    lang = lang_of(msg.from_user, store)
+    if await blocked(msg, subs, room or "", lang):
         return
     if room:
-        text = f"Xona <b>{room}</b> ga qo'shilish uchun tugmani bosing 👇"
+        text = tr("start_room", lang, room=room)
     elif referrer:
-        text = (f"Salom! Do'stingiz sizni <b>{BRAND}</b> o'yiniga taklif qildi 🎴\n"
-                f"Birinchi o'yiningizni tugatsangiz, <b>+{WELCOME_COINS} 🪙</b> bonus olasiz.")
+        text = tr("start_ref", lang, coins=WELCOME_COINS)
     else:
-        text = (f"Salom! Men <b>{BRAND}</b> botman 🎴\nO'ynash, tez o'yin yoki klassik rejimda mashq qilish "
-                "uchun tugmani bosing.\nQoidalar: /rules")
-    await msg.answer(text, reply_markup=webapp_kb(room), parse_mode="HTML")
+        text = tr("start", lang)
+    await msg.answer(text, reply_markup=webapp_kb(room, lang), parse_mode="HTML")
 
 
 @dp.message(Command("play"))
-async def play(msg: Message, subs=None):
-    if await blocked(msg, subs):
+async def play(msg: Message, subs=None, store=None):
+    lang = lang_of(msg.from_user, store)
+    if await blocked(msg, subs, "", lang):
         return
-    await msg.answer("Tez o'yin: 5 kishi yig'ilishi bilan boshlanadi 👇",
-                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn("⚡ Tez o'yin", "/?quick=1")]]))
+    await msg.answer(tr("play", lang),
+                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn(tr("btn_quick", lang), "/?quick=1")]]))
 
 
 @dp.message(Command("bots"))
-async def bots(msg: Message, subs=None):
-    if await blocked(msg, subs):
+async def bots(msg: Message, subs=None, store=None):
+    lang = lang_of(msg.from_user, store)
+    if await blocked(msg, subs, "", lang):
         return
-    await msg.answer("Kompyuter raqiblar bilan o'ynang 👇",
-                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn("🎴 Klassik", "/?solo=1")]]))
+    await msg.answer(tr("bots", lang),
+                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn(tr("btn_classic", lang), "/?solo=1")]]))
 
 
 @dp.message(Command("rules"))
-async def rules(msg: Message):
-    await msg.answer(RULES, parse_mode="HTML")
+async def rules(msg: Message, store=None):
+    from uno.botlang import T
+    lang = lang_of(msg.from_user, store)
+    await msg.answer(T["rules"].get(lang) or RULES, parse_mode="HTML")
 
 
 @dp.message(Command("maxfiylik"))
-async def privacy(msg: Message):
-    await msg.answer(PRIVACY, parse_mode="HTML")
+async def privacy(msg: Message, store=None):
+    from uno.botlang import T
+    lang = lang_of(msg.from_user, store)
+    await msg.answer(T["privacy"].get(lang) or PRIVACY, parse_mode="HTML")
 
 
 @dp.message(Command("help"))
-async def help_(msg: Message):
-    await msg.answer(HELP, reply_markup=webapp_kb(), parse_mode="HTML")
+async def help_(msg: Message, store=None):
+    from uno.botlang import T
+    lang = lang_of(msg.from_user, store)
+    await msg.answer(T["help"].get(lang) or HELP, reply_markup=webapp_kb(lang=lang), parse_mode="HTML")
 
 
 # ---------------- Admin buyruqlari (faqat ADMIN_IDS dagi Telegram ID'lar) ----------------
@@ -441,10 +451,11 @@ async def forwarded_channel_post(msg: Message, admins=None, subs=None):
 
 
 @dp.message()
-async def fallback(msg: Message, subs=None):
-    if await blocked(msg, subs):
+async def fallback(msg: Message, subs=None, store=None):
+    lang = lang_of(msg.from_user, store)
+    if await blocked(msg, subs, "", lang):
         return
-    await msg.answer("O'ynash uchun tugmani bosing 👇 (yordam: /help)", reply_markup=webapp_kb())
+    await msg.answer(tr("fallback", lang), reply_markup=webapp_kb(lang=lang))
 
 
 async def setup(bot: Bot):

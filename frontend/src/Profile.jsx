@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { Avatar, BOT, TitleBadge, TopBar, XpBar, shareLink } from "./ui.jsx";
 import { BRAND } from "./brand.js";
 import { nameCls } from "./cosmetics.js";
@@ -5,7 +6,7 @@ import { nameCls } from "./cosmetics.js";
 export default function Profile({ profile: p, go }) {
   return (
     <div className="screen">
-      <TopBar title="Profil" onBack={() => go("home")} right={<button className="iconbtn" onClick={() => go("settings")} aria-label="Sozlamalar">⚙️</button>} />
+      <TopBar title={t("Profil")} onBack={() => go("home")} right={<button className="iconbtn" onClick={() => go("settings")} aria-label={t("Sozlamalar")}>⚙️</button>} />
       <div className="pcenter">
         <Avatar p={p} size={104} className="bigav" />
         <h3><span className={nameCls(p?.equip?.name)}>{p?.name}</span></h3>
@@ -13,23 +14,22 @@ export default function Profile({ profile: p, go }) {
         <div className="lvl"><span>Lv.{p?.level ?? 1}</span><XpBar profile={p} /><small>{p?.xp_in ?? 0} / {p?.xp_need ?? 1000}</small></div>
       </div>
       <div className="stats panel">
-        <div><b>🏆 {p?.wins ?? 0}</b><small>G'alabalar</small></div>
-        <div><b>⭐ {p?.games ?? 0}</b><small>O'yinlar</small></div>
-        <div><b>🔥 {p?.streak ?? 0}</b><small>Seriya</small></div>
+        <div><b>🏆 {p?.wins ?? 0}</b><small>{t("G'alabalar")}</small></div>
+        <div><b>⭐ {p?.games ?? 0}</b><small>{t("O'yinlar")}</small></div>
+        <div><b>🔥 {p?.streak ?? 0}</b><small>{t("Seriya")}</small></div>
       </div>
       <div className="stats panel two">
-        <div><b>🪙 {(p?.coins ?? 0).toLocaleString()}</b><small>Tangalar</small></div>
-        <div><b>🥇 #{p?.rank ?? "-"}</b><small>Reyting</small></div>
-        <div><b>🤖 {p?.bot_wins ?? 0}/{p?.bot_games ?? 0}</b><small>Botlarga qarshi</small></div>
+        <div><b>🪙 {(p?.coins ?? 0).toLocaleString()}</b><small>{t("Tangalar")}</small></div>
+        <div><b>🥇 #{p?.rank ?? "-"}</b><small>{t("Reyting")}</small></div>
+        <div><b>🤖 {p?.bot_wins ?? 0}/{p?.bot_games ?? 0}</b><small>{t("Botlarga qarshi")}</small></div>
       </div>
       <div className="rows">
-        <button className="panel row" onClick={() => go("withdraw")}><span>💸 Pul yechish<small className="sub"> do'st taklif qilib, tangani pulga</small></span><i>›</i></button>
-        <button className="panel row" onClick={() => go("shop")}><span>🛍 Do'kon<small className="sub"> tangaga bezaklar</small></span><i>›</i></button>
-        <button className="panel row" onClick={() => go("rank")}><span>🏆 Reyting</span><i>›</i></button>
-        <button className="panel row" onClick={() => go("settings")}><span>⚙️ Sozlamalar</span><i>›</i></button>
+        <button className="panel row" onClick={() => go("shop")}><span>🛍 {t("Do'kon")}<small className="sub"> {t("tangaga bezaklar")}</small></span><i>›</i></button>
+        <button className="panel row" onClick={() => go("rank")}><span>🏆 {t("Reyting")}</span><i>›</i></button>
+        <button className="panel row" onClick={() => go("settings")}><span>⚙️ {t("Sozlamalar")}</span><i>›</i></button>
         {BOT && (
-          <button className="panel row" onClick={() => shareLink(`${BRAND.name} o'ynaymiz! Kiring, birinchi o'yinda bonus olasiz:`, `ref_${p?.id}`)}>
-            <span>📨 Do'stni taklif qil<small className="sub"> +500 🪙 har biri uchun{p?.referrals ? ` · taklif qilinganlar: ${p.referrals}` : ""}</small></span><i>›</i>
+          <button className="panel row" onClick={() => shareLink(t("{b} o'ynaymiz! Kiring, birinchi o'yinda bonus olasiz:", { b: BRAND.name }), `ref_${p?.id}`)}>
+            <span>📨 {t("Do'stni taklif qil")}<small className="sub"> {t("+500 🪙 har biri uchun")}{p?.referrals ? ` · ${t("taklif qilinganlar:")} ${p.referrals}` : ""}</small></span><i>›</i>
           </button>
         )}
       </div>

@@ -211,9 +211,9 @@ def sell_price(item: dict) -> int:
 
 # Tanga paketlari: Telegram Stars (XTR) evaziga. Sotib olingan tangalar do'konda ishlatiladi, pulga yechilmaydi.
 PACKS = {
-    "p25": {"stars": 25, "coins": 500, "title": "Kichik"},
-    "p50": {"stars": 50, "coins": 1100, "title": "O'rta"},
-    "p100": {"stars": 100, "coins": 2400, "title": "Katta"},
-    "p250": {"stars": 250, "coins": 6500, "title": "Zo'r"},
-    "p500": {"stars": 500, "coins": 14000, "title": "Maxsus"},
+    "p15": {"stars": 15, "som": 3000, "coins": 500, "title": "Kichik"},
+    "p30": {"stars": 30, "som": 6000, "coins": 1100, "title": "O'rta"},
+    "p60": {"stars": 60, "som": 12000, "coins": 2400, "title": "Katta"},
+    "p150": {"stars": 150, "som": 30000, "coins": 6500, "title": "Zo'r"},
+    "p300": {"stars": 300, "som": 60000, "coins": 14000, "title": "Maxsus"},
 }

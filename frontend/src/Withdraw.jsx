@@ -1,5 +1,7 @@
+import { t } from "./i18n.js";
 import { useEffect, useState } from "react";
-import { TopBar } from "./ui.jsx";
+import { BOT, TopBar, shareLink } from "./ui.jsx";
+import { BRAND } from "./brand.js";
 
 const STATUS = { pending: ["⏳ Ko'rib chiqilmoqda", "#ffd84a"], paid: ["✅ To'landi", "#5be08a"], rejected: ["❌ Rad etildi (tanga qaytarildi)", "#ff8a8a"] };
 
@@ -19,36 +21,37 @@ export default function Withdraw({ data, send, go, profile }) {
   const can = cfg && okRefs && !pending && n >= cfg.min_coins && n <= free && details.trim().length >= 8;
   return (
     <div className="screen">
-      <TopBar title="Pul yechish" onBack={() => go("profile")} />
+      <TopBar title={t("Pul yechish")} onBack={() => go("home")} />
       <div className="list">
         <div className="panel wdbox">
           <div className="wdbal">🪙 {(p?.coins ?? 0).toLocaleString()}</div>
-          <small>Yechish mumkin: <b>{free.toLocaleString()}</b>{(p?.locked ?? 0) > 0 && ` · sotib olingan ${Math.min(p.locked, p.coins).toLocaleString()} 🔒 (faqat do'konda)`}</small>
-          {cfg && <small>1000 tanga = {cfg.rate} so'm · eng kami {cfg.min_coins.toLocaleString()} tanga ({cfg.min_som.toLocaleString()} so'm)</small>}
+          <small>{t("Yechish mumkin:")} <b>{free.toLocaleString()}</b>{(p?.locked ?? 0) > 0 && ` · ${t("sotib olingan")} ${Math.min(p.locked, p.coins).toLocaleString()} 🔒 (${t("faqat do'konda")})`}</small>
+          {cfg && <small>{t("1000 tanga = {a} so'm · eng kami {b} tanga ({c} so'm)", { a: cfg.rate, b: cfg.min_coins.toLocaleString(), c: cfg.min_som.toLocaleString() })}</small>}
         </div>
         {cfg && (
           <div className="panel wdbox">
-            <b>Shart: {cfg.min_refs} ta do'st taklif qiling</b>
+            <b>{t("Shart: {n} ta do'st taklif qiling", { n: cfg.min_refs })}</b>
             <div className="xp"><i style={{ width: `${Math.min(100, (refs / cfg.min_refs) * 100)}%` }} /></div>
-            <small>{Math.min(refs, cfg.min_refs)} / {cfg.min_refs} do'st (do'st birinchi o'yinini tugatgach hisoblanadi)</small>
+            <small>{Math.min(refs, cfg.min_refs)} / {cfg.min_refs} {t("do'st (do'st birinchi o'yinini tugatgach hisoblanadi)")}</small>
+            {BOT && !okRefs && <button className="invbtn" onClick={() => shareLink(t("{b} o'ynaymiz! Kiring, birinchi o'yinda bonus olasiz:", { b: BRAND.name }), `ref_${p?.id}`)}>📨 {t("Do'stni taklif qil")}</button>}
           </div>
         )}
         <div className="panel wdbox">
-          <label htmlFor="wdn">Necha tanga yechasiz</label>
+          <label htmlFor="wdn">{t("Necha tanga yechasiz")}</label>
           <input id="wdn" className="field" inputMode="numeric" value={coins} onChange={(e) => setCoins(e.target.value.replace(/\D/g, ""))} placeholder={cfg ? String(cfg.min_coins) : ""} />
-          {n > 0 && <small>≈ {som.toLocaleString()} so'm</small>}
-          <label htmlFor="wdd">Karta raqami yoki telefon</label>
+          {n > 0 && <small>≈ {som.toLocaleString()} {t("so'm")}</small>}
+          <label htmlFor="wdd">{t("Karta raqami yoki telefon")}</label>
           <input id="wdd" className="field" value={details} maxLength={60} onChange={(e) => setDetails(e.target.value)} placeholder="8600 1234 5678 9012" />
-          <button className="btn y wide" disabled={!can} onClick={() => send({ type: "withdraw", coins: n, details })}>💸 So'rov yuborish</button>
-          {!okRefs && cfg && <small className="wdwarn">Avval {cfg.min_refs} ta do'stingizni taklif qiling (Profil → Do'stni taklif qil).</small>}
-          {pending && <small className="wdwarn">Avvalgi so'rovingiz ko'rib chiqilmoqda, tugagach yangisini yuborasiz.</small>}
-          <small className="wdnote">So'rov adminga yuboriladi va to'lov qo'lda amalga oshiriladi. Tanga so'rov paytida ushlab turiladi, rad etilsa qaytariladi. Soxta yoki ko'p akkauntli taklif aniqlansa, so'rov rad etiladi.</small>
+          <button className="btn y wide shiny" disabled={!can} onClick={() => send({ type: "withdraw", coins: n, details })}>💸 {t("So'rov yuborish")}</button>
+          {!okRefs && cfg && <small className="wdwarn">{t("Avval {n} ta do'stingizni taklif qiling (yuqoridagi tugma).", { n: cfg.min_refs })}</small>}
+          {pending && <small className="wdwarn">{t("Avvalgi so'rovingiz ko'rib chiqilmoqda, tugagach yangisini yuborasiz.")}</small>}
+          <small className="wdnote">{t("So'rov adminga yuboriladi va to'lov qo'lda amalga oshiriladi. Tanga so'rov paytida ushlab turiladi, rad etilsa qaytariladi. Soxta yoki ko'p akkauntli taklif aniqlansa, so'rov rad etiladi.")}</small>
         </div>
-        {data?.created && <div className="panel wdbox" style={{ borderColor: "#5be08a" }}>✅ So'rov yuborildi. Natija haqida bot orqali xabar keladi.</div>}
+        {data?.created && <div className="panel wdbox" style={{ borderColor: "#5be08a" }}>✅ {t("So'rov yuborildi. Natija haqida bot orqali xabar keladi.")}</div>}
         {(data?.items ?? []).map((w) => (
           <div key={w.id} className="panel wdrow">
-            <span><b>#{w.id}</b> · {w.coins.toLocaleString()} 🪙 → {w.som.toLocaleString()} so'm</span>
-            <small style={{ color: STATUS[w.status]?.[1] }}>{STATUS[w.status]?.[0]}</small>
+            <span><b>#{w.id}</b> · {w.coins.toLocaleString()} 🪙 → {w.som.toLocaleString()} {t("so'm")}</span>
+            <small style={{ color: STATUS[w.status]?.[1] }}>{t(STATUS[w.status]?.[0] ?? "")}</small>
           </div>
         ))}
       </div>

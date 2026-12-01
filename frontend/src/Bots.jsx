@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { useState } from "react";
 import { Avatar, Logo, TopBar } from "./ui.jsx";
 import { BRAND } from "./brand.js";
@@ -15,33 +16,33 @@ export default function Bots({ go, send }) {
 
   return (
     <div className="screen">
-      <TopBar title="Klassik" onBack={() => go("home")} />
+      <TopBar title={t("Klassik")} onBack={() => go("home")} />
       <div className="mini-logo"><Logo size={150} /></div>
 
-      <div className="lbl">Raqiblar soni (har o'yinda tasodifiy ismlar)</div>
+      <div className="lbl">{t("Raqiblar soni (har o'yinda tasodifiy ismlar)")}</div>
       <div className="stepper">
-        <button onClick={() => set(Math.max(1, n - 1))} disabled={n <= 1} aria-label="Kamaytirish">‹</button>
-        <span>{n} ta bot</span>
-        <button onClick={() => set(Math.min(5, n + 1))} disabled={n >= 5} aria-label="Ko'paytirish">›</button>
+        <button onClick={() => set(Math.max(1, n - 1))} disabled={n <= 1} aria-label={t("Kamaytirish")}>‹</button>
+        <span>{t("{n} ta bot", { n })}</span>
+        <button onClick={() => set(Math.min(5, n + 1))} disabled={n >= 5} aria-label={t("Ko'paytirish")}>›</button>
       </div>
 
       <div className="botrow panel">
-        <div className="botme"><Avatar p={{ id: "me", name: "Siz" }} size={50} /><small>Siz</small></div>
+        <div className="botme"><Avatar p={{ id: "me", name: t("Siz") }} size={50} /><small>{t("Siz")}</small></div>
         <span className="vs">VS</span>
         <div className="botlist">
           {Array.from({ length: n }).map((_, i) => (
-            <div key={i} className="botone"><Avatar p={{ id: "bot-" + i, name: "?" }} size={46} /><small>🎲 Tasodifiy</small></div>
+            <div key={i} className="botone"><Avatar p={{ id: "bot-" + i, name: "?" }} size={46} /><small>🎲 {t("Tasodifiy")}</small></div>
           ))}
         </div>
       </div>
 
       <ul className="botnotes">
-        <li>Botlar o'z navbatida o'ynaydi, ba'zan «{BRAND.call}» deyishni unutadi: ularni ushlab oling!</li>
-        <li>Siz «{BRAND.call}» demasangiz, ular sizni ushlab oladi.</li>
-        <li>Reytingga ta'sir qilmaydi. G'alaba: <b>🪙 +60</b> va <b>✨ +60 XP</b>, qatnashish: +15 / +20.</li>
+        <li>{t("Botlar o'z navbatida o'ynaydi, ba'zan «{call}» deyishni unutadi: ularni ushlab oling!", { call: t(BRAND.call) })}</li>
+        <li>{t("Siz «{call}» demasangiz, ular sizni ushlab oladi.", { call: t(BRAND.call) })}</li>
+        <li>{t("Reytingga ta'sir qilmaydi. G'alaba: 🪙 +60 va ✨ +60 XP, qatnashish: +15 / +20.")}</li>
       </ul>
 
-      <button className="btn y wide" onClick={() => send({ type: "solo", bots: n })}>▶ Boshlash</button>
+      <button className="btn y wide" onClick={() => send({ type: "solo", bots: n })}>▶ {t("Boshlash")}</button>
     </div>
   );
 }

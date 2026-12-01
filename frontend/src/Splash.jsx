@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import Card from "./Card.jsx";
 import { Logo } from "./ui.jsx";
 
@@ -17,7 +18,7 @@ export default function Splash() {
       ))}
       <Logo size={300} />
       <div className="loadwrap">
-        <div className="loadtxt">Yuklanmoqda…</div>
+        <div className="loadtxt">{t("Yuklanmoqda…")}</div>
         <div className="loadbar"><i /></div>
       </div>
     </div>

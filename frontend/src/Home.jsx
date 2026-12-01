@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { useEffect, useState } from "react";
 import { Avatar, Logo, Online, XpBar } from "./ui.jsx";
 import { nameCls } from "./cosmetics.js";
@@ -37,31 +38,38 @@ export default function Home({ profile, stats, go, send, demo }) {
         <div className="coins">🪙 {(profile?.coins ?? 0).toLocaleString()}</div>
       </div>
 
+      {!demo && (
+        <div className="topact">
+          <button className="wdbtn" onClick={() => go("withdraw")}>💸 {t("Pul yechish")}</button>
+          <button className="donbtn" onClick={() => go("coins")}>🪙 {t("Tanga olish")}</button>
+        </div>
+      )}
+
       <div className="hero"><Logo size={290} /></div>
       {!demo && <Online stats={stats} />}
 
       {!demo && daily?.ready && (
         <button className="dailybtn" onClick={() => send({ type: "daily" })}>
-          🎁 Kunlik bonus: <b>+{daily.next} 🪙</b><small>{daily.streak > 0 ? `${daily.streak} kunlik seriya davom etadi` : "Har kuni kiring: bonus oshib boradi"}</small>
+          🎁 {t("Kunlik bonus:")} <b>+{daily.next} 🪙</b><small>{daily.streak > 0 ? t("{n} kunlik seriya davom etadi", { n: daily.streak }) : t("Har kuni kiring: bonus oshib boradi")}</small>
         </button>
       )}
-      {got && <div className="dailygot"><span>🎉 +{got.coins} 🪙</span><small>{got.streak}-kun ketma-ket!</small></div>}
+      {got && <div className="dailygot"><span>🎉 +{got.coins} 🪙</span><small>{t("{n}-kun ketma-ket!", { n: got.streak })}</small></div>}
 
       <div className="menu">
         {demo
-          ? <button className="btn y big" onClick={() => go("bots")}>🎴 Klassik<small>Kompyuterga qarshi, tasodifiy raqiblar</small></button>
+          ? <button className="btn y big" onClick={() => go("bots")}>🎴 {t("Klassik")}<small>{t("Kompyuterga qarshi, tasodifiy raqiblar")}</small></button>
           : <>
-              <button className="btn y big" onClick={() => send({ type: "quick" })}>▶ O'ynash<small>Onlayn, boshqa o'yinchilar bilan</small></button>
-              <button className="btn p" onClick={() => go("bots")}>🎴 Klassik<small>Kompyuterga qarshi, tasodifiy raqiblar</small></button>
+              <button className="btn y big" onClick={() => send({ type: "quick" })}>▶ {t("O'ynash")}<small>{t("Onlayn, boshqa o'yinchilar bilan")}</small></button>
+              <button className="btn p" onClick={() => go("bots")}>🎴 {t("Klassik")}<small>{t("Kompyuterga qarshi, tasodifiy raqiblar")}</small></button>
             </>}
-        {rooms && <button className="btn b" onClick={() => go("create")}>🏠 Xona yaratish</button>}
-        {rooms && <button className="btn b" onClick={() => go("rooms")}>🚪 Xonaga kirish</button>}
-        {demo && <small className="hint">{rooms ? "Kompyuter raqiblar bilan yoki do'stlar xonasida o'ynang" : "Demo: kompyuter raqiblar bilan. Xonalar uchun hisob bilan kiring"}</small>}
+        {rooms && <button className="btn b" onClick={() => go("create")}>🏠 {t("Xona yaratish")}</button>}
+        {rooms && <button className="btn b" onClick={() => go("rooms")}>🚪 {t("Xonaga kirish")}</button>}
+        {demo && <small className="hint">{rooms ? t("Kompyuter raqiblar bilan yoki do'stlar xonasida o'ynang") : t("Demo: kompyuter raqiblar bilan. Xonalar uchun hisob bilan kiring")}</small>}
       </div>
 
       <div className="nav">
         {nav.map(([k, ic, label]) => (
-          <button key={k} onClick={() => go(k)}><span>{ic}</span>{label}</button>
+          <button key={k} onClick={() => go(k)}><span>{ic}</span>{t(label)}</button>
         ))}
       </div>
     </div>

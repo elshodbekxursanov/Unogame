@@ -284,8 +284,8 @@ def test_purchased_coins_are_not_withdrawable():
     import uno.store as sm
     s = sm.Store(":memory:")
     s.touch("1", "Ali")
-    assert s.add_purchase("1", "p500", 500, "ch-1") == 14000
-    assert s.add_purchase("1", "p500", 500, "ch-1") is None            # takroriy to'lov ikki marta hisoblanmaydi
+    assert s.add_purchase("1", "p300", 300, "ch-1") == 14000
+    assert s.add_purchase("1", "p300", 300, "ch-1") is None            # takroriy to'lov ikki marta hisoblanmaydi
     p = s.profile("1")
     assert p["coins"] == 14000 and p["locked"] == 14000
     for i in range(sm.WITHDRAW_MIN_REFS):
@@ -294,3 +294,15 @@ def test_purchased_coins_are_not_withdrawable():
         s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")   # faqat sotib olingan tanga bor
     s.buy("1", "back_ocean")                                                      # do'konda sarflash: avval sotib olinganlardan
     assert s.profile("1")["locked"] == 14000 - 200
+
+
+def test_lang_saved():
+    import pytest
+    from uno.store import Store
+    s = Store(":memory:")
+    s.touch("1", "Ali")
+    assert s.get_lang("1") is None
+    s.set_lang("1", "ru")
+    assert s.get_lang("1") == "ru"
+    with pytest.raises(ValueError):
+        s.set_lang("1", "xx")

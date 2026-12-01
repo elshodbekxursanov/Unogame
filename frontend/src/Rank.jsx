@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { useEffect } from "react";
 import { Avatar, TitleBadge as Ti, TopBar } from "./ui.jsx";
 import { nameCls } from "./cosmetics.js";
@@ -9,9 +10,9 @@ export default function Rank({ rank, send, go, me }) {
   const inTop = rows.some((r) => r.id === me);
   return (
     <div className="screen">
-      <TopBar title="Reyting" onBack={() => go("home")} />
+      <TopBar title={t("Reyting")} onBack={() => go("home")} />
       <div className="list">
-        {rank && rows.length === 0 && <div className="empty">Hali hech kim o'ynamagan.<br />Birinchi g'olib bo'ling!</div>}
+        {rank && rows.length === 0 && <div className="empty">{t("Hali hech kim o'ynamagan.")}<br />{t("Birinchi g'olib bo'ling!")}</div>}
         {rows.map((r, i) => (
           <div key={r.id} className={`panel rankrow ${r.id === me ? "me" : ""}`}>
             <b className="place">{["🥇", "🥈", "🥉"][i] ?? i + 1}</b>

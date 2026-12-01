@@ -53,7 +53,7 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
-            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
+            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("lang", "TEXT NOT NULL DEFAULT ''"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
                 if col not in cols:
                     self.db.execute(f"ALTER TABLE players ADD COLUMN {col} {typ}")
             for col in ("bot_games", "bot_wins"):
@@ -240,6 +240,19 @@ class Store:
         with self.lock:
             rows = self.db.execute(q + " ORDER BY id DESC LIMIT ?", (*a, limit)).fetchall()
         return [dict(r) for r in rows]
+
+    # --- til ---
+    def get_lang(self, pid: str) -> str | None:
+        with self.lock:
+            row = self.db.execute("SELECT lang FROM players WHERE id=?", (pid,)).fetchone()
+        return (row["lang"] or None) if row else None
+
+    def set_lang(self, pid: str, lang: str) -> None:
+        if lang not in ("uz", "ru", "en"):
+            raise ValueError("til noto'g'ri")
+        with self.lock:
+            self.db.execute("UPDATE players SET lang=? WHERE id=?", (lang, pid))
+            self.db.commit()
 
     # --- kunlik bonus ---
     @staticmethod

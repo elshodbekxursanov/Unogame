@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { useEffect, useState } from "react";
 import { Avatar, TopBar } from "./ui.jsx";
 import Card from "./Card.jsx";
@@ -16,18 +17,18 @@ function Preview({ it, me }) {
   if (it.cat === "skin") return <div className="pvcards"><Card card={SAMPLE} skinId={it.id} className="pvcard" /><Card card={{ c: "B", v: "+2" }} skinId={it.id} className="pvcard" /></div>;
   if (it.cat === "table") { const t = TABLES[it.id]; return <div className="tablepv" style={{ background: t.felt, boxShadow: `0 0 0 5px rgba(255,255,255,.12), 0 0 18px ${t.glow}`, border: "5px solid transparent", backgroundClip: "padding-box" }}><i style={{ background: t.rim }} /></div>; }
   if (it.cat === "frame") return <Avatar p={{ ...me, frame: it.id, photo: null }} size={54} />;
-  if (it.cat === "title") return <span className={`tbadge big ${TITLES[it.id]?.shine ? "shine" : ""}`} style={titleStyle(it.id)}>{TITLES[it.id]?.icon} {it.name}</span>;
-  if (it.cat === "fx") return FX[it.id] ? <div className="fxpv"><Card back small className="pvcard" /><PlayFx loop cfg={FX[it.id]} /></div> : <span className="hint">Effektsiz</span>;
+  if (it.cat === "title") return <span className={`tbadge big ${TITLES[it.id]?.shine ? "shine" : ""}`} style={titleStyle(it.id)}>{TITLES[it.id]?.icon} {t(it.name)}</span>;
+  if (it.cat === "fx") return FX[it.id] ? <div className="fxpv"><Card back small className="pvcard" /><PlayFx loop cfg={FX[it.id]} /></div> : <span className="hint">{t("Effektsiz")}</span>;
   if (it.cat === "win") return WINFX[it.id] ? <div className="winpv"><WinFx small cfg={WINFX[it.id]} /></div> : <span style={{ fontSize: 40 }}>👑</span>;
-  if (it.cat === "name") return <b className={nameCls(it.id)} style={{ fontSize: 18 }}>{me?.name || "Siz"}</b>;
+  if (it.cat === "name") return <b className={nameCls(it.id)} style={{ fontSize: 18 }}>{me?.name || t("Siz")}</b>;
   if (it.cat === "aura") return <div className={`avwrap active ${it.id}`}><Avatar p={{ ...me, photo: null, frame: null, equip: null }} size={50} /></div>;
-  if (it.cat === "btn") return <button className={`calluno pvbtn bs-${it.id}`} tabIndex={-1}><small>BOSING</small>OXIRGI!</button>;
+  if (it.cat === "btn") return <button className={`calluno pvbtn bs-${it.id}`} tabIndex={-1}><small>{t("BOSING")}</small>{t("OXIRGI!")}</button>;
   if (it.cat === "emoji") return <div className="emojipv">{it.emojis.join(" ")}</div>;
   return <div className="bgpv" data-bgp={it.id} style={{ background: BGS[it.id] }} />;
 }
 
-export default function Shop({ data, send, go }) {
-  const [cat, setCat] = useState("back");
+export default function Shop({ data, send, go, initial = "back" }) {
+  const [cat, setCat] = useState(initial);
   const [sure, setSure] = useState(null);   // sotishni tasdiqlash: bosilgan buyum id'si
   useEffect(() => { send({ type: "shop" }); }, []); // eslint-disable-line
   const p = data?.profile;
@@ -38,21 +39,24 @@ export default function Shop({ data, send, go }) {
   const used = (it) => (it.cat === "emoji" ? owned.has(it.id) : p?.equip?.[it.cat] === it.id);
   return (
     <div className="screen">
-      <TopBar title="Do'kon" onBack={() => go("home")} right={<div className="coinbar">🪙 {(p?.coins ?? 0).toLocaleString()}</div>} />
+      <TopBar title={t("Do'kon")} onBack={() => go("home")} right={<div className="coinbar">🪙 {(p?.coins ?? 0).toLocaleString()}</div>} />
       <div className="shop-tabs">
-        <button className={cat === "coins" ? "on" : ""} onClick={() => setCat("coins")}>🪙 Tanga olish</button>
-        {Object.entries(cats).map(([k, name]) => <button key={k} className={cat === k ? "on" : ""} onClick={() => setCat(k)}>{name}</button>)}
+        <button className={cat === "coins" ? "on" : ""} onClick={() => setCat("coins")}>🪙 {t("Tanga olish")}</button>
+        {Object.entries(cats).map(([k, name]) => <button key={k} className={cat === k ? "on" : ""} onClick={() => setCat(k)}>{t(name)}</button>)}
       </div>
-      {!data && <div className="empty">Yuklanmoqda…</div>}
+      {!data && <div className="empty">{t("Yuklanmoqda…")}</div>}
       <div className="list">
         {cat === "coins" && (
           <div className="packs">
-            <p className="hint">⭐ Telegram Stars bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi (pulga yechib bo'lmaydi).</p>
+            <p className="hint">{t("Telegram Stars yoki so'm bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi (pulga yechib bo'lmaydi).")}</p>
             {packs.map(([id, k]) => (
-              <button key={id} className="panel pack" onClick={() => send({ type: "buy_coins", pack: id })}>
-                <span className="pk">🪙 {k.coins.toLocaleString()}<small>{k.title}</small></span>
-                <b>⭐ {k.stars}</b>
-              </button>
+              <div key={id} className="panel pack">
+                <span className="pk">🪙 {k.coins.toLocaleString()}<small>{t(k.title)}</small></span>
+                <span className="packrow">
+                  <button className="st" onClick={() => send({ type: "buy_coins", pack: id, method: "stars" })}>⭐ {k.stars}</button>
+                  {data?.som_pay && <button className="sm" onClick={() => send({ type: "buy_coins", pack: id, method: "som" })}>💳 {k.som.toLocaleString()} {t("so'm")}</button>}
+                </span>
+              </div>
             ))}
           </div>
         )}
@@ -61,18 +65,18 @@ export default function Shop({ data, send, go }) {
             const has = owned.has(it.id);
             return (
               <div key={it.id} className="panel shopitem" style={{ "--rc": rarityOf(it.price)[2] }}>
-                <span className="rar">{rarityOf(it.price)[1]}</span>
+                <span className="rar">{t(rarityOf(it.price)[1])}</span>
                 <div className="pv"><Preview it={it} me={p} /></div>
-                <b>{it.icon} {it.name}</b>
+                <b>{it.icon} {t(it.name)}</b>
                 {it.cat === "emoji" && has
-                  ? <button className="pbtn own" disabled>✓ Sizda bor</button>
+                  ? <button className="pbtn own" disabled>{t("✓ Sizda bor")}</button>
                   : has
-                    ? <button className={`pbtn ${used(it) ? "on" : "own"}`} disabled={used(it)} onClick={() => send({ type: "equip", item: it.id })}>{used(it) ? "✓ Tanlangan" : "Tanlash"}</button>
+                    ? <button className={`pbtn ${used(it) ? "on" : "own"}`} disabled={used(it)} onClick={() => send({ type: "equip", item: it.id })}>{used(it) ? t("✓ Tanlangan") : t("Tanlash")}</button>
                     : <button className="pbtn" disabled={(p?.coins ?? 0) < it.price} onClick={() => send({ type: "buy", item: it.id })}>🪙 {it.price}</button>}
                 {has && it.price > 0 && (
                   <button className={`sellbtn ${sure === it.id ? "sure" : ""}`}
                           onClick={() => { if (sure === it.id) { send({ type: "sell", item: it.id }); setSure(null); } else setSure(it.id); }}>
-                    {sure === it.id ? `Ha, sotaman: +${Math.floor(it.price * (data?.sell_rate ?? 0.5))} 🪙` : `Sotish +${Math.floor(it.price * (data?.sell_rate ?? 0.5))} 🪙`}
+                    {sure === it.id ? t("Ha, sotaman: +{n} 🪙", { n: Math.floor(it.price * (data?.sell_rate ?? 0.5)) }) : t("Sotish +{n} 🪙", { n: Math.floor(it.price * (data?.sell_rate ?? 0.5)) })}
                   </button>
                 )}
               </div>
