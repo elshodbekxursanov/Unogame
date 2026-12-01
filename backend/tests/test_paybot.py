@@ -109,3 +109,15 @@ def test_take_coins_command():
     assert st.balance("9") == 100
     asyncio.run(paybot.take(msg, types.SimpleNamespace(args="9 5000", command="tanga_ol")))
     assert st.balance("9") == 0                                       # manfiyga tushmaydi
+
+
+def test_support_flow():
+    st, pay, main = setup()
+    st.touch("9", "Vali")
+    msg = types.SimpleNamespace(chat=types.SimpleNamespace(id=1), from_user=types.SimpleNamespace(id=1))
+    asyncio.run(paybot.set_support(msg, types.SimpleNamespace(args="@mening_akkaunt", command="aloqa")))
+    assert st.get_setting("support") == "mening_akkaunt"
+    asyncio.run(paybot.notify_support("9", "Vali", "tanga kelmadi"))
+    assert "tanga kelmadi" in pay.sent[-1][2][0] and "/javob 9" in pay.sent[-1][2][0]
+    asyncio.run(paybot.reply_user(msg, types.SimpleNamespace(args="9 Tekshiryapman", command="javob")))
+    assert main.sent[-1][1] == 9 and "Tekshiryapman" in main.sent[-1][2][0]

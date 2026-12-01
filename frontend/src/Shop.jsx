@@ -4,7 +4,7 @@ import { Avatar, TopBar } from "./ui.jsx";
 import Card from "./Card.jsx";
 import { BGS, FX, TABLES, TITLES, WINFX, nameCls, titleStyle } from "./cosmetics.js";
 import { PlayFx, WinFx } from "./Fx.jsx";
-import { BOT, IdChip } from "./ui.jsx";
+import { BOT, IdChip, SupportBtn } from "./ui.jsx";
 
 // narxga qarab noyoblik darajasi
 const RARITY = [
@@ -87,6 +87,7 @@ export default function Shop({ data, send, go, tp, initial = "back" }) {
                 <small className="wdwarn">{cur.receipt || sentOk ? `✅ ${t("Chek yuborilgan, admin tekshirmoqda…")}` : t("Chek hali yuborilmagan")}</small>
               </div>
             )}
+            <SupportBtn username={tp?.support || data?.support} />
             <p className="hint">{t("Telegram Stars yoki so'm bilan to'lanadi. Sotib olingan tangalar do'konda ishlatiladi (pulga yechib bo'lmaydi).")}</p>
             {packs.map(([id, k]) => (
               <div key={id} className="panel pack">
@@ -100,6 +101,7 @@ export default function Shop({ data, send, go, tp, initial = "back" }) {
             ))}
           </div>
         )}
+        {cat === "coins" && <small className="hint">{t("Muammo bo'lsa botga yozing: /yordam xabar")}</small>}
         <div className="shopgrid" style={{ display: cat === "coins" ? "none" : undefined }}>
           {items.map((it) => {
             const has = owned.has(it.id);

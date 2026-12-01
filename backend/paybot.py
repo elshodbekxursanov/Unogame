@@ -6,6 +6,7 @@ import contextlib
 import csv
 import io
 import logging
+import re
 import time
 
 from aiogram import Bot, Dispatcher, F
@@ -23,7 +24,7 @@ CLEAN_AFTER = 24 * 3600
 COMMANDS = [
     ("menu", "Menyu"), ("soat", "So'rovlar soat oralig'i bo'yicha"), ("kunlik", "Kunlik kirim-chiqim"), ("hafta", "7 kunlik hisobot"),
     ("eksport", "Bazani CSV qilib olish"), ("user", "Foydalanuvchi ma'lumoti: ID"), ("chek", "Foydalanuvchiga chek yuborish: ID"),
-    ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("tanga_ol", "Tanga olish (ayirish): ID SON"), ("karta", "To'lov kartasi: raqam Ism"),
+    ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("tanga_ol", "Tanga olish (ayirish): ID SON"), ("javob", "Foydalanuvchiga javob: ID matn"), ("aloqa", "Aloqa akkaunti: @username"), ("karta", "To'lov kartasi: raqam Ism"),
     ("ruxsat", "Do'st shartisiz yechish: ID"), ("ruxsat_ochir", "Ruxsatni bekor qilish: ID"), ("tozalash", "Eski xabarlarni o'chirish"),
 ]
 
@@ -358,6 +359,41 @@ async def grant(msg: Message, command: CommandObject):
     await say(msg.chat.id, f"✅ {parts[0]} ga {int(parts[1]):+,} 🪙 (balans: {S['store'].balance(parts[0]):,})")
 
 
+@pdp.message(Command("aloqa"))
+async def set_support(msg: Message, command: CommandObject):
+    """Foydalanuvchilar sizga yoza oladigan akkaunt: /aloqa @username"""
+    store = S["store"]
+    arg = (command.args or "").strip().lstrip("@").replace("https://t.me/", "")
+    if not arg:
+        await say(msg.chat.id, f"Hozirgi aloqa: {('@' + store.get_setting('support')) if store.get_setting('support') else '—'}\nO'zgartirish: <code>/aloqa @username</code> (o'chirish: <code>/aloqa yoq</code>)")
+        return
+    if arg.lower() == "yoq":
+        store.set_setting("support", "")
+        await say(msg.chat.id, "Aloqa tugmasi o'chirildi.")
+        return
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", arg):
+        await say(msg.chat.id, "Username noto'g'ri. Misol: <code>/aloqa @mening_akkauntim</code>")
+        return
+    store.set_setting("support", arg)
+    await say(msg.chat.id, f"✅ Aloqa saqlandi: @{arg}. Ilovada to'lov va pul yechish oynalarida «💬 Adminga yozish» tugmasi chiqadi.")
+
+
+@pdp.message(Command("javob"))
+async def reply_user(msg: Message, command: CommandObject):
+    """Foydalanuvchi murojaatiga javob: /javob ID matn"""
+    parts = (command.args or "").split(maxsplit=1)
+    if len(parts) != 2 or not parts[0].isdigit():
+        await say(msg.chat.id, "Foydalanish: <code>/javob 123456789 Javob matni</code>")
+        return
+    lang = S["store"].get_lang(parts[0]) or "uz"
+    try:
+        await S["main"].send_message(int(parts[0]), tr("support_reply", lang, text=parts[1].replace("<", "&lt;")), parse_mode="HTML")
+    except Exception as e:
+        await say(msg.chat.id, f"❌ Yuborib bo'lmadi: {e}")
+        return
+    await say(msg.chat.id, f"✅ Javob {parts[0]} ga yuborildi.")
+
+
 @pdp.message(Command("tanga_ol"))
 async def take(msg: Message, command: CommandObject):
     """Qo'lda tanga olib qo'yish (ayirish): /tanga_ol ID SON"""
@@ -405,6 +441,17 @@ async def notify_withdrawal(w: dict, name: str):
             await say(admin, "🔔 <b>Yangi pul yechish so'rovi</b>\n" + wd_text(w), reply_markup=wd_kb(w))
 
 
+async def notify_support(uid: str, name: str, text: str):
+    store = S["store"]
+    pend = [f"💳 to'lov #{t['id']} ({som(t['som'])} so'm, {t['status']})" for t in store.topups(uid, limit=2)] + \
+           [f"💸 yechish #{w['id']} ({som(w['som'])} so'm, {w['status']})" for w in store.withdrawals(uid, limit=2)]
+    body = (f"🆘 <b>Murojaat</b>: {name} (ID <code>{uid}</code>)\n\n{text.replace('<', '&lt;')}\n\n" + ("\n".join(pend) or "—") +
+            f"\n\nJavob: <code>/javob {uid} matn</code> · ma'lumot: <code>/user {uid}</code>")
+    for admin in S["admins"]:
+        with contextlib.suppress(Exception):
+            await say(admin, body)
+
+
 async def notify_topup(tp: dict, name: str, data: bytes, filename: str, as_photo: bool):
     caption = (f"💳 <b>Tanga to'lovi #{tp['id']}</b>\nFoydalanuvchi: {name} (ID <code>{tp['user_id']}</code>)\n"
                f"Paket: {tp['coins']:,} tanga → <b>{som(tp['som'])} so'm</b>\n\nKartangizga pul tushganini tekshirib, tasdiqlang.")
@@ -418,6 +465,7 @@ async def notify_topup(tp: dict, name: str, data: bytes, filename: str, as_photo
 class Api:   # asosiy bot shu obyekt orqali ishlaydi
     notify_withdrawal = staticmethod(notify_withdrawal)
     notify_topup = staticmethod(notify_topup)
+    notify_support = staticmethod(notify_support)
 
 
 # ---------------- 24 soatlik tozalash va kunlik hisobot ----------------

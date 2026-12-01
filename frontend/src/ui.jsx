@@ -97,6 +97,12 @@ export function IdChip({ id }) {
   );
 }
 
+export function SupportBtn({ username }) {
+  if (!username) return null;
+  const open = () => { const u = `https://t.me/${username}`; if (tg?.openTelegramLink) tg.openTelegramLink(u); else window.open(u, "_blank"); };
+  return <button className="supportbtn" onClick={open}>💬 {tr("To'lov kelmadimi? Adminga yozish")} <small>@{username}</small></button>;
+}
+
 export const STAKES = [0, 100, 400, 800, 2000];
 
 export function StakePicker({ value, onChange, coins = 0, bots = false }) {

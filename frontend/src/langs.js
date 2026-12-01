@@ -207,6 +207,8 @@ const TABLE = [
   ["Yuborilmoqda…", "Отправка…", "Sending…"],
   ["avval paketni tanlang", "сначала выберите пакет", "pick a pack first"],
   ["chek rasmi noto'g'ri yoki juda katta", "неверное фото чека или слишком большое", "invalid or too large receipt photo"],
+  ["To'lov kelmadimi? Adminga yozish", "Платёж не пришёл? Написать администратору", "Payment didn't arrive? Message the admin"],
+  ["Muammo bo'lsa botga yozing: /yordam xabar", "При проблеме напишите боту: /yordam сообщение", "If there's a problem, write to the bot: /yordam message"],
   ["Nusxalash", "Копировать", "Copy"],
   ["Nusxalandi ✓", "Скопировано ✓", "Copied ✓"],
   ["To'lovdan keyin chek rasmini botga yuboring: admin tekshirib, tangani qo'shadi ({n} 🪙).", "После оплаты отправьте фото чека боту: администратор проверит и зачислит монеты ({n} 🪙).", "After paying, send a photo of the receipt to the bot: the admin will check it and add the coins ({n} 🪙)."],

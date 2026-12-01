@@ -84,6 +84,26 @@ T = {
         "ru": "🧾 Чек выплаты (заявка #{id})",
         "en": "🧾 Payment receipt (request #{id})",
     },
+    "help_prompt": {
+        "uz": "💬 Muammo yoki savol bo'lsa, shunday yozing:\n<code>/yordam to'lov qilgandim, tanga kelmadi</code>\nXabaringiz adminga ID'ingiz bilan boradi va javob shu yerga keladi.",
+        "ru": "💬 Если есть проблема или вопрос, напишите так:\n<code>/yordam я оплатил, монеты не пришли</code>\nСообщение уйдёт администратору вместе с вашим ID, ответ придёт сюда.",
+        "en": "💬 If you have a problem or question, write like this:\n<code>/yordam I paid but the coins didn't arrive</code>\nYour message goes to the admin with your ID and the reply comes here.",
+    },
+    "help_sent": {
+        "uz": "✅ Xabaringiz adminga yuborildi. Javob shu yerga keladi.",
+        "ru": "✅ Сообщение отправлено администратору. Ответ придёт сюда.",
+        "en": "✅ Your message was sent to the admin. The reply will come here.",
+    },
+    "help_wait": {
+        "uz": "Iltimos, biroz kuting: oldingi xabaringiz yuborilgan.",
+        "ru": "Пожалуйста, подождите: предыдущее сообщение уже отправлено.",
+        "en": "Please wait a bit: your previous message was already sent.",
+    },
+    "support_reply": {
+        "uz": "💬 <b>Admin javobi:</b>\n{text}",
+        "ru": "💬 <b>Ответ администратора:</b>\n{text}",
+        "en": "💬 <b>Admin reply:</b>\n{text}",
+    },
     "tp_got": {
         "uz": "✅ Chek qabul qilindi (#{id}). Admin tekshirib, tangani qo'shadi. Natija haqida xabar beramiz.",
         "ru": "✅ Чек получен (#{id}). Администратор проверит и зачислит монеты. Мы сообщим о результате.",

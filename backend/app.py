@@ -400,7 +400,7 @@ async def ws_endpoint(ws: WebSocket):
                     except ValueError as e:
                         await ws.send_json({"type": "error", "message": str(e)})
                         continue
-                    await ws.send_json({"type": "topup", "topup": tp, "bot": BOT_NAME, "card": {"number": card, "owner": store.get_setting("pay_owner") or ""}})
+                    await ws.send_json({"type": "topup", "topup": tp, "bot": BOT_NAME, "support": store.get_setting("support") or "", "card": {"number": card, "owner": store.get_setting("pay_owner") or ""}})
                     continue
                 elif t == "receipt":
                     import base64
@@ -417,18 +417,18 @@ async def ws_endpoint(ws: WebSocket):
                         continue
                     tp = store.attach_receipt(pid, "app")
                     asyncio.create_task(deliver_receipt(tp, user["name"], raw))
-                    await ws.send_json({"type": "topup", "pending": store.topups(pid, pending_only=True, limit=1), "bot": BOT_NAME, "sent": True,
+                    await ws.send_json({"type": "topup", "pending": store.topups(pid, pending_only=True, limit=1), "bot": BOT_NAME, "support": store.get_setting("support") or "", "sent": True,
                                         "card": {"number": store.get_setting("pay_card") or "", "owner": store.get_setting("pay_owner") or ""}})
                     continue
                 elif t == "topup_info":
                     card = store.get_setting("pay_card")
                     await ws.send_json({"type": "topup", "pending": store.topups(pid, pending_only=True, limit=1), "bot": BOT_NAME,
-                                        "card": {"number": card, "owner": store.get_setting("pay_owner") or ""} if card else None})
+                                        "support": store.get_setting("support") or "", "card": {"number": card, "owner": store.get_setting("pay_owner") or ""} if card else None})
                     continue
                 elif t == "withdraw_info":
                     prof = store.profile(pid)
                     await ws.send_json({"type": "withdraw", "config": store.withdraw_config(), "items": store.withdrawals(pid), "profile": prof,
-                                        "exempt": bool(prof.get("wd_free")) or (pid.isdigit() and int(pid) in ADMIN_IDS)})
+                                        "support": store.get_setting("support") or "", "exempt": bool(prof.get("wd_free")) or (pid.isdigit() and int(pid) in ADMIN_IDS)})
                     continue
                 elif t == "withdraw":
                     try:
@@ -451,7 +451,7 @@ async def ws_endpoint(ws: WebSocket):
                     await ws.send_json({"type": "profile", "profile": store.profile(pid), "daily": got})
                     continue
                 elif t == "shop":
-                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "card_pay": bool(store.get_setting("pay_card")), "profile": store.profile(pid)})
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "support": store.get_setting("support") or "", "card_pay": bool(store.get_setting("pay_card")), "profile": store.profile(pid)})
                     continue
                 elif t in ("buy", "equip", "sell"):
                     try:

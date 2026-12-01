@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+import time
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandObject, CommandStart
@@ -346,6 +347,34 @@ async def start(msg: Message, command: CommandObject, subs=None, store=None):
     await msg.answer(text, reply_markup=webapp_kb(room, lang), parse_mode="HTML")
 
 
+_help_last: dict = {}
+
+
+@dp.message(Command("yordam"))
+async def help_request(msg: Message, command: CommandObject, bot: Bot, store=None, admins=None):
+    """Foydalanuvchi adminga murojaat yozadi: /yordam matn. Admin uni to'lov botida ko'radi va /javob bilan javob beradi."""
+    lang = lang_of(msg.from_user, store)
+    text = (command.args or "").strip()
+    if not text:
+        await msg.answer(tr("help_prompt", lang), parse_mode="HTML")
+        return
+    now = time.time()
+    if now - _help_last.get(msg.from_user.id, 0) < 30:
+        await msg.answer(tr("help_wait", lang))
+        return
+    _help_last[msg.from_user.id] = now
+    text = text[:1000]
+    if PAYBOT:
+        await PAYBOT.notify_support(str(msg.from_user.id), msg.from_user.full_name, text)
+    else:
+        for admin in admins or ():
+            try:
+                await bot.send_message(admin, f"🆘 Murojaat: {msg.from_user.full_name} (ID {msg.from_user.id})\n\n{text}")
+            except Exception:
+                log.exception("adminga murojaat yuborib bo'lmadi")
+    await msg.answer(tr("help_sent", lang))
+
+
 @dp.message(Command("play"))
 async def play(msg: Message, subs=None, store=None):
     lang = lang_of(msg.from_user, store)
@@ -612,11 +641,11 @@ async def fallback(msg: Message, subs=None, store=None):
 
 USER_COMMANDS = {
     "uz": [("start", "O'yinni boshlash"), ("play", "Tez o'yin (odamlar bilan)"), ("bots", "Klassik: kompyuterga qarshi"),
-           ("rules", "O'yin qoidalari"), ("help", "Yordam"), ("maxfiylik", "Ma'lumotlar haqida"), ("id", "Mening Telegram ID'im")],
+           ("rules", "O'yin qoidalari"), ("help", "Yordam"), ("maxfiylik", "Ma'lumotlar haqida"), ("yordam", "Adminga yozish"), ("id", "Mening Telegram ID'im")],
     "ru": [("start", "Начать игру"), ("play", "Быстрая игра (с людьми)"), ("bots", "Классика: против компьютера"),
-           ("rules", "Правила игры"), ("help", "Помощь"), ("maxfiylik", "О ваших данных"), ("id", "Мой Telegram ID")],
+           ("rules", "Правила игры"), ("help", "Помощь"), ("maxfiylik", "О ваших данных"), ("yordam", "Написать администратору"), ("id", "Мой Telegram ID")],
     "en": [("start", "Start the game"), ("play", "Quick match (with people)"), ("bots", "Classic: versus the computer"),
-           ("rules", "Game rules"), ("help", "Help"), ("maxfiylik", "About your data"), ("id", "My Telegram ID")],
+           ("rules", "Game rules"), ("help", "Help"), ("maxfiylik", "About your data"), ("yordam", "Contact the admin"), ("id", "My Telegram ID")],
 }
 # faqat adminlarga ko'rinadigan qo'shimcha buyruqlar ("/" bosganda ro'yxatda chiqadi)
 ADMIN_COMMANDS = [

@@ -1,6 +1,6 @@
 import { t } from "./i18n.js";
 import { useEffect, useState } from "react";
-import { BOT, TopBar, shareLink } from "./ui.jsx";
+import { BOT, SupportBtn, TopBar, shareLink } from "./ui.jsx";
 import { BRAND } from "./brand.js";
 
 const STATUS = { pending: ["⏳ Ko'rib chiqilmoqda", "#ffd84a"], paid: ["✅ To'landi", "#5be08a"], rejected: ["❌ Rad etildi (tanga qaytarildi)", "#ff8a8a"] };
@@ -48,6 +48,7 @@ export default function Withdraw({ data, send, go, profile }) {
           {pending && <small className="wdwarn">{t("Avvalgi so'rovingiz ko'rib chiqilmoqda, tugagach yangisini yuborasiz.")}</small>}
           <small className="wdnote">{t("So'rov adminga yuboriladi va to'lov qo'lda amalga oshiriladi. Tanga so'rov paytida ushlab turiladi, rad etilsa qaytariladi. Soxta yoki ko'p akkauntli taklif aniqlansa, so'rov rad etiladi.")}</small>
         </div>
+        <SupportBtn username={data?.support} />
         {data?.created && <div className="panel wdbox" style={{ borderColor: "#5be08a" }}>✅ {t("So'rov yuborildi. Natija haqida bot orqali xabar keladi.")}</div>}
         {(data?.items ?? []).map((w) => (
           <div key={w.id} className="panel wdrow">
