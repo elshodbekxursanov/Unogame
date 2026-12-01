@@ -147,7 +147,15 @@ export default function Game({ state, send, emojis = [] }) {
                   {Array.from({ length: Math.min(cnt, ring.length > 6 ? 4 : 8) }).map((_, i) => <Card key={i} back small className="mini" />)}
                 </div>
               )}
-              {bubbles[p.id] && <div key={bubbles[p.id].k} className="react">{bubbles[p.id].e}</div>}
+              {bubbles[p.id] && (
+                <div key={bubbles[p.id].k} className="react">
+                  <span className="re">{bubbles[p.id].e}</span>
+                  {Array.from({ length: 8 }).map((_, i) => {
+                    const a = (i / 8) * Math.PI * 2 + 0.3, d = 44 + (i % 3) * 10;
+                    return <i key={i} className="rb" style={{ "--dx": `${Math.cos(a) * d}px`, "--dy": `${Math.sin(a) * d}px`, "--rot": `${(i % 2 ? 1 : -1) * 40}deg`, animationDelay: `${0.12 + i * 0.03}s` }}>{bubbles[p.id].e}</i>;
+                  })}
+                </div>
+              )}
               <div className={`avwrap ${active ? "active" : ""} ${p.id === state.host ? "host" : ""}`}
                    style={active ? { background: `conic-gradient(#ffd54f ${pct}%, rgba(255,255,255,.22) 0)` } : undefined}>
                 <Avatar p={p} size={50} />

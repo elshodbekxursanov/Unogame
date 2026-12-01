@@ -1,4 +1,6 @@
 import { BRAND } from "./brand.js";
+import CardBack from "./CardBack.jsx";
+import { SKINS, theme } from "./cosmetics.js";
 // SVG o'yin kartasi (viewBox 100x150). Brend: brand.js
 const HEX = { R: "#e0241b", Y: "#f7c600", G: "#2a9c3f", B: "#0a63b8", W: "#1a1a1a" };
 const INK = { R: "#e0241b", Y: "#f7c600", G: "#2a9c3f", B: "#0a63b8" };
@@ -77,36 +79,28 @@ function WildOval({ r = 30 }) {
   );
 }
 
-export default function Card({ card, onClick, disabled, small, back, style, className = "" }) {
+export default function Card({ card, onClick, disabled, small, back, backId, skinId, style, className = "" }) {
   const cls = `ucard ${small ? "small" : ""} ${disabled ? "dim" : ""} ${onClick && !disabled ? "can" : ""} ${className}`;
-  if (back) {
-    return (
-      <svg className={cls} viewBox="0 0 100 150" style={style}>
-        <rect x="1" y="1" width="98" height="148" rx="10" fill="#fff" />
-        <defs>
-          <linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".3" /><stop offset=".55" stopColor="#fff" stopOpacity="0" /></linearGradient>
-          <pattern id="bk" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H14M0 0V14" style={{ stroke: "var(--bk-ac, #ffd84a)" }} strokeOpacity=".3" strokeWidth="1.4" fill="none" /></pattern>
-        </defs>
-        <rect x="6" y="6" width="88" height="138" rx="7" style={{ fill: "var(--bk-bg, #2b1466)" }} />
-        <rect x="6" y="6" width="88" height="138" rx="7" fill="url(#bk)" />
-        <rect x="6" y="6" width="88" height="138" rx="7" fill="url(#gl)" />
-        <circle cx="50" cy="75" r="27" style={{ fill: "var(--bk-ac, #f7c600)" }} stroke="#fff" strokeWidth="3" />
-        <text x="50" y="76" textAnchor="middle" dominantBaseline="central" fontSize="25" fontWeight="900" style={{ fill: "var(--bk-bg, #2b1466)" }} stroke="#fff" strokeWidth=".8" paintOrder="stroke" fontFamily="Arial Black, Arial, sans-serif">{BRAND.mono}</text>
-      </svg>
-    );
-  }
+  if (back) return <CardBack id={backId || theme.back} small={small} className={cls} style={style} />;
+  const sk = SKINS[skinId || theme.skin] || SKINS.skin_classic;
   const bg = HEX[card.c];
   const wild = card.c === "W";
   const fill = wild ? "#fff" : INK[card.c];
   const svg = (
     <svg className={cls} viewBox="0 0 100 150" style={style} onClick={disabled ? undefined : onClick}>
-      <rect x="1" y="1" width="98" height="148" rx="10" fill="#fff" />
+      <defs>
+        <linearGradient id="sk-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3b0" /><stop offset=".5" stopColor="#d9a21b" /><stop offset="1" stopColor="#fff0a0" /></linearGradient>
+        <linearGradient id="sk-ice" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset=".5" stopColor="#7fd0ff" /><stop offset="1" stopColor="#dff6ff" /></linearGradient>
+        <linearGradient id="sk-onyx" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3a3a3f" /><stop offset=".5" stopColor="#0c0c0e" /><stop offset="1" stopColor="#4a4a52" /></linearGradient>
+        <linearGradient id="sk-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".9" /><stop offset="1" stopColor="#fff" stopOpacity=".35" /></linearGradient>
+      </defs>
+      <rect x="1" y="1" width="98" height="148" rx="10" fill={sk.b} />
       <rect x="6" y="6" width="88" height="138" rx="7" fill={bg} />
       <defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".3" /><stop offset=".55" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
       {/* oq doira (wild kartada 4 rangli) */}
       {wild
         ? <g transform="translate(50 75) rotate(45)"><WildOval r={34} /></g>
-        : <circle cx="50" cy="75" r="34" fill="#fff" />}
+        : <circle cx="50" cy="75" r="34" fill={sk.c} />}
       <g transform="translate(50 75)">
         {wild ? (card.v === "+4" ? <Symbol card={card} fill="#fff" scale={1.0} /> : null) : <Symbol card={card} fill={fill} />}
       </g>

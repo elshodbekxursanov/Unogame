@@ -1,8 +1,5 @@
 import { useEffect } from "react";
-import { Avatar, TopBar } from "./ui.jsx";
-import { TITLES } from "./cosmetics.js";
-
-const Ti = ({ id }) => (id && id !== "title_new" && TITLES[id] ? <small className="rtitle">{TITLES[id].icon} {TITLES[id].name}</small> : null);
+import { Avatar, TitleBadge as Ti, TopBar } from "./ui.jsx";
 
 export default function Rank({ rank, send, go, me }) {
   useEffect(() => { send({ type: "rank" }); }, []); // eslint-disable-line

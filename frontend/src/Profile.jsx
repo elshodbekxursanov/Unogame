@@ -1,6 +1,5 @@
-import { Avatar, BOT, TopBar, XpBar, shareLink } from "./ui.jsx";
+import { Avatar, BOT, TitleBadge, TopBar, XpBar, shareLink } from "./ui.jsx";
 import { BRAND } from "./brand.js";
-import { TITLES } from "./cosmetics.js";
 
 export default function Profile({ profile: p, go }) {
   return (
@@ -9,7 +8,7 @@ export default function Profile({ profile: p, go }) {
       <div className="pcenter">
         <Avatar p={p} size={104} className="bigav" />
         <h3>{p?.name}</h3>
-        {TITLES[p?.equip?.title] && <div className="rtitle">{TITLES[p.equip.title].icon} {TITLES[p.equip.title].name}</div>}
+        <TitleBadge id={p?.equip?.title} />
         <div className="lvl"><span>Lv.{p?.level ?? 1}</span><XpBar profile={p} /><small>{p?.xp_in ?? 0} / {p?.xp_need ?? 1000}</small></div>
       </div>
       <div className="stats panel">

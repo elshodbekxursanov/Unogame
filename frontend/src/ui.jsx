@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BRAND } from "./brand.js";
-import { frameStyle } from "./cosmetics.js";
+import { TITLES, frameCss, titleStyle } from "./cosmetics.js";
 
 const tg = window.Telegram?.WebApp;
 const COLORS = ["#8e24aa", "#00897b", "#f4511e", "#3949ab", "#c79100", "#d81b60", "#0288d1", "#6d4c41"];
@@ -9,10 +9,20 @@ const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >
 export function Avatar({ p, size = 48, className = "", style }) {
   const [bad, setBad] = useState(false);
   const name = p?.name || "?";
-  return (
-    <div className={`av ${className}`} style={{ width: size, height: size, fontSize: size * 0.42, background: COLORS[hash(p?.id ?? name) % COLORS.length], ...frameStyle(p?.frame ?? p?.equip?.frame), ...style }}>
+  const fr = frameCss(p?.frame ?? p?.equip?.frame, size);
+  const av = (
+    <div className={`av ${className}`} style={{ width: size, height: size, fontSize: size * 0.42, background: COLORS[hash(p?.id ?? name) % COLORS.length], ...style }}>
       <span>{name.slice(0, 1).toUpperCase()}</span>
       {p?.photo && !bad && <img src={p.photo} alt="" draggable={false} onError={() => setBad(true)} />}
+    </div>
+  );
+  if (!fr) return av;
+  return (
+    <div className="avx" style={{ width: size, height: size }}>
+      <i className="frm" style={fr.ring} />
+      {av}
+      {fr.f.orn && <b className="orn" style={{ fontSize: size * 0.44, top: -size * 0.36 }}>{fr.f.orn}</b>}
+      {fr.f.spark && <><u className="sp s1" style={{ fontSize: size * 0.24 }}>✦</u><u className="sp s2" style={{ fontSize: size * 0.2 }}>✦</u><u className="sp s3" style={{ fontSize: size * 0.16 }}>✦</u></>}
     </div>
   );
 }
@@ -74,4 +84,10 @@ export function Online({ stats }) {
       <span title="Qo'shilish mumkin bo'lgan xonalar">🚪 Ochiq xonalar: <b>{stats.open_rooms}</b></span>
     </div>
   );
+}
+
+export function TitleBadge({ id }) {
+  const t = TITLES[id];
+  if (!t || id === "title_new") return null;
+  return <small className={`tbadge ${t.shine ? "shine" : ""}`} style={titleStyle(id)}>{t.icon} {t.name}</small>;
 }

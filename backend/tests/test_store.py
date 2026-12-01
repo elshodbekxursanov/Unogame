@@ -206,7 +206,8 @@ def test_shop_buy_equip():
         s.buy("1", "frame_gold")            # tanga yo'q
     s.db.execute("UPDATE players SET coins=1000 WHERE id='1'"); s.db.commit()
     s.buy("1", "frame_gold"); s.buy("1", "emoji_fun")
-    assert s.profile("1")["coins"] == 1000 - 300 - 200
+    from uno import shop
+    assert s.profile("1")["coins"] == 1000 - shop.BY_ID["frame_gold"]["price"] - shop.BY_ID["emoji_fun"]["price"]
     with pytest.raises(ValueError):
         s.buy("1", "frame_gold")            # ikki marta emas
     with pytest.raises(ValueError):

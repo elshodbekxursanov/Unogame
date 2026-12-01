@@ -1,15 +1,23 @@
 import { useEffect, useState } from "react";
 import { Avatar, TopBar } from "./ui.jsx";
 import Card from "./Card.jsx";
-import { BGS, TABLES, TITLES, backVars } from "./cosmetics.js";
+import { BGS, SKINS, TABLES, TITLES, titleStyle } from "./cosmetics.js";
 
+// narxga qarab noyoblik darajasi
+const RARITY = [
+  [0, "Oddiy", "#9aa0b4"], [400, "Noyob", "#4aa3ff"], [900, "Epik", "#b36bff"], [1600, "Afsonaviy", "#ffb02e"], [99999, "Mifik", "#ff4f7a"],
+];
+const rarityOf = (price) => RARITY.find(([max]) => price <= max);
+
+const SAMPLE = { c: "R", v: "7" };
 function Preview({ it, me }) {
-  if (it.cat === "back") return <div style={backVars(it.id)}><Card back small /></div>;
-  if (it.cat === "table") { const t = TABLES[it.id]; return <div className="tablepv" style={{ background: `radial-gradient(ellipse at center, ${t.f[0]}, ${t.f[1]} 58%, ${t.f[2]})` }} />; }
-  if (it.cat === "frame") return <Avatar p={{ ...me, frame: it.id, photo: null }} size={52} />;
-  if (it.cat === "title") return <div className="titlepv">{TITLES[it.id]?.icon} {it.name}</div>;
+  if (it.cat === "back") return <Card back backId={it.id} className="pvcard" />;
+  if (it.cat === "skin") return <div className="pvcards"><Card card={SAMPLE} skinId={it.id} className="pvcard" /><Card card={{ c: "B", v: "+2" }} skinId={it.id} className="pvcard" /></div>;
+  if (it.cat === "table") { const t = TABLES[it.id]; return <div className="tablepv" style={{ background: t.felt, boxShadow: `0 0 0 5px rgba(255,255,255,.12), 0 0 18px ${t.glow}`, border: "5px solid transparent", backgroundClip: "padding-box" }}><i style={{ background: t.rim }} /></div>; }
+  if (it.cat === "frame") return <Avatar p={{ ...me, frame: it.id, photo: null }} size={54} />;
+  if (it.cat === "title") return <span className={`tbadge big ${TITLES[it.id]?.shine ? "shine" : ""}`} style={titleStyle(it.id)}>{TITLES[it.id]?.icon} {it.name}</span>;
   if (it.cat === "emoji") return <div className="emojipv">{it.emojis.join(" ")}</div>;
-  const g = BGS[it.id]; return <div className="bgpv" style={{ background: `radial-gradient(ellipse at 50% -10%, ${g.top}, transparent 60%), linear-gradient(${g.a}, ${g.b})` }} />;
+  return <div className="bgpv" data-bgp={it.id} style={{ background: BGS[it.id] }} />;
 }
 
 export default function Shop({ data, send, go }) {
@@ -32,7 +40,8 @@ export default function Shop({ data, send, go }) {
           {items.map((it) => {
             const has = owned.has(it.id);
             return (
-              <div key={it.id} className="panel shopitem">
+              <div key={it.id} className="panel shopitem" style={{ "--rc": rarityOf(it.price)[2] }}>
+                <span className="rar">{rarityOf(it.price)[1]}</span>
                 <div className="pv"><Preview it={it} me={p} /></div>
                 <b>{it.icon} {it.name}</b>
                 {it.cat === "emoji" && has
