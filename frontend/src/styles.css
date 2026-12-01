@@ -529,3 +529,13 @@ label.invbtn { display:block; text-align:center; cursor:pointer; }
 .palrow { display:flex; gap:10px; }
 .palrow button { flex:1; height:44px; border-radius:14px; border:2px solid transparent;  position:relative; }
 .palrow button.on { border-color:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.18); }
+
+/* pastki menyu 6 ta bo'lim: tor oynada ham sig'sin, yon tomonga surilmasin */
+html, body { overflow-x:hidden; }
+.screen { overflow-x:hidden; }
+.nav { grid-auto-columns:minmax(0,1fr); gap:2px; }
+.nav button { min-width:0; font-size:11px; padding:2px 0; }
+.nav button span { font-size:22px; }
+.nav button { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nav button { font-size:10px; font-weight:600; letter-spacing:-.03em; text-overflow:clip; }
+.nav button span { font-size:21px; }
