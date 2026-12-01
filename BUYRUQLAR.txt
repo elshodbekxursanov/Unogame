@@ -84,6 +84,9 @@ bash deploy/set-channel.sh @kanalim                       majburiy obuna kanali 
 #   WITHDRAW_MIN_REFS=5           yechish uchun nechta do'st
 #   PAYMENT_TOKEN=...             Click/Payme provider tokeni (ixtiyoriy)
 #   SEASON_START=2026-12-01       1-sezon boshlanadigan kun (har sezon 45 kun)
+#   WITHDRAW_DAILY_COINS=50000    bitta odam kuniga ko'pi bilan yecha oladigan tanga
+#   WITHDRAW_GLOBAL_DAILY_SOM=2000000   hamma uchun kunlik umumiy to'lov chegarasi (so'm)
+#   WITHDRAW_MIN_AGE_HOURS=24     yangi akkaunt shuncha soatdan keyin yecha oladi
 #   REF_MIN_GAMES=3               taklif mukofoti uchun do'st nechta o'yin tugatishi kerak
 #   ADSGRAM_BLOCK_ID=...          Adsgram reklama bloki ID (bo'sh bo'lsa reklama tugmasi chiqmaydi)
 #   ADSGRAM_SECRET=...            Adsgram mukofot havolasi uchun maxfiy so'z (Adsgram'da reward URL: https://DOMEN/adsgram/reward?userid=[userId]&secret=SIZNING_SOZINGIZ)

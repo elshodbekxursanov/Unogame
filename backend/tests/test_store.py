@@ -480,3 +480,49 @@ def test_season_scores_and_prizes():
     before = s.balance("a")
     assert len(s.pay_season(cur - 1)) == 2 and s.balance("a") == before + 10000
     assert s.pay_season(cur - 1) == []
+
+
+def test_pair_farming_reduces_rewards():
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    s.touch("a", "a"); s.touch("b", "b")
+    got = []
+    for i in range(8):
+        r = s.record_game("a", ["a", "b"])
+        got.append(r["a"]["coins"])
+    full, half = sm.WIN_COINS, sm.WIN_COINS // 2
+    assert got[:3] == [full] * 3 and got[3:6] == [half] * 3 and got[6:] == [0, 0]     # 1-3 to'liq, 4-6 yarmi, 7+ hech narsa
+    assert s.season_me("a")["wins"] == 6 and s.weekly_top()[0]["wins"] == 3             # haftalik: faqat to'liq mukofotli g'alabalar
+    assert s.profile("a")["wins"] == 6                                                  # mukofotsiz g'alabalar reytingga yozilmaydi
+    assert s.pair_max("a") == 8
+    # boshqa raqib bilan to'liq mukofot
+    s.touch("c", "c")
+    assert s.record_game("a", ["a", "c"])["a"]["coins"] == sm.WIN_COINS
+
+
+def test_withdraw_limits():
+    import pytest
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    s.touch("1", "Ali"); s.set_wd_free("1", True)
+    s.db.execute("UPDATE players SET coins=? WHERE id='1'", (sm.WITHDRAW_DAILY_COINS * 3,)); s.db.commit()
+    old = sm.WITHDRAW_MIN_AGE_HOURS
+    sm.WITHDRAW_MIN_AGE_HOURS = 24
+    try:
+        s.set_wd_free("1", False)
+        for i in range(sm.WITHDRAW_MIN_REFS):
+            u = f"f{i}"; s.touch(u, u); s.attribute(u, referrer="1"); s.record_game(u, [u]); s.settle_referral(u)
+        with pytest.raises(ValueError, match="akkaunt yangi"):
+            s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")           # akkaunt yangi
+        s.db.execute("UPDATE players SET created_at=1 WHERE id='1'"); s.db.commit()
+        w = s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")
+        s.decide_withdrawal(w["id"], ok=True)
+        with pytest.raises(ValueError, match="kunlik limit"):
+            s.request_withdrawal("1", sm.WITHDRAW_DAILY_COINS, "8600 1234 5678 9012")          # kunlik limitdan oshadi
+        old_g = sm.WITHDRAW_GLOBAL_DAILY_SOM
+        sm.WITHDRAW_GLOBAL_DAILY_SOM = 1
+        with pytest.raises(ValueError, match="umumiy"):
+            s.request_withdrawal("1", sm.WITHDRAW_MIN_COINS, "8600 1234 5678 9012")           # umumiy limit
+        sm.WITHDRAW_GLOBAL_DAILY_SOM = old_g
+    finally:
+        sm.WITHDRAW_MIN_AGE_HOURS = old

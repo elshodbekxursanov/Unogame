@@ -36,6 +36,11 @@ SEASON_START = os.getenv("SEASON_START", "2026-12-01")   # birinchi sezon boshla
 SEASON_DAYS = 45
 SEASON_WIN_POINTS, SEASON_PLAY_POINTS = 50, 10
 SEASON_PRIZES = (10000, 7500, 5000)                      # 1, 2, 3-o'rin sovrini (tanga)
+# Soxta yig'ishga qarshi: bir kunda bir xil raqib bilan o'ynalgan o'yinlar soni oshsa, mukofot kamayadi
+PAIR_FULL, PAIR_HALF = 3, 6            # 1..3-o'yin: to'liq, 4..6: yarmi, 7+: mukofotsiz (tanga, XP, sezon va haftalik ball)
+WITHDRAW_DAILY_COINS = int(os.getenv("WITHDRAW_DAILY_COINS", "50000"))        # bitta odam kuniga ko'pi bilan
+WITHDRAW_GLOBAL_DAILY_SOM = int(os.getenv("WITHDRAW_GLOBAL_DAILY_SOM", "2000000"))   # hamma uchun kunlik umumiy to'lov chegarasi (so'm)
+WITHDRAW_MIN_AGE_HOURS = int(os.getenv("WITHDRAW_MIN_AGE_HOURS", "24"))        # yangi akkaunt shuncha soatdan keyin yecha oladi
 # omad g'ildiragi: (tanga, og'irlik)
 WHEEL = [(10, 30), (20, 28), (30, 20), (50, 12), (100, 7), (250, 2), (500, 1)]
 # Pul yechish (haqiqiy to'lovni admin qo'lda bajaradi). Qiymatlar .env orqali o'zgaradi
@@ -67,6 +72,7 @@ class Store:
             self.db.execute("""CREATE TABLE IF NOT EXISTS payments(
                 charge_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, pack TEXT NOT NULL, stars INTEGER NOT NULL, coins INTEGER NOT NULL, created_at INTEGER NOT NULL)""")
             # kirim-chiqim daftari (so'm, Stars alohida) va to'lov botining yuborgan xabarlari (24 soatda tozalanadi)
+            self.db.execute("CREATE TABLE IF NOT EXISTS pair_games(a TEXT NOT NULL, b TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(a, b, day))")
             self.db.execute("CREATE TABLE IF NOT EXISTS task_progress(user_id TEXT NOT NULL, day INTEGER NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, day, key))")
             self.db.execute("CREATE TABLE IF NOT EXISTS season_scores(user_id TEXT NOT NULL, season INTEGER NOT NULL, score INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, games INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, season))")
             self.db.execute("CREATE TABLE IF NOT EXISTS season_prizes(season INTEGER NOT NULL, place INTEGER NOT NULL, user_id TEXT NOT NULL, coins INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', PRIMARY KEY(season, place))")
@@ -85,7 +91,7 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS starts(user_id TEXT PRIMARY KEY, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1)")
             # eski bazalarga yangi ustunlarni qo'shamiz (ma'lumotlar saqlanadi)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(players)")}
-            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("vip_until", "INTEGER NOT NULL DEFAULT 0"), ("spin_day", "INTEGER NOT NULL DEFAULT 0"), ("spin_n", "INTEGER NOT NULL DEFAULT 0"), ("remind", "INTEGER NOT NULL DEFAULT 1"), ("remind_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_n", "INTEGER NOT NULL DEFAULT 0"), ("wd_free", "INTEGER NOT NULL DEFAULT 0"), ("lang", "TEXT NOT NULL DEFAULT ''"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
+            for col, typ in (("locked", "INTEGER NOT NULL DEFAULT 0"), ("created_at", "INTEGER NOT NULL DEFAULT 0"), ("vip_until", "INTEGER NOT NULL DEFAULT 0"), ("spin_day", "INTEGER NOT NULL DEFAULT 0"), ("spin_n", "INTEGER NOT NULL DEFAULT 0"), ("remind", "INTEGER NOT NULL DEFAULT 1"), ("remind_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_day", "INTEGER NOT NULL DEFAULT 0"), ("ad_n", "INTEGER NOT NULL DEFAULT 0"), ("wd_free", "INTEGER NOT NULL DEFAULT 0"), ("lang", "TEXT NOT NULL DEFAULT ''"), ("daily_day", "INTEGER NOT NULL DEFAULT 0"), ("daily_streak", "INTEGER NOT NULL DEFAULT 0"), ("owned", "TEXT NOT NULL DEFAULT ''"), ("equip", "TEXT NOT NULL DEFAULT ''")):
                 if col not in cols:
                     self.db.execute(f"ALTER TABLE players ADD COLUMN {col} {typ}")
             for col in ("bot_games", "bot_wins"):
@@ -193,9 +199,9 @@ class Store:
     def touch(self, pid: str, name: str, photo: str | None = None):
         with self.lock:
             self.db.execute(
-                "INSERT INTO players(id, name, photo) VALUES(?,?,?) "
+                "INSERT INTO players(id, name, photo, created_at) VALUES(?,?,?,?) "
                 "ON CONFLICT(id) DO UPDATE SET name=excluded.name, photo=COALESCE(excluded.photo, photo)",
-                (pid, name, photo),
+                (pid, name, photo, int(time.time())),
             )
             self.db.commit()
 
@@ -363,7 +369,7 @@ class Store:
 
     def withdraw_config(self) -> dict:
         return {"rate": WITHDRAW_RATE, "min_coins": WITHDRAW_MIN_COINS, "min_refs": WITHDRAW_MIN_REFS,
-                "min_som": self.withdraw_som(WITHDRAW_MIN_COINS)}
+                "min_som": self.withdraw_som(WITHDRAW_MIN_COINS), "daily_max": WITHDRAW_DAILY_COINS}
 
     def set_wd_free(self, pid: str, on: bool) -> None:
         """Admin: shu odam do'st taklif qilmasdan ham pul yecha oladi."""
@@ -382,9 +388,20 @@ class Store:
         if not exempt and not self.profile(pid).get("wd_free") and self.referrals(pid) < WITHDRAW_MIN_REFS:
             raise ValueError(f"yechish uchun {WITHDRAW_MIN_REFS} ta do'st taklif qilishingiz kerak")
         with self.lock:
-            row = self.db.execute("SELECT coins, locked FROM players WHERE id=?", (pid,)).fetchone()
+            row = self.db.execute("SELECT coins, locked, created_at, wd_free FROM players WHERE id=?", (pid,)).fetchone()
             if not row or row["coins"] - min(row["locked"], row["coins"]) < coins:
                 raise ValueError("yechish mumkin bo'lgan tanga yetmaydi (sotib olingan tangalar yechilmaydi)")
+            tnow = int(now if now is not None else time.time())
+            if not exempt and not row["wd_free"] and row["created_at"] and tnow - row["created_at"] < WITHDRAW_MIN_AGE_HOURS * 3600:
+                left_h = -(-(WITHDRAW_MIN_AGE_HOURS * 3600 - (tnow - row["created_at"])) // 3600)
+                raise ValueError(f"akkaunt yangi: {left_h} soatdan keyin yecha olasiz")
+            a, b = self.day_bounds(self.day_str(tnow))
+            mine = self.db.execute("SELECT COALESCE(SUM(coins),0) FROM withdrawals WHERE user_id=? AND status IN ('pending','paid') AND created_at>=? AND created_at<?", (pid, a, b)).fetchone()[0]
+            if not exempt and mine + coins > WITHDRAW_DAILY_COINS:
+                raise ValueError(f"kunlik limit: {WITHDRAW_DAILY_COINS:,} tanga")
+            total = self.db.execute("SELECT COALESCE(SUM(som),0) FROM withdrawals WHERE status IN ('pending','paid') AND created_at>=? AND created_at<?", (a, b)).fetchone()[0]
+            if not exempt and total + self.withdraw_som(coins) > WITHDRAW_GLOBAL_DAILY_SOM:
+                raise ValueError("bugungi umumiy to'lov limiti tugadi, ertaga urinib ko'ring")
             if self.db.execute("SELECT 1 FROM withdrawals WHERE user_id=? AND status='pending'", (pid,)).fetchone():
                 raise ValueError("avvalgi so'rovingiz hali ko'rib chiqilmoqda")
             som = self.withdraw_som(coins)
@@ -771,6 +788,24 @@ class Store:
         p["xp_need"] = LEVEL_XP
         return p
 
+    def _pair_multipliers(self, humans: list[str], now: int | None = None) -> dict:
+        """Bir kunda bir xil raqib bilan o'ynalgan o'yinlarni sanaydi. Har o'yinchi uchun mukofot ko'paytirgichi: 1 / 0.5 / 0."""
+        day = self._day(now)
+        worst = {p: 0 for p in humans}
+        for i, a in enumerate(humans):
+            for b in humans[i + 1:]:
+                x, y = sorted((a, b))
+                self.db.execute("INSERT INTO pair_games(a, b, day, n) VALUES(?,?,?,1) ON CONFLICT(a, b, day) DO UPDATE SET n=n+1", (x, y, day))
+                n = self.db.execute("SELECT n FROM pair_games WHERE a=? AND b=? AND day=?", (x, y, day)).fetchone()[0]
+                worst[a] = max(worst[a], n); worst[b] = max(worst[b], n)
+        return {p: (1.0 if n <= PAIR_FULL else 0.5 if n <= PAIR_HALF else 0.0) for p, n in worst.items()}
+
+    def pair_max(self, pid: str, now: int | None = None) -> int:
+        """Bugun shu odamning bir xil raqib bilan eng ko'p o'ynagan o'yinlari soni (admin uchun)."""
+        with self.lock:
+            r = self.db.execute("SELECT MAX(n) FROM pair_games WHERE (a=? OR b=?) AND day=?", (pid, pid, self._day(now))).fetchone()
+        return r[0] or 0
+
     def balance(self, pid: str) -> int:
         with self.lock:
             row = self.db.execute("SELECT coins FROM players WHERE id=?", (pid,)).fetchone()
@@ -790,8 +825,10 @@ class Store:
         vs_bots: xonada botlar bor edi: kam mukofot, g'alaba reytingga yozilmaydi."""
         rewards = {}
         with self.lock:
+            mult = {} if vs_bots else self._pair_multipliers(list(players) + list(left))
             for pid in players:
-                won = pid == winner
+                m = mult.get(pid, 1.0)
+                won = pid == winner and m > 0         # mukofotsiz o'yinda g'alaba hisobga olinmaydi
                 if vs_bots:
                     coins, xp = (BOT_WIN_COINS, BOT_WIN_XP) if won else (BOT_PLAY_COINS, BOT_PLAY_XP)
                     self.db.execute(
@@ -799,26 +836,28 @@ class Store:
                         (1 if won else 0, coins, xp, pid),
                     )
                 elif won:
-                    coins, xp = WIN_COINS, WIN_XP
+                    coins, xp = int(WIN_COINS * m), int(WIN_XP * m)
                     self.db.execute(
                         "UPDATE players SET games=games+1, wins=wins+1, streak=streak+1, "
                         "best_streak=MAX(best_streak, streak+1), coins=coins+?, xp=xp+? WHERE id=?",
                         (coins, xp, pid),
                     )
                 else:
-                    coins, xp = PLAY_COINS, PLAY_XP
+                    coins, xp = int(PLAY_COINS * m), int(PLAY_XP * m)
                     self.db.execute(
                         "UPDATE players SET games=games+1, streak=0, coins=coins+?, xp=xp+? WHERE id=?",
                         (coins, xp, pid),
                     )
                 rewards[pid] = {"coins": coins, "xp": xp}
+                if m < 1:
+                    rewards[pid]["reduced"] = True        # bir xil raqib bilan ko'p o'ynagani uchun mukofot kamaytirildi
                 self._bump(pid, "play3")
                 if not vs_bots:
-                    self._season_add(pid, xp + (SEASON_WIN_POINTS if won else SEASON_PLAY_POINTS), won)
+                    self._season_add(pid, int((xp + (SEASON_WIN_POINTS if won else SEASON_PLAY_POINTS)) * m), won)
                     self._bump(pid, "pvp1")
                 if won:
                     self._bump(pid, "win1")
-                    if not vs_bots:
+                    if not vs_bots and m == 1.0:
                         self._weekly_win(pid)
             for pid in left:
                 if not vs_bots:

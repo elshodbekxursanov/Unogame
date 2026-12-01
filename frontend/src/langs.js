@@ -236,6 +236,8 @@ const TABLE = [
   ["Tikish yutug'i: +{n} 🪙", "Выигрыш по ставке: +{n} 🪙", "Stake winnings: +{n} 🪙"],
   ["Tikish: -{n} 🪙", "Ставка: -{n} 🪙", "Stake: -{n} 🪙"],
   ["noto'g'ri tikish miqdori", "неверный размер ставки", "invalid stake amount"],
+  ["kunlik limit: {n} tanga", "дневной лимит: {n} монет", "daily limit: {n} coins"],
+  ["akkaunt yangi: {n} soatdan keyin yecha olasiz", "аккаунт новый: вывод через {n} ч", "new account: you can withdraw in {n} h"],
   ["tikish uchun tanga yetmaydi (kerak: {n})", "недостаточно монет для ставки (нужно: {n})", "not enough coins for the stake (need: {n})"],
   ["Mukofot", "Награды", "Rewards"],
   ["Mukofotlar", "Награды", "Rewards"],
@@ -279,6 +281,9 @@ const TABLE = [
   ["Sizning ballingiz:", "Ваши баллы:", "Your score:"],
   ["Bu sezonda hali ball yo'q.", "В этом сезоне пока нет баллов.", "No points this season yet."],
   ["ball", "баллов", "pts"],
+  ["Kunlik limit: {n} tanga", "Дневной лимит: {n} монет", "Daily limit: {n} coins"],
+  ["Bir xil raqib bilan ko'p o'ynadingiz: mukofot kamaytirildi.", "Вы много играли с одним соперником: награда уменьшена.", "You played the same opponent a lot: the reward was reduced."],
+  ["bugungi umumiy to'lov limiti tugadi, ertaga urinib ko'ring", "сегодняшний общий лимит выплат исчерпан, попробуйте завтра", "today's overall payout limit is reached, try again tomorrow"],
   // o'zgaruvchili server xabarlari
   ["eng kam miqdor: {n} tanga", "минимальная сумма: {n} монет", "minimum amount: {n} coins"],
   ["tanga yetmaydi (kerak: {n})", "недостаточно монет (нужно: {n})", "not enough coins (need: {n})"],

@@ -280,6 +280,7 @@ export default function Game({ state, send, emojis = [] }) {
             <div className="crown">👑</div>
             <div className={`ribbon ${iWon ? "" : "lost"}`}>{iWon ? t("SIZ YUTDINGIZ!") : t("{name} YUTDI!", { name: nameOf(g.winner).toUpperCase() })}</div>
             {state.reward && <div className="coinchip">🪙 +{state.reward.coins} &nbsp; ✨ +{state.reward.xp} XP</div>}
+            {state.reward?.reduced && <div className="hint">⚠️ {t("Bir xil raqib bilan ko'p o'ynadingiz: mukofot kamaytirildi.")}</div>}
             {state.reward?.stake > 0 && (
               <div className={`coinchip ${state.reward.stake_win ? "" : "lostchip"}`}>
                 🎯 {state.reward.stake_win ? t("Tikish yutug'i: +{n} 🪙", { n: state.reward.stake_win }) : t("Tikish: -{n} 🪙", { n: state.reward.stake })}

@@ -27,7 +27,7 @@ export default function Withdraw({ data, send, go, profile }) {
         <div className="panel wdbox">
           <div className="wdbal">🪙 {(p?.coins ?? 0).toLocaleString()}</div>
           <small>{t("Yechish mumkin:")} <b>{free.toLocaleString()}</b>{(p?.locked ?? 0) > 0 && ` · ${t("sotib olingan")} ${Math.min(p.locked, p.coins).toLocaleString()} 🔒 (${t("faqat do'konda")})`}</small>
-          {cfg && <small>{t("1000 tanga = {a} so'm · eng kami {b} tanga ({c} so'm)", { a: cfg.rate, b: cfg.min_coins.toLocaleString(), c: cfg.min_som.toLocaleString() })}</small>}
+          {cfg && <small>{t("1000 tanga = {a} so'm · eng kami {b} tanga ({c} so'm)", { a: cfg.rate, b: cfg.min_coins.toLocaleString(), c: cfg.min_som.toLocaleString() })}<br />{t("Kunlik limit: {n} tanga", { n: cfg.daily_max.toLocaleString() })}</small>}
         </div>
         {cfg && data?.exempt && <div className="panel wdbox"><b>✅ {t("Siz uchun do'st taklif qilish shart emas.")}</b></div>}
         {cfg && !data?.exempt && (
