@@ -39,7 +39,7 @@ SEASON_PRIZES = (10000, 7500, 5000)                      # 1, 2, 3-o'rin sovrini
 # omad g'ildiragi: (tanga, og'irlik)
 WHEEL = [(10, 30), (20, 28), (30, 20), (50, 12), (100, 7), (250, 2), (500, 1)]
 # Pul yechish (haqiqiy to'lovni admin qo'lda bajaradi). Qiymatlar .env orqali o'zgaradi
-WITHDRAW_RATE = int(os.getenv("WITHDRAW_RATE", "2000"))              # 1000 tanga = shuncha so'm
+WITHDRAW_RATE = int(os.getenv("WITHDRAW_RATE", "1000"))              # 1000 tanga = shuncha so'm
 WITHDRAW_MIN_COINS = int(os.getenv("WITHDRAW_MIN_COINS", "20000"))  # eng kam yechiladigan miqdor
 WITHDRAW_MIN_REFS = int(os.getenv("WITHDRAW_MIN_REFS", "5"))         # shuncha do'st taklif qilgan bo'lishi kerak
 

@@ -79,7 +79,7 @@ bash deploy/set-admin.sh 123456789                        admin o'rnatish (bir n
 bash deploy/set-channel.sh @kanalim                       majburiy obuna kanali (bir nechta: @k1,@k2)
 
 # .env dagi ixtiyoriy sozlamalar (o'zgargach: sudo docker compose up -d --force-recreate)
-#   WITHDRAW_RATE=2000            1000 tanga = necha so'm
+#   WITHDRAW_RATE=1000            1000 tanga = necha so'm (1000 = 1 tanga 1 so'm)
 #   WITHDRAW_MIN_COINS=20000      eng kam yechish miqdori
 #   WITHDRAW_MIN_REFS=5           yechish uchun nechta do'st
 #   PAYMENT_TOKEN=...             Click/Payme provider tokeni (ixtiyoriy)
