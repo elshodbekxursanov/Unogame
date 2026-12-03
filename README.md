@@ -27,7 +27,6 @@ Mukofot: g'alaba +100 tanga / +120 XP, qatnashgan +20 / +40; o'yindan chiqib ket
 
 ## 💪 Surilish dueli (push-up)
 Bosh sahifadagi «Surilish dueli» tugmasi yoki botda `/pushup`. Telefon kamerasi (MediaPipe Pose, brauzerda ishlaydi, video serverga yuborilmaydi) tirsak burchagidan surilishlarni sanaydi; 30 soniyada serverdagi «Boss»dan ko'proq qilgan yutadi. ELO va liga (Rookie → Vanguard → Elite → Master → Legend), g'alaba +40 tanga/+60 XP, yutqazish +10/+20; kuniga 10 ta duel mukofot beradi. Server natijani faqat 30 soniya o'tgach qabul qiladi, surilishlar soni 70 bilan cheklangan.
-**Alohida bot:** @BotFather'da yangi bot yarating va serverda `bash deploy/set-pushbot.sh TOKEN` ni bajaring (yoki `.env`ga `PUSH_BOT_TOKEN`). Bot faqat surilish dueli bilan ochiladi (`/start`, `/me`, `/top`, `/help`); hisob, tanga va ELO asosiy ilova bilan umumiy. Asosiy `BOT_TOKEN` ham o'rnatilgan bo'lishi shart (obuna tekshiruvi va baza uchun).
 Model `frontend/public/models/`, wasm esa `npm run build` paytida `node_modules`dan nusxalanadi (CDN kerak emas). Mantiq: `backend/uno/pushup.py`, `frontend/src/Pushup.jsx`, `frontend/src/repCounter.js`.
 
 ## Sinash
