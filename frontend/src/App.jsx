@@ -28,6 +28,8 @@ const devUser = params.get("dev")
   ? { id: params.get("id") || String(Math.floor(Math.random() * 1e6)), name: params.get("name") || "Dev" }
   : null;
 const MAX_TRIES = 12;
+const ONLY_PUSH = !!params.get("only");   // surilish botidan ochilgan: faqat surilish dueli
+
 
 export default function App() {
   if (params.get("gallery")) return <Gallery />;
@@ -40,7 +42,7 @@ export default function App() {
   const [state, setState] = useState(null);       // xona holati (xonada bo'lsa)
   const entry = useRef(null);                     // obuna to'sib qo'ygan amal: obuna bo'lgach o'zi bajariladi
   const inRoom = useRef(false);                   // qayta ulanishda: xona yo'qolganini bilish uchun
-  const [screen, setScreen] = useState("home");
+  const [screen, setScreen] = useState(ONLY_PUSH ? "pushup" : "home");
   const [profile, setProfile] = useState(null);
   const [rooms, setRooms] = useState(null);
   const [rank, setRank] = useState(null);
@@ -74,6 +76,7 @@ export default function App() {
     return false;
   };
   const go = (s) => {
+    if (ONLY_PUSH) s = "pushup";
     setScreen(s);
     if (s === "profile" || s === "home") send({ type: "profile" });
   };
@@ -98,6 +101,7 @@ export default function App() {
           first.current = false;
           const code = params.get("room") || tg?.initDataUnsafe?.start_param;
           if (code) { entry.current = { type: "join", code: code.toUpperCase() }; sock.send(JSON.stringify(entry.current)); }
+          else if (ONLY_PUSH) setScreen("pushup");
           else if (params.get("solo")) setScreen("bots");
           else if (params.get("pushup")) setScreen("pushup");
           else if (params.get("quick")) { entry.current = { type: "quick" }; sock.send(JSON.stringify(entry.current)); }
@@ -194,7 +198,7 @@ export default function App() {
   if (state?.started) view = <Game state={state} send={send} emojis={profile?.emojis} />;
   else if (state) view = <Waiting state={state} send={send} />;
   else if (screen === "rooms") view = <Rooms rooms={rooms} stats={stats} send={send} go={go} />;
-  else if (screen === "pushup") view = <Pushup pu={{ info: pu.info, start: pu.start, result: pu.result }} send={send} go={go} profile={profile} />;
+  else if (screen === "pushup") view = <Pushup solo={ONLY_PUSH} pu={{ info: pu.info, start: pu.start, result: pu.result }} send={send} go={go} profile={profile} />;
   else if (screen === "bots") view = <Bots go={go} send={send} profile={profile} />;
   else if (screen === "create") view = <CreateRoom go={go} send={send} defaultName={profile.name} profile={profile} />;
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;

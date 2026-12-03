@@ -25,6 +25,7 @@ BRAND_NAME = "Karta Jangi"
 ADSGRAM_BLOCK_ID = os.getenv("ADSGRAM_BLOCK_ID", "")     # Adsgram.ai: reklama bloki (bo'sh bo'lsa, reklama tugmasi chiqmaydi)
 ADSGRAM_SECRET = os.getenv("ADSGRAM_SECRET", "")         # Adsgram mukofot havolasidagi maxfiy so'z
 PAY_BOT_TOKEN = os.getenv("PAY_BOT_TOKEN", "")   # ikkinchi bot (to'lovlar uchun, faqat adminlar). Bo'sh bo'lsa, hammasi asosiy botda
+PUSH_BOT_TOKEN = os.getenv("PUSH_BOT_TOKEN", "")  # surilish dueli uchun alohida bot (bo'sh bo'lsa, ishga tushmaydi)
 PAYMENT_TOKEN = os.getenv("PAYMENT_TOKEN", "")   # BotFather > Payments (Click/Payme): so'mda to'lov uchun. Bo'sh bo'lsa, faqat Stars
 DEV = os.getenv("DEV") == "1"  # Telegramsiz brauzerda sinash uchun
 TURN_SECONDS = float(os.getenv("TURN_SECONDS", "40"))              # bitta yurish uchun vaqt
@@ -97,6 +98,11 @@ async def lifespan(app: FastAPI):
             bot_module.PAYBOT = paybot.Api
             tasks.append(asyncio.create_task(paybot.run_paybot(Bot(PAY_BOT_TOKEN), tgbot, store, ADMIN_IDS)))
             log.info("to'lov boti ishga tushdi")
+    if PUSH_BOT_TOKEN and os.getenv("WEBAPP_URL"):
+        from aiogram import Bot
+        import pushbot
+        tasks.append(asyncio.create_task(pushbot.run_pushbot(Bot(PUSH_BOT_TOKEN), store)))
+        log.info("surilish boti ishga tushdi")
     yield
     for t in tasks:
         t.cancel()
@@ -301,7 +307,10 @@ async def attach(room, pid, ws):
 async def authenticate(msg: dict) -> dict | None:
     if DEV and msg.get("dev"):
         return {"id": str(msg["dev"]["id"]), "name": str(msg["dev"]["name"])[:24], "photo": None}
-    return validate_init_data(msg.get("initData", ""), BOT_TOKEN)
+    for token in (BOT_TOKEN, PUSH_BOT_TOKEN):   # mini-ilova asosiy botdan ham, surilish botidan ham ochilishi mumkin
+        if token and (user := validate_init_data(msg.get("initData", ""), token)):
+            return user
+    return None
 
 
 @app.get("/adsgram/reward")

@@ -36,11 +36,11 @@ function LeagueCard({ me }) {
   );
 }
 
-function Lobby({ data, go, profile, onStart, busy }) {
+function Lobby({ data, go, profile, onStart, busy, solo }) {
   const me = data?.me;
   return (
     <div className="screen">
-      <TopBar title={`💪 ${t("Surilish dueli")}`} onBack={() => go("home")} />
+      <TopBar title={`💪 ${t("Surilish dueli")}`} onBack={solo ? null : () => go("home")} />
       <LeagueCard me={me} />
       <ul className="botnotes">
         <li>{t("Telefonni yerga qo'ying: yelka, tirsak va qo'llaringiz kadrda ko'rinsin.")}</li>
@@ -148,7 +148,7 @@ function Battle({ boss, duration, profile, onDone, onFail }) {
   );
 }
 
-function Result({ r, profile, boss, go, again }) {
+function Result({ r, profile, boss, go, again, solo }) {
   const lg = r.league, up = lg.idx > r.old_league.idx, down = lg.idx < r.old_league.idx;
   const title = r.result === "win" ? "VICTORY" : r.result === "draw" ? "DRAW" : "DEFEAT";
   return (
@@ -166,12 +166,12 @@ function Result({ r, profile, boss, go, again }) {
         <div><Avatar p={{ id: "boss", name: boss.name }} size={64} /><small>{boss.name}</small><b className="b">{r.boss_reps}</b></div>
       </div>
       <button className="btn y wide" onClick={again}>↻ {t("Yana bir duel")}</button>
-      <button className="btn b wide" onClick={() => go("home")}>{t("Bosh sahifa")}</button>
+      {!solo && <button className="btn b wide" onClick={() => go("home")}>{t("Bosh sahifa")}</button>}
     </div>
   );
 }
 
-export default function Pushup({ pu, send, go, profile }) {
+export default function Pushup({ pu, send, go, profile, solo }) {
   const [stage, setStage] = useState("lobby");   // lobby | wait | battle | submit | result
   const [err, setErr] = useState("");
   const [boss, setBoss] = useState(null);
@@ -196,11 +196,11 @@ export default function Pushup({ pu, send, go, profile }) {
     return <Battle boss={boss} duration={pu.start.duration} profile={profile} onFail={fail}
                    onDone={(reps) => { setStage("submit"); send({ type: "pushup_done", reps }); }} />;
   }
-  if (stage === "result" && res) return <Result r={res} profile={profile} boss={boss} go={go} again={lobby} />;
+  if (stage === "result" && res) return <Result r={res} profile={profile} boss={boss} go={go} again={lobby} solo={solo} />;
   if (stage === "submit") return <div className="screen centered"><div className="pu-spin" /><p className="hint">{t("Natija hisoblanmoqda…")}</p></div>;
   return (
     <>
-      <Lobby data={pu?.info} go={go} profile={profile} onStart={start} busy={stage === "wait"} />
+      <Lobby data={pu?.info} go={go} profile={profile} onStart={start} busy={stage === "wait"} solo={solo} />
       {err && <div className="toast">{err}</div>}
     </>
   );
