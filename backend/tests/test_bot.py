@@ -12,6 +12,7 @@ def urls(kb):
 def test_main_keyboard_has_play_quick_and_bots():
     assert urls(bot.webapp_kb()) == [
         "https://uno.example.com", "https://uno.example.com/?quick=1", "https://uno.example.com/?solo=1",
+        "https://uno.example.com/?pushup=1",
     ]
 
 
@@ -20,7 +21,7 @@ def test_room_invite_keyboard_opens_that_room():
 
 
 def test_texts_cover_commands_and_rules():
-    for cmd in ("/start", "/play", "/bots", "/rules"):
+    for cmd in ("/start", "/play", "/bots", "/pushup", "/rules"):
         assert cmd in bot.HELP
     assert "+4" in bot.RULES and bot.CALL in bot.RULES and bot.BRAND in bot.RULES
 

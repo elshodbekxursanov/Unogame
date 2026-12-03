@@ -559,3 +559,31 @@ def test_withdraw_limits():
         sm.WITHDRAW_GLOBAL_DAILY_SOM = old_g
     finally:
         sm.WITHDRAW_MIN_AGE_HOURS = old
+
+
+def test_pushup_duel_rewards_and_elo():
+    import random
+    from uno import pushup
+    s = make()
+    boss = {"name": "B", "elo": 1300, "reps": 10, "times": []}
+    r = s.pushup_finish("a", 15, boss)
+    assert r["result"] == "win" and r["delta"] == 12 and r["coins"] == pushup.WIN_COINS and r["elo"] == 1312
+    assert s.profile("a")["coins"] == pushup.WIN_COINS
+    r = s.pushup_finish("a", 3, boss)
+    assert r["result"] == "lose" and r["delta"] < 0 and r["coins"] == pushup.LOSE_COINS
+    info = s.pushup_info("a")
+    assert (info["games"], info["wins"], info["best"], info["total"]) == (2, 1, 15, 18)
+    assert s.pushup_finish("a", 999, boss)["reps"] == pushup.MAX_REPS   # soxta natija kesiladi
+    assert s.pushup_top()[0]["id"] == "a"
+    b = pushup.make_boss(1300, random.Random(1))
+    assert b["reps"] == len(b["times"]) and all(0 < t <= pushup.DURATION for t in b["times"])
+
+
+def test_pushup_daily_reward_cap():
+    from uno import pushup
+    s = make()
+    boss = {"name": "B", "elo": 1300, "reps": 5, "times": []}
+    for _ in range(pushup.DAILY_REWARDED):
+        assert s.pushup_finish("a", 20, boss)["rewarded"]
+    r = s.pushup_finish("a", 20, boss)
+    assert not r["rewarded"] and r["coins"] == 0 and r["delta"] != 0

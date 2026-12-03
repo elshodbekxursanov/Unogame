@@ -14,6 +14,7 @@ import Rank from "./Rank.jsx";
 import Shop from "./Shop.jsx";
 import Withdraw from "./Withdraw.jsx";
 import Rewards from "./Rewards.jsx";
+import Pushup from "./Pushup.jsx";
 import { applyTheme } from "./cosmetics.js";
 import { getLang, setLang, t, tmsg } from "./i18n.js";
 import Settings from "./Settings.jsx";
@@ -51,6 +52,7 @@ export default function App() {
   const [spin, setSpin] = useState(null);
   const [weekly, setWeekly] = useState(null);
   const [season, setSeason] = useState(null);
+  const [pu, setPu] = useState({});               // surilish dueli: {info, start, result}
   const [lang, setLangState] = useState(getLang());
   const onLang = (l) => { setLang(l); setLangState(l); ws.current?.send?.(JSON.stringify({ type: "lang", lang: l })); };
   const [stats, setStats] = useState(null);       // onlayn ko'rsatkichlar
@@ -97,6 +99,7 @@ export default function App() {
           const code = params.get("room") || tg?.initDataUnsafe?.start_param;
           if (code) { entry.current = { type: "join", code: code.toUpperCase() }; sock.send(JSON.stringify(entry.current)); }
           else if (params.get("solo")) setScreen("bots");
+          else if (params.get("pushup")) setScreen("pushup");
           else if (params.get("quick")) { entry.current = { type: "quick" }; sock.send(JSON.stringify(entry.current)); }
         }
       };
@@ -124,6 +127,7 @@ export default function App() {
         else if (m.type === "topup") setTp(m);
         else if (m.type === "tasks") { setTasks(m); setProfile(m.profile); if (m.got) haptic("medium"); }
         else if (m.type === "spin") { setSpin({ ...m, k: Date.now() }); setProfile(m.profile); }
+        else if (m.type === "pushup") { setPu((p) => ({ ...p, [m.kind]: m })); if (m.profile) setProfile(m.profile); }
         else if (m.type === "weekly") setWeekly(m);
         else if (m.type === "season") setSeason(m);
         else if (m.type === "withdraw") { setWd(m); setProfile(m.profile); }
@@ -190,6 +194,7 @@ export default function App() {
   if (state?.started) view = <Game state={state} send={send} emojis={profile?.emojis} />;
   else if (state) view = <Waiting state={state} send={send} />;
   else if (screen === "rooms") view = <Rooms rooms={rooms} stats={stats} send={send} go={go} />;
+  else if (screen === "pushup") view = <Pushup pu={{ info: pu.info, start: pu.start, result: pu.result }} send={send} go={go} profile={profile} />;
   else if (screen === "bots") view = <Bots go={go} send={send} profile={profile} />;
   else if (screen === "create") view = <CreateRoom go={go} send={send} defaultName={profile.name} profile={profile} />;
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;

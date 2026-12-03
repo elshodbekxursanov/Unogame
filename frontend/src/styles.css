@@ -539,3 +539,34 @@ html, body { overflow-x:hidden; }
 .nav button { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .nav button { font-size:10px; font-weight:600; letter-spacing:-.03em; text-overflow:clip; }
 .nav button span { font-size:21px; }
+
+/* ===== Surilish dueli ===== */
+.pu-league { display:flex; gap:14px; align-items:center; padding:14px; }
+.pu-emblem { font-size:44px; width:70px; height:70px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:rgba(0,0,0,.28); border:2px solid #ff9f1c; box-shadow:0 0 18px rgba(255,159,28,.45); flex:none; }
+.pu-emblem.big { font-size:72px; width:120px; height:120px; margin:6px auto; }
+.pu-lginfo { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+.pu-lginfo b { font-size:17px; letter-spacing:.04em; } .pu-lginfo b span, .pu-lgname span { color:#ffb02e; font-size:.8em; margin-left:6px; }
+.pu-lp { height:8px; border-radius:6px; background:rgba(0,0,0,.35); overflow:hidden; } .pu-lp.wide { width:80%; margin:6px auto 0; }
+.pu-lp i { display:block; height:100%; background:linear-gradient(90deg,#ff9f1c,#ffd84a); border-radius:6px; transition:width .6s; }
+.pu-top { padding:6px 10px; } .pu-row { display:flex; align-items:center; gap:10px; padding:7px 2px; border-bottom:1px solid var(--line); }
+.pu-row:last-child { border:0; } .pu-row.me { color:#ffe27a; } .pu-row b { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .pu-row em { font-style:normal; font-weight:800; }
+.pu-battle { position:fixed; inset:0; background:#000; z-index:50; overflow:hidden; }
+.pu-video, .pu-canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+.pu-hud { position:absolute; top:0; left:0; right:0; padding:calc(env(safe-area-inset-top) + 10px) 12px 0; }
+.pu-hudtop { display:flex; align-items:center; justify-content:space-between; background:rgba(15,15,25,.82); border-radius:18px; padding:8px 14px; }
+.pu-who { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; font-weight:700; } .pu-time b { font-size:26px; font-style:italic; color:#ffd84a; }
+.pu-scorebar { display:flex; align-items:center; gap:10px; background:rgba(15,15,25,.82); border-radius:18px; padding:6px 14px; margin-top:6px; }
+.pu-scorebar span { font-size:30px; font-weight:900; min-width:44px; text-align:center; } .pu-scorebar .a { color:#5b86ff; } .pu-scorebar .b { color:#ff5b4d; }
+.pu-scorebar div { flex:1; height:12px; border-radius:8px; background:#e8384f; overflow:hidden; } .pu-scorebar i { display:block; height:100%; background:#3f7bff; transition:width .25s; }
+.pu-elo { text-align:right; padding:4px 6px; opacity:.8; }
+.pu-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(0,0,0,.45); text-align:center; padding:20px; }
+.pu-count { font-size:140px; font-weight:900; color:#ffd84a; animation:pupop 1s ease-out; } @keyframes pupop { from { transform:scale(1.8); opacity:0 } to { transform:scale(1); opacity:1 } }
+.pu-spin { width:46px; height:46px; border-radius:50%; border:5px solid rgba(255,255,255,.25); border-top-color:#ffd84a; animation:puspin 1s linear infinite; } @keyframes puspin { to { transform:rotate(360deg) } }
+.pu-warn { position:absolute; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 24px); background:rgba(232,56,79,.9); border-radius:14px; padding:10px 14px; text-align:center; font-weight:700; }
+.pu-result { text-align:center; align-items:center; }
+.pu-brand { font-weight:900; font-style:italic; color:#ffd84a; letter-spacing:.05em; }
+.pu-title { font-size:46px; font-weight:900; font-style:italic; margin:4px 0; } .pu-title.win { color:#2fd69a; } .pu-title.lose { color:#ff5b4d; } .pu-title.draw { color:#ffd84a; }
+.pu-lgname { font-weight:800; letter-spacing:.05em; } .pu-lgname em { font-style:normal; margin-left:8px; font-size:.85em; padding:2px 8px; border-radius:8px; background:rgba(0,0,0,.3); } .pu-lgname em.up { color:#2fd69a; } .pu-lgname em.dn { color:#ff6b7d; }
+.pu-promo { margin-top:6px; font-weight:800; color:#ffd84a; } .pu-reward { margin:12px 0; font-size:18px; font-weight:800; background:rgba(0,0,0,.28); border-radius:14px; padding:8px 18px; }
+.pu-vs { display:flex; justify-content:center; align-items:center; gap:26px; margin:6px 0 16px; } .pu-vs > div { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.pu-vs b { font-size:34px; } .pu-vs b.a { color:#5b86ff; } .pu-vs b.b { color:#ff5b4d; } .pu-vs > span { opacity:.6; font-weight:800; }

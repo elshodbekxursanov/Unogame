@@ -6,3 +6,4 @@ __pycache__/
 dist-offline/
 backend/data/
 marketing/assets/raw/
+frontend/public/mediapipe/

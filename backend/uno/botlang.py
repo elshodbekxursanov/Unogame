@@ -43,6 +43,11 @@ T = {
         "ru": "Играйте против компьютера 👇",
         "en": "Play against the computer 👇",
     },
+    "pushup": {
+        "uz": "💪 Surilish dueli: kamera surilishlaringizni sanaydi, 30 soniyada «Boss»dan ko'proq qiling 👇",
+        "ru": "💪 Дуэль отжиманий: камера считает ваши отжимания, за 30 секунд сделайте больше «Босса» 👇",
+        "en": "💪 Push-up duel: the camera counts your push-ups, beat the Boss in 30 seconds 👇",
+    },
     "fallback": {
         "uz": "O'ynash uchun tugmani bosing 👇 (yordam: /help)",
         "ru": "Нажмите кнопку, чтобы играть 👇 (помощь: /help)",
@@ -51,6 +56,7 @@ T = {
     "btn_play": {"uz": "🎴 O'ynash", "ru": "🎴 Играть", "en": "🎴 Play"},
     "btn_quick": {"uz": "⚡ Tez o'yin", "ru": "⚡ Быстрая игра", "en": "⚡ Quick match"},
     "btn_classic": {"uz": "🎴 Klassik", "ru": "🎴 Классика", "en": "🎴 Classic"},
+    "btn_pushup": {"uz": "💪 Surilish dueli", "ru": "💪 Дуэль отжиманий", "en": "💪 Push-up duel"},
     "sub_text": {
         "uz": "O'ynash uchun avval quyidagi kanallarga obuna bo'ling, so'ng «✅ Tekshirish» tugmasini bosing 👇",
         "ru": "Чтобы играть, сначала подпишитесь на каналы ниже, затем нажмите «✅ Проверить» 👇",

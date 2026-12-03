@@ -44,6 +44,7 @@ HELP = (
     "/start: o'yinni boshlash\n"
     "/play: boshqa odamlar bilan tez o'yin (5 kishi yig'ilganda boshlanadi)\n"
     "/bots: kompyuter raqiblar bilan o'ynash\n"
+    "/pushup: surilish dueli (kamera sanaydi)\n"
     "/rules: o'yin qoidalari\n"
     "/maxfiylik: ma'lumotlaringiz haqida\n\n"
     "Do'stlar bilan o'ynash uchun: «O'ynash» → «Xona yaratish» → kodni yoki havolani yuboring."
@@ -75,6 +76,7 @@ def webapp_kb(room: str | None = None, lang: str = "uz") -> InlineKeyboardMarkup
     return InlineKeyboardMarkup(inline_keyboard=[
         [_btn(tr("btn_play", lang))],
         [_btn(tr("btn_quick", lang), "/?quick=1"), _btn(tr("btn_classic", lang), "/?solo=1")],
+        [_btn(tr("btn_pushup", lang), "/?pushup=1")],
     ])
 
 
@@ -413,6 +415,15 @@ async def bots(msg: Message, subs=None, store=None):
                      reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn(tr("btn_classic", lang), "/?solo=1")]]))
 
 
+@dp.message(Command("pushup"))
+async def pushup(msg: Message, subs=None, store=None):
+    lang = lang_of(msg.from_user, store)
+    if await blocked(msg, subs, "", lang):
+        return
+    await msg.answer(tr("pushup", lang),
+                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[_btn(tr("btn_pushup", lang), "/?pushup=1")]]))
+
+
 @dp.message(Command("rules"))
 async def rules(msg: Message, store=None):
     from uno.botlang import T
@@ -660,11 +671,11 @@ async def fallback(msg: Message, subs=None, store=None):
 
 
 USER_COMMANDS = {
-    "uz": [("start", "O'yinni boshlash"), ("play", "Tez o'yin (odamlar bilan)"), ("bots", "Klassik: kompyuterga qarshi"),
+    "uz": [("start", "O'yinni boshlash"), ("play", "Tez o'yin (odamlar bilan)"), ("bots", "Klassik: kompyuterga qarshi"), ("pushup", "Surilish dueli (kamera sanaydi)"),
            ("rules", "O'yin qoidalari"), ("help", "Yordam"), ("maxfiylik", "Ma'lumotlar haqida"), ("yordam", "Adminga yozish"), ("eslatma", "Eslatmalarni yoqish/o'chirish"), ("id", "Mening Telegram ID'im")],
-    "ru": [("start", "Начать игру"), ("play", "Быстрая игра (с людьми)"), ("bots", "Классика: против компьютера"),
+    "ru": [("start", "Начать игру"), ("play", "Быстрая игра (с людьми)"), ("bots", "Классика: против компьютера"), ("pushup", "Дуэль отжиманий (камера считает)"),
            ("rules", "Правила игры"), ("help", "Помощь"), ("maxfiylik", "О ваших данных"), ("yordam", "Написать администратору"), ("eslatma", "Напоминания вкл/выкл"), ("id", "Мой Telegram ID")],
-    "en": [("start", "Start the game"), ("play", "Quick match (with people)"), ("bots", "Classic: versus the computer"),
+    "en": [("start", "Start the game"), ("play", "Quick match (with people)"), ("bots", "Classic: versus the computer"), ("pushup", "Push-up duel (camera counts)"),
            ("rules", "Game rules"), ("help", "Help"), ("maxfiylik", "About your data"), ("yordam", "Contact the admin"), ("eslatma", "Reminders on/off"), ("id", "My Telegram ID")],
 }
 # faqat adminlarga ko'rinadigan qo'shimcha buyruqlar ("/" bosganda ro'yxatda chiqadi)

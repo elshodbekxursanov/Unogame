@@ -6,7 +6,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
-from . import shop
+from . import pushup, shop
 
 LEVEL_XP = 1000
 WIN_COINS, PLAY_COINS = 100, 20
@@ -68,6 +68,7 @@ class Store:
                     streak INTEGER NOT NULL DEFAULT 0, best_streak INTEGER NOT NULL DEFAULT 0,
                     coins INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0)"""
             )
+            self.db.execute("CREATE TABLE IF NOT EXISTS pushups(user_id TEXT PRIMARY KEY, elo INTEGER NOT NULL DEFAULT 1300, games INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, day INTEGER NOT NULL DEFAULT 0, day_n INTEGER NOT NULL DEFAULT 0)")
             self.db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             # qaysi manbadan (reklama) yoki qaysi do'st taklifi bilan kelgan: birinchi marta kirgandagina yoziladi
             self.db.execute("CREATE TABLE IF NOT EXISTS attribution(user_id TEXT PRIMARY KEY, source TEXT, referrer TEXT, paid INTEGER NOT NULL DEFAULT 0)")
@@ -844,6 +845,49 @@ class Store:
             paid, locked = self._spend_split(row, amount)
             self.db.execute("UPDATE players SET coins=coins-?, paid=?, locked=? WHERE id=?", (amount, paid, locked, pid))
             self.db.commit()
+
+    # --- surilish dueli ---
+    def pushup_info(self, pid: str) -> dict:
+        with self.lock:
+            r = self.db.execute("SELECT * FROM pushups WHERE user_id=?", (pid,)).fetchone()
+        d = dict(r) if r else {"elo": pushup.START_ELO, "games": 0, "wins": 0, "best": 0, "total": 0}
+        return {"elo": d["elo"], "games": d["games"], "wins": d["wins"], "best": d["best"], "total": d["total"], "league": pushup.league(d["elo"])}
+
+    def pushup_finish(self, pid: str, reps: int, boss: dict, now: int | None = None) -> dict:
+        """Duel tugadi: ELO, tanga va XP. Kuniga DAILY_REWARDED tagacha duel mukofot beradi (keyin faqat ELO)."""
+        reps = max(0, min(int(reps), pushup.MAX_REPS))
+        res = pushup.outcome(reps, boss["reps"])
+        score = {"win": 1.0, "draw": 0.5, "lose": 0.0}[res]
+        day = self._day(now)
+        with self.lock:
+            r = self.db.execute("SELECT * FROM pushups WHERE user_id=?", (pid,)).fetchone()
+            elo = r["elo"] if r else pushup.START_ELO
+            day_n = r["day_n"] if r and r["day"] == day else 0
+            delta = pushup.elo_delta(elo, boss["elo"], score)
+            new = max(0, elo + delta)
+            rewarded = day_n < pushup.DAILY_REWARDED
+            coins, xp = (pushup.WIN_COINS, pushup.WIN_XP) if res == "win" else (pushup.LOSE_COINS, pushup.LOSE_XP)
+            if res == "draw":
+                coins, xp = (pushup.WIN_COINS + pushup.LOSE_COINS) // 2, (pushup.WIN_XP + pushup.LOSE_XP) // 2
+            if not rewarded:
+                coins = xp = 0
+            self.db.execute(
+                "INSERT INTO pushups(user_id, elo, games, wins, best, total, day, day_n) VALUES(?,?,?,?,?,?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET elo=?, games=games+1, wins=wins+?, best=MAX(best, ?), total=total+?, day=?, day_n=?",
+                (pid, new, 1, 1 if res == "win" else 0, reps, reps, day, day_n + 1,
+                 new, 1 if res == "win" else 0, reps, reps, day, day_n + 1))
+            if coins or xp:
+                self.db.execute("UPDATE players SET coins=coins+?, xp=xp+? WHERE id=?", (coins, xp, pid))
+            self.db.commit()
+        info = self.pushup_info(pid)
+        return {"result": res, "reps": reps, "boss_reps": boss["reps"], "delta": new - elo, "coins": coins, "xp": xp,
+                "rewarded": rewarded, "elo": new, "league": info["league"], "old_league": pushup.league(elo)}
+
+    def pushup_top(self, n: int = 10) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT p.id, p.name, p.photo, u.elo, u.best, u.wins FROM pushups u JOIN players p ON p.id=u.user_id "
+                                   "WHERE u.games>0 ORDER BY u.elo DESC, u.best DESC LIMIT ?", (n,)).fetchall()
+        return [dict(r, league=pushup.league(r["elo"])["name"]) for r in rows]
 
     def record_game(self, winner: str, players: list[str], left: list[str] = (), vs_bots: bool = False, stake: int = 0) -> dict:
         """O'yin tugadi. players: oxirigacha o'ynaganlar (faqat odamlar), left: chiqib ketganlar.

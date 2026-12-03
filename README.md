@@ -25,6 +25,10 @@ Mukofot: g'alaba +100 tanga / +120 XP, qatnashgan +20 / +40; o'yindan chiqib ket
 - Har yurishga 40 soniya. Vaqtida yurmagan yoki uzilib qolgan o'yinchi o'rniga server avtomatik yuradi, qaytib kirsa o'yin davom etadi.
 - Sozlamalar (ixtiyoriy, `.env`): `TURN_SECONDS` (40), `AWAY_SECONDS` (2), `GRACE_SECONDS` (120).
 
+## 💪 Surilish dueli (push-up)
+Bosh sahifadagi «Surilish dueli» tugmasi yoki botda `/pushup`. Telefon kamerasi (MediaPipe Pose, brauzerda ishlaydi, video serverga yuborilmaydi) tirsak burchagidan surilishlarni sanaydi; 30 soniyada serverdagi «Boss»dan ko'proq qilgan yutadi. ELO va liga (Rookie → Vanguard → Elite → Master → Legend), g'alaba +40 tanga/+60 XP, yutqazish +10/+20; kuniga 10 ta duel mukofot beradi. Server natijani faqat 30 soniya o'tgach qabul qiladi, surilishlar soni 70 bilan cheklangan.
+Model `frontend/public/models/`, wasm esa `npm run build` paytida `node_modules`dan nusxalanadi (CDN kerak emas). Mantiq: `backend/uno/pushup.py`, `frontend/src/Pushup.jsx`, `frontend/src/repCounter.js`.
+
 ## Sinash
 - Testlar: `cd backend && pytest` (jumladan 30 ta o'yinchi bir vaqtda kirib, 6 ta xonada o'ynashi)
 - Telegramsiz: `DEV=1 uvicorn app:app` va `http://localhost:8000/?dev=1&id=1&name=Ali`, boshqa oynada `id=2&name=Vali`.

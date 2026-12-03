@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from uno.auth import validate_init_data
 from uno.engine import GameError
-from uno import shop
+from uno import pushup, shop
 from uno.rooms import RoomManager
 from uno.store import AD_CAP, AD_COINS, SEASON_PRIZES, VIP_DAYS, VIP_STARS, Store, prune_backups
 from uno.subs import Subscriptions, load_channels
@@ -317,6 +317,9 @@ async def adsgram_reward(userid: str = "", secret: str = ""):
     return {"ok": True}
 
 
+pushup_games: dict[str, dict] = {}   # pid -> davom etayotgan surilish dueli
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     await ws.accept()
@@ -524,6 +527,28 @@ async def ws_endpoint(ws: WebSocket):
                         manager.dirty.add(room.code)
                         await flush(room)
                     await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "card_pay": bool(store.get_setting("pay_card")), "profile": store.profile(pid)})
+                    continue
+                elif t == "pushup_info":
+                    await ws.send_json({"type": "pushup", "kind": "info", "me": store.pushup_info(pid), "top": store.pushup_top(10),
+                                        "duration": pushup.DURATION, "daily": pushup.DAILY_REWARDED})
+                    continue
+                elif t == "pushup_start":
+                    missing = await need_sub(pid)
+                    if missing:
+                        await ws.send_json({"type": "sub", "need_sub": missing})
+                        continue
+                    boss = pushup.make_boss(store.pushup_info(pid)["elo"])
+                    pushup_games[pid] = {"boss": boss, "t0": time.monotonic()}
+                    await ws.send_json({"type": "pushup", "kind": "start", "boss": boss, "duration": pushup.DURATION})
+                    continue
+                elif t == "pushup_done":
+                    g = pushup_games.pop(pid, None)
+                    if not g:
+                        raise GameError("duel boshlanmagan")
+                    if time.monotonic() - g["t0"] < pushup.DURATION - 2:   # 30 soniya o'tmay natija yuborib bo'lmaydi
+                        raise GameError("duel hali tugamadi")
+                    res = store.pushup_finish(pid, int(msg.get("reps", 0)), g["boss"])
+                    await ws.send_json({"type": "pushup", "kind": "result", "res": res, "me": store.pushup_info(pid), "profile": store.profile(pid)})
                     continue
                 elif t == "profile":
                     await ws.send_json({"type": "profile", "profile": store.profile(pid)})

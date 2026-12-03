@@ -501,3 +501,28 @@ def test_adsgram_callback(url):
         assert app_module.store.profile("777")["locked"] >= 25
     finally:
         app_module.ADSGRAM_SECRET = old[0]
+
+
+def test_pushup_duel_flow(url):
+    from uno import pushup
+
+    async def run():
+        async with websockets.connect(url) as a:
+            await send(a, **dev("pu1"))
+            while (await recv(a))["type"] != "hello":
+                pass
+            await send(a, type="pushup_done", reps=5)               # boshlanmagan duel
+            assert (await recv(a))["type"] == "error"
+            await send(a, type="pushup_start")
+            m = await recv(a)
+            assert m["kind"] == "start" and m["boss"]["reps"] == len(m["boss"]["times"])
+            await send(a, type="pushup_done", reps=5)               # juda erta
+            assert (await recv(a))["type"] == "error"
+            await send(a, type="pushup_start")
+            await recv(a)
+            app_module.pushup_games["pu1"]["t0"] -= pushup.DURATION  # 30 soniya o'tdi deb olamiz
+            await send(a, type="pushup_done", reps=99)
+            r = await recv(a)
+            assert r["kind"] == "result" and r["res"]["reps"] == pushup.MAX_REPS and r["res"]["result"] == "win"
+            assert r["profile"]["coins"] == pushup.WIN_COINS
+    asyncio.run(run())
