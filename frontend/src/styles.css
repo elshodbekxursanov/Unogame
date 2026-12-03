@@ -570,3 +570,6 @@ html, body { overflow-x:hidden; }
 .pu-promo { margin-top:6px; font-weight:800; color:#ffd84a; } .pu-reward { margin:12px 0; font-size:18px; font-weight:800; background:rgba(0,0,0,.28); border-radius:14px; padding:8px 18px; }
 .pu-vs { display:flex; justify-content:center; align-items:center; gap:26px; margin:6px 0 16px; } .pu-vs > div { display:flex; flex-direction:column; align-items:center; gap:4px; }
 .pu-vs b { font-size:34px; } .pu-vs b.a { color:#5b86ff; } .pu-vs b.b { color:#ff5b4d; } .pu-vs > span { opacity:.6; font-weight:800; }
+.pu-pvp { padding:12px; display:flex; flex-direction:column; gap:10px; }
+.pu-join { display:flex; gap:8px; } .pu-join input { flex:1; border-radius:14px; border:1px solid var(--line); background:rgba(0,0,0,.25); color:#fff; padding:10px 14px; font-size:18px; font-weight:800; letter-spacing:.2em; text-align:center; text-transform:uppercase; }
+.btn small { display:block; font-weight:500; opacity:.85; }

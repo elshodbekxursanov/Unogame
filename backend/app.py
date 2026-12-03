@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from uno.auth import validate_init_data
 from uno.engine import GameError
 from uno import pushup, shop
+from uno.duel import DuelManager
 from uno.rooms import RoomManager
 from uno.store import AD_CAP, AD_COINS, SEASON_PRIZES, VIP_DAYS, VIP_STARS, Store, prune_backups
 from uno.subs import Subscriptions, load_channels
@@ -317,6 +318,53 @@ async def adsgram_reward(userid: str = "", secret: str = ""):
     return {"ok": True}
 
 
+duels = DuelManager(store)           # 1vs1 surilish duellari
+duel_socks: dict[str, WebSocket] = {}    # pid -> oxirgi ulanish
+duel_timers: dict[str, asyncio.Task] = {}
+
+
+async def duel_send(pid: str, msg: dict):
+    ws = duel_socks.get(pid)
+    if ws:
+        with contextlib.suppress(Exception):
+            await ws.send_json({"type": "duel", **msg})
+
+
+async def duel_push(d):
+    for p in d.players:
+        await duel_send(p["id"], {"kind": "state", "duel": d.view()})
+
+
+async def duel_finish(d):
+    res = duels.finish(d)
+    tm = duel_timers.pop(d.code, None)
+    if tm and tm is not asyncio.current_task():
+        tm.cancel()
+    for pid, r in (res or {}).items():
+        await duel_send(pid, {"kind": "result", "res": r, "profile": store.profile(pid), "me": store.pushup_info(pid)})
+
+
+async def duel_timer(d):
+    await asyncio.sleep(max(0.0, duels.deadline(d) - time.monotonic()))
+    await duel_finish(d)
+
+
+async def duel_after_ready(d):
+    await duel_push(d)
+    if d.state == "run" and d.code not in duel_timers:
+        duel_timers[d.code] = asyncio.create_task(duel_timer(d))
+
+
+async def duel_leave(pid: str):
+    d, cancelled = duels.leave(pid)
+    if d and d.state != "run":
+        if cancelled:
+            for p in d.players:
+                await duel_send(p["id"], {"kind": "left"})
+        else:
+            await duel_push(d)
+
+
 pushup_games: dict[str, dict] = {}   # pid -> davom etayotgan surilish dueli
 
 
@@ -346,6 +394,9 @@ async def ws_endpoint(ws: WebSocket):
         room = manager.current(pid)  # sahifa qayta ochilsa yoki aloqa tiklansa, o'yinga qaytadi
         await ws.send_json({"type": "hello", "profile": store.profile(pid), "in_room": bool(room), "stats": stats(),
                             "admin": pid.isdigit() and int(pid) in ADMIN_IDS, "need_sub": await need_sub(pid)})
+        duel_socks[pid] = ws
+        if (cd := duels.current(pid)) and cd.state == "run":     # aloqa tiklandi: davom etayotgan duelga qaytadi
+            await duel_send(pid, {"kind": "state", "duel": cd.view()})
         if room:
             await attach(room, pid, ws)
             await flush(room)
@@ -363,6 +414,8 @@ async def ws_endpoint(ws: WebSocket):
                 if t == "check_sub":
                     await ws.send_json({"type": "sub", "need_sub": await need_sub(pid, fresh=True)})
                     continue
+                if t == "join" and str(msg.get("code", "")).upper() in duels.duels and str(msg.get("code", "")).upper() not in manager.rooms:
+                    t = "duel_join"     # taklif havolasi duel kodini «join» sifatida yuboradi
                 if t in ("create", "join", "quick", "solo"):
                     missing = await need_sub(pid)
                     if missing:  # obuna bo'lmaguncha o'yinga kirib bo'lmaydi
@@ -528,6 +581,40 @@ async def ws_endpoint(ws: WebSocket):
                         await flush(room)
                     await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "card_pay": bool(store.get_setting("pay_card")), "profile": store.profile(pid)})
                     continue
+                elif t.startswith("duel_"):
+                    duel_socks[pid] = ws
+                    if t in ("duel_create", "duel_quick", "duel_join"):
+                        missing = await need_sub(pid)
+                        if missing:
+                            await ws.send_json({"type": "sub", "need_sub": missing})
+                            continue
+                        taken = manager.rooms.__contains__
+                        if t == "duel_create":
+                            d = duels.create(user, int(msg.get("stake", 0)), False, taken)
+                        elif t == "duel_quick":
+                            d = duels.quick(user, int(msg.get("stake", 0)), taken)
+                        else:
+                            d = duels.join(str(msg.get("code", "")), user)
+                        await duel_push(d)
+                    elif t == "duel_leave":
+                        await duel_leave(pid)
+                        await ws.send_json({"type": "duel", "kind": "left"})
+                    elif t == "duel_ready":
+                        await duel_after_ready(duels.set_ready(pid))
+                    elif t == "duel_rep":
+                        d = duels.current(pid)
+                        if d and duels.rep(pid, int(msg.get("n", 0))):
+                            for p in d.players:
+                                if p["id"] != pid:
+                                    await duel_send(p["id"], {"kind": "rep", "n": d.reps[pid]})
+                    elif t == "duel_done":
+                        d = duels.duels.get(duels.by_player.get(pid, ""))
+                        if d and duels.done(pid, int(msg.get("n", 0))):
+                            await duel_finish(d)
+                    elif t == "duel_state":
+                        d = duels.current(pid)
+                        await ws.send_json({"type": "duel", "kind": "state" if d else "left", **({"duel": d.view()} if d else {})})
+                    continue
                 elif t == "pushup_info":
                     await ws.send_json({"type": "pushup", "kind": "info", "me": store.pushup_info(pid), "top": store.pushup_top(10),
                                         "duration": pushup.DURATION, "daily": pushup.DAILY_REWARDED})
@@ -608,6 +695,10 @@ async def ws_endpoint(ws: WebSocket):
                 online[user["id"]] = n
             else:
                 online.pop(user["id"], None)
+        if user and duel_socks.get(user["id"]) is ws:
+            duel_socks.pop(user["id"], None)
+            with contextlib.suppress(Exception):
+                await duel_leave(user["id"])      # kutish xonasidan chiqadi; boshlangan duel davom etadi (yutqazadi)
         if user and room and room.sockets.get(user["id"]) is ws:
             manager.disconnect(room, user["id"])
             await flush()

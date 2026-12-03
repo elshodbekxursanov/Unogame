@@ -526,3 +526,42 @@ def test_pushup_duel_flow(url):
             assert r["kind"] == "result" and r["res"]["reps"] == pushup.MAX_REPS and r["res"]["result"] == "win"
             assert r["profile"]["coins"] == pushup.WIN_COINS
     asyncio.run(run())
+
+
+def test_duel_1v1_with_stake(url):
+    from uno import pushup
+    from uno.duel import COUNTDOWN
+
+    async def kinds(ws, kind, t=5):
+        while True:
+            m = await recv(ws, t)
+            if m["type"] == "duel" and m["kind"] == kind:
+                return m
+
+    async def run():
+        async with websockets.connect(url) as a, websockets.connect(url) as b:
+            for ws, i in ((a, "da1"), (b, "db1")):
+                await send(ws, **dev(i))
+                while (await recv(ws))["type"] != "hello":
+                    pass
+            app_module.store.grant_coins("da1", 1000); app_module.store.grant_coins("db1", 1000)
+            await send(a, type="duel_create", stake=100)
+            code = (await kinds(a, "state"))["duel"]["code"]
+            await send(b, type="join", code=code)                     # taklif havolasi: oddiy «join»
+            assert len((await kinds(b, "state"))["duel"]["players"]) == 2
+            await send(a, type="duel_ready"); await send(b, type="duel_ready")
+            run_state = await kinds(a, "state")
+            while run_state["duel"]["state"] != "run":
+                run_state = await kinds(a, "state")
+            assert app_module.store.balance("da1") == 900
+            d = app_module.duels.duels[code]
+            d.t0 -= 10                                                 # 10 soniya o'tdi deb olamiz
+            await send(a, type="duel_rep", n=3)
+            assert (await kinds(b, "rep"))["n"] == 3
+            await send(a, type="duel_rep", n=500)                      # haddan tashqari: rad etiladi
+            d.t0 -= pushup.DURATION
+            await send(a, type="duel_done", n=12); await send(b, type="duel_done", n=5)
+            ra, rb = (await kinds(a, "result"))["res"], (await kinds(b, "result"))["res"]
+            assert ra["result"] == "win" and rb["result"] == "lose" and ra["payout"] == 200
+            assert app_module.store.balance("da1") == 1100 and app_module.store.balance("db1") == 900
+    asyncio.run(run())

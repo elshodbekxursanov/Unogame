@@ -883,6 +883,37 @@ class Store:
         return {"result": res, "reps": reps, "boss_reps": boss["reps"], "delta": new - elo, "coins": coins, "xp": xp,
                 "rewarded": rewarded, "elo": new, "league": info["league"], "old_league": pushup.league(elo)}
 
+    def duel_settle(self, a: str, b: str, ra: int, rb: int, stake: int, now: int | None = None) -> dict:
+        """1vs1 duel tugadi: ELO ikkalasiga, tikish g'olibga (yutuq 'locked': pulga yechilmaydi), durangda qaytariladi."""
+        ra, rb = max(0, min(int(ra), pushup.MAX_REPS)), max(0, min(int(rb), pushup.MAX_REPS))
+        day = self._day(now)
+        out = {}
+        with self.lock:
+            elo = {}
+            for pid in (a, b):
+                r = self.db.execute("SELECT elo FROM pushups WHERE user_id=?", (pid,)).fetchone()
+                elo[pid] = r["elo"] if r else pushup.START_ELO
+            for pid, mine, theirs, opp in ((a, ra, rb, b), (b, rb, ra, a)):
+                res = pushup.outcome(mine, theirs)
+                score = {"win": 1.0, "draw": 0.5, "lose": 0.0}[res]
+                new = max(0, elo[pid] + pushup.elo_delta(elo[pid], elo[opp], score))
+                w = 1 if res == "win" else 0
+                self.db.execute(
+                    "INSERT INTO pushups(user_id, elo, games, wins, best, total, day, day_n) VALUES(?,?,?,?,?,?,?,0) "
+                    "ON CONFLICT(user_id) DO UPDATE SET elo=?, games=games+1, wins=wins+?, best=MAX(best, ?), total=total+?",
+                    (pid, new, 1, w, mine, mine, day, new, w, mine, mine))
+                payout = 0
+                if stake and res == "win":
+                    payout = stake * 2
+                elif stake and res == "draw":
+                    payout = stake
+                if payout:
+                    self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (payout, payout, pid))
+                out[pid] = {"result": res, "reps": mine, "opp_reps": theirs, "delta": new - elo[pid], "elo": new, "stake": stake,
+                            "payout": payout, "league": pushup.league(new), "old_league": pushup.league(elo[pid])}
+            self.db.commit()
+        return out
+
     def pushup_top(self, n: int = 10) -> list[dict]:
         with self.lock:
             rows = self.db.execute("SELECT p.id, p.name, p.photo, u.elo, u.best, u.wins FROM pushups u JOIN players p ON p.id=u.user_id "

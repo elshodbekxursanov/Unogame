@@ -52,6 +52,7 @@ export default function App() {
   const [spin, setSpin] = useState(null);
   const [weekly, setWeekly] = useState(null);
   const [season, setSeason] = useState(null);
+  const [du, setDu] = useState({});               // 1vs1 duel: {state, rep, result, left}
   const [pu, setPu] = useState({});               // surilish dueli: {info, start, result}
   const [lang, setLangState] = useState(getLang());
   const onLang = (l) => { setLang(l); setLangState(l); ws.current?.send?.(JSON.stringify({ type: "lang", lang: l })); };
@@ -128,6 +129,11 @@ export default function App() {
         else if (m.type === "tasks") { setTasks(m); setProfile(m.profile); if (m.got) haptic("medium"); }
         else if (m.type === "spin") { setSpin({ ...m, k: Date.now() }); setProfile(m.profile); }
         else if (m.type === "pushup") { setPu((p) => ({ ...p, [m.kind]: m })); if (m.profile) setProfile(m.profile); }
+        else if (m.type === "duel") {
+          setDu((p) => ({ ...p, [m.kind]: m.kind === "state" ? { ...m, duel: { ...m.duel, _at: performance.now() } } : m }));
+          if (m.kind === "state") setScreen("pushup");
+          if (m.profile) setProfile(m.profile);
+        }
         else if (m.type === "weekly") setWeekly(m);
         else if (m.type === "season") setSeason(m);
         else if (m.type === "withdraw") { setWd(m); setProfile(m.profile); }
@@ -194,7 +200,7 @@ export default function App() {
   if (state?.started) view = <Game state={state} send={send} emojis={profile?.emojis} />;
   else if (state) view = <Waiting state={state} send={send} />;
   else if (screen === "rooms") view = <Rooms rooms={rooms} stats={stats} send={send} go={go} />;
-  else if (screen === "pushup") view = <Pushup pu={{ info: pu.info, start: pu.start, result: pu.result }} send={send} go={go} profile={profile} />;
+  else if (screen === "pushup") view = <Pushup du={du} pu={{ info: pu.info, start: pu.start, result: pu.result }} send={send} go={go} profile={profile} />;
   else if (screen === "bots") view = <Bots go={go} send={send} profile={profile} />;
   else if (screen === "create") view = <CreateRoom go={go} send={send} defaultName={profile.name} profile={profile} />;
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;
