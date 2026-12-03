@@ -44,9 +44,9 @@ T = {
         "en": "Play against the computer 👇",
     },
     "pushup": {
-        "uz": "💪 Surilish dueli: kamera surilishlaringizni sanaydi, 30 soniyada «Boss»dan ko'proq qiling 👇",
-        "ru": "💪 Дуэль отжиманий: камера считает ваши отжимания, за 30 секунд сделайте больше «Босса» 👇",
-        "en": "💪 Push-up duel: the camera counts your push-ups, beat the Boss in 30 seconds 👇",
+        "uz": "💪 <b>Surilish dueli</b>\nKamera surilishlaringizni sanaydi. 30 soniyada «Boss»dan yoki haqiqiy raqibdan ko'proq qiling.\n⚔️ 1vs1: tez raqib qidiring yoki xona yarating va do'stni taklif qiling (tanga tikish mumkin) 👇",
+        "ru": "💪 <b>Дуэль отжиманий</b>\nКамера считает ваши отжимания. За 30 секунд сделайте больше «Босса» или реального соперника.\n⚔️ 1 на 1: найдите соперника или создайте комнату и пригласите друга (можно ставить монеты) 👇",
+        "en": "💪 <b>Push-up duel</b>\nThe camera counts your push-ups. Beat the Boss or a real player in 30 seconds.\n⚔️ 1vs1: find an opponent or create a room and invite a friend (you can stake coins) 👇",
     },
     "fallback": {
         "uz": "O'ynash uchun tugmani bosing 👇 (yordam: /help)",
