@@ -501,3 +501,34 @@ def test_adsgram_callback(url):
         assert app_module.store.profile("777")["locked"] >= 25
     finally:
         app_module.ADSGRAM_SECRET = old[0]
+
+
+def test_quick_match_with_stake_separate_pools():
+    from uno.rooms import RoomManager
+    from uno.engine import GameError
+    import pytest
+
+    class Wallet:
+        def __init__(self): self.coins = {}; self.charged = []
+        def balance(self, p): return self.coins.get(p, 0)
+        def charge_stake(self, p, a): self.coins[p] -= a; self.charged.append((p, a))
+
+    m = RoomManager(); w = Wallet(); m.wallet = w
+    for i in range(5): w.coins[f"u{i}"] = 1000
+    w.coins["poor"] = 50
+    with pytest.raises(GameError):
+        m.quick({"id": "poor", "name": "P"}, 400)                     # tanga yetmaydi
+    free = m.quick({"id": "u0", "name": "A"}, 0)
+    paid = m.quick({"id": "u1", "name": "B"}, 400)
+    assert free is not paid and paid.stake == 400 and free.stake == 0   # tikish miqdori bo'yicha alohida xonalar
+    for i in (2, 3, 4):
+        r = m.quick({"id": f"u{i}", "name": "X"}, 400)
+    assert r is paid
+    for i in range(5): w.coins.setdefault(f"u{i}", 1000)
+    # 5 kishi bo'lgunga qadar kimdir tikish uchun tanga yetmaydigan bo'lib qolgan holat
+    m2 = RoomManager(); w2 = Wallet(); m2.wallet = w2
+    for i in range(5): w2.coins[f"v{i}"] = 1000
+    for i in range(4): m2.quick({"id": f"v{i}", "name": "X"}, 400)
+    w2.coins["v0"] = 0                                               # v0 tangasi tugadi
+    room = m2.quick({"id": "v4", "name": "X"}, 400)
+    assert room.game is None and "v0" not in room.order and len(room.order) == 4   # boshlanmadi, v0 chiqarildi

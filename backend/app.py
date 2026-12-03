@@ -372,7 +372,7 @@ async def ws_endpoint(ws: WebSocket):
                     elif t == "solo":
                         room = manager.solo(user, int(msg.get("bots", 3)), int(msg.get("stake", 0)))
                     else:
-                        room = manager.quick(user)
+                        room = manager.quick(user, int(msg.get("stake", 0)))
                     await attach(room, pid, ws)
                 elif t == "leave":
                     if room:

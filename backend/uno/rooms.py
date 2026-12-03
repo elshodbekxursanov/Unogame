@@ -67,7 +67,7 @@ class RoomManager:
         self.wallet = None                    # Store: tikish uchun tangani tekshiradi/yechadi (None: tikish tekshirilmaydi)
         self.rooms: dict[str, Room] = {}
         self.by_player: dict[str, str] = {}   # o'yinchi -> xona kodi (qayta ulanish uchun)
-        self.waiting: Room | None = None      # hozir to'lib borayotgan "Tez o'yin" xonasi
+        self.waiting: dict[int, Room] = {}    # hozir to'lib borayotgan "Tez o'yin" xonalari (tikish miqdori bo'yicha alohida)
         self.dirty: set[str] = set()          # holati o'zgargan xonalar (server tarqatadi)
 
     # --- qidirish ---
@@ -160,8 +160,8 @@ class RoomManager:
         for p in list(room.order):
             if self.by_player.get(p) == room.code:
                 self.by_player.pop(p)
-        if self.waiting is room:
-            self.waiting = None
+        if self.waiting.get(room.stake) is room:
+            self.waiting.pop(room.stake, None)
 
     # --- ochiq amallar ---
     def _stake(self, stake) -> int:
@@ -195,16 +195,29 @@ class RoomManager:
         self._enter(room, user)
         return room
 
-    def quick(self, user: dict) -> Room:
-        """Tez o'yin: bo'sh joyi bor xonaga qo'shadi, to'lsa (5 kishi) o'zi boshlaydi."""
-        room = self.waiting
+    def quick(self, user: dict, stake: int = 0) -> Room:
+        """Tez o'yin: tikish miqdori bir xil bo'sh joyi bor xonaga qo'shadi, to'lsa (5 kishi) o'zi boshlaydi."""
+        stake = self._stake(stake)
+        self._afford(user["id"], stake)
+        room = self.waiting.get(stake)
         if room and (room.game or room.code not in self.rooms or len(room.order) >= room.size):
-            room = self.waiting = None
+            room = None
+            self.waiting.pop(stake, None)
         self._free(user["id"], room)
         if room is None:
-            room = self.waiting = self._new(user["id"], name="Tez o'yin", size=QUICK_SIZE, listed=True, quick=True)
+            room = self._new(user["id"], name="Tez o'yin", size=QUICK_SIZE, listed=True, quick=True)
+            room.stake = stake
+            self.waiting[stake] = room
         self._enter(room, user)
         if len(room.order) >= room.size:
+            if stake and self.wallet:   # kutib turganlardan kimningdir tangasi kamaygan bo'lishi mumkin: ularni chiqaramiz
+                for p in [p for p in room.order if p not in room.bots and self.wallet.balance(p) < stake]:
+                    self.by_player.pop(p, None)
+                    self._drop(room, p)
+                if len(room.order) < room.size:
+                    if user["id"] not in room.order:
+                        raise GameError(f"tikish uchun tanga yetmaydi (kerak: {stake})")
+                    return room
             self._begin(room)
         return room
 
@@ -254,8 +267,8 @@ class RoomManager:
         room.recorded = False
         room.rewards = {}
         room.game = Game(list(room.order))
-        if self.waiting is room:
-            self.waiting = None
+        if self.waiting.get(room.stake) is room:
+            self.waiting.pop(room.stake, None)
         self.dirty.add(room.code)
 
     def start(self, room: Room, pid: str):

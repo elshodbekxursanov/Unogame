@@ -13,6 +13,7 @@ import Admin from "./Admin.jsx";
 import Rank from "./Rank.jsx";
 import Shop from "./Shop.jsx";
 import Withdraw from "./Withdraw.jsx";
+import Quick from "./Quick.jsx";
 import Rewards from "./Rewards.jsx";
 import { applyTheme } from "./cosmetics.js";
 import { getLang, setLang, t, tmsg } from "./i18n.js";
@@ -191,6 +192,7 @@ export default function App() {
   if (state?.started) view = <Game state={state} send={send} emojis={profile?.emojis} onBuy={() => { pendingGo.current = "coins"; send({ type: "leave" }); }} />;
   else if (state) view = <Waiting state={state} send={send} />;
   else if (screen === "rooms") view = <Rooms rooms={rooms} stats={stats} send={send} go={go} />;
+  else if (screen === "quick") view = <Quick go={go} send={send} profile={profile} />;
   else if (screen === "bots") view = <Bots go={go} send={send} profile={profile} />;
   else if (screen === "create") view = <CreateRoom go={go} send={send} defaultName={profile.name} profile={profile} />;
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;
