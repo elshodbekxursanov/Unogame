@@ -37,7 +37,7 @@ export default function Bots({ go, send, profile }) {
         </div>
       </div>
 
-      <StakePicker value={stake} onChange={setStake} coins={profile?.coins ?? 0} bots />
+      <StakePicker value={stake} onChange={setStake} coins={profile?.coins ?? 0} bots onBuy={() => go("coins")} />
 
       <ul className="botnotes">
         <li>{t("Botlar o'z navbatida o'ynaydi, ba'zan «{call}» deyishni unutadi: ularni ushlab oling!", { call: t(BRAND.call) })}</li>

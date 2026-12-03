@@ -31,7 +31,7 @@ function tickerText(last, nameOf) {
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s % 60) % 60).padStart(2, "0")}`;
 
-export default function Game({ state, send, emojis = [] }) {
+export default function Game({ state, send, emojis = [], onBuy }) {
   const g = state.game;
   const me = state.me;
   const isHost = state.host === me;
@@ -281,6 +281,12 @@ export default function Game({ state, send, emojis = [] }) {
             <div className={`ribbon ${iWon ? "" : "lost"}`}>{iWon ? t("SIZ YUTDINGIZ!") : t("{name} YUTDI!", { name: nameOf(g.winner).toUpperCase() })}</div>
             {state.reward && <div className="coinchip">🪙 +{state.reward.coins} &nbsp; ✨ +{state.reward.xp} XP</div>}
             {state.reward?.reduced && <div className="hint">⚠️ {t("Bir xil raqib bilan ko'p o'ynadingiz: mukofot kamaytirildi.")}</div>}
+            {!iWon && state.reward?.stake > 0 && onBuy && (
+              <div className="lossoffer">
+                <b>{t("Yutqazdingiz. Tanga tugab qoldimi?")}</b>
+                <button className="btn y wide shiny" onClick={onBuy}>🪙 {t("Tanga olib davom eting")}</button>
+              </div>
+            )}
             {state.reward?.stake > 0 && (
               <div className={`coinchip ${state.reward.stake_win ? "" : "lostchip"}`}>
                 🎯 {state.reward.stake_win ? t("Tikish yutug'i: +{n} 🪙", { n: state.reward.stake_win }) : t("Tikish: -{n} 🪙", { n: state.reward.stake })}

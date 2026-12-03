@@ -105,7 +105,7 @@ export function SupportBtn({ username }) {
 
 export const STAKES = [0, 100, 400, 800, 2000];
 
-export function StakePicker({ value, onChange, coins = 0, bots = false }) {
+export function StakePicker({ value, onChange, coins = 0, bots = false, onBuy }) {
   return (
     <div className="stakebox">
       <div className="lbl">🎯 {tr("Tikish")}</div>
@@ -114,6 +114,9 @@ export function StakePicker({ value, onChange, coins = 0, bots = false }) {
           <button key={s} className={value === s ? "on" : ""} disabled={s > coins} onClick={() => onChange(s)}>{s === 0 ? tr("Bepul") : s}</button>
         ))}
       </div>
+      {onBuy && coins < STAKES[STAKES.length - 1] && (
+        <button className="buylink" onClick={onBuy}>🪙 {tr("Tanga yetmayaptimi? Tanga olish")}</button>
+      )}
       <small className="stakehint">
         {value === 0 ? tr("Tikmasdan o'ynash: yutqazsangiz ham tanga ketmaydi.")
           : bots ? tr("Yutsangiz {n} 🪙 olasiz, yutqazsangiz {m} 🪙 ketadi.", { n: Math.floor(value * 1.5), m: value })

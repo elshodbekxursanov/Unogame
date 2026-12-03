@@ -539,3 +539,6 @@ html, body { overflow-x:hidden; }
 .nav button { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .nav button { font-size:10px; font-weight:600; letter-spacing:-.03em; text-overflow:clip; }
 .nav button span { font-size:21px; }
+
+.buylink { align-self:flex-start; background:none; border:0; padding:2px 0; color:#ffd84a; font-weight:800; font-size:13px; text-decoration:underline; }
+.lossoffer { display:flex; flex-direction:column; gap:8px; width:100%; padding:12px; border-radius:16px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3); text-align:center; }
