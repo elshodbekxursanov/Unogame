@@ -710,4 +710,14 @@ async def ws_endpoint(ws: WebSocket):
 
 dist = Path(__file__).parent.parent / "frontend" / "dist"
 if dist.exists():
-    app.mount("/", StaticFiles(directory=dist, html=True), name="web")
+    class WebFiles(StaticFiles):
+        """index.html har safar qayta tekshiriladi (Telegram eski sahifani keshda ushlab qolmasin); /assets/* nomida hash bor: uzoq keshlanadi."""
+        async def get_response(self, path, scope):
+            resp = await super().get_response(path, scope)
+            if path.startswith("assets/"):
+                resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            elif path in ("", ".", "index.html") or path.endswith((".html", ".task")):
+                resp.headers["Cache-Control"] = "no-cache"
+            return resp
+
+    app.mount("/", WebFiles(directory=dist, html=True), name="web")
