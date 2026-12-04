@@ -1,5 +1,5 @@
 import { t } from "./i18n.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, BOT, GameSwitch, shareLink } from "./ui.jsx";
 import { EXERCISES, EX_KEYS, makeCounter } from "./repCounter.js";
 import { haptic, sfx } from "./sfx.js";
@@ -292,10 +292,38 @@ function Battle({ mode, ex, boss, duel, oppReps, oppName, duration, profile, onD
               const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height);
               if (lm) {
                 s.seen = now;
-                g.lineWidth = 5; g.lineCap = "round"; g.strokeStyle = skelColor(skel, now); g.fillStyle = "#fff";
-                for (const [a, b] of BONES) { if ((lm[a].visibility ?? 1) < 0.3 || (lm[b].visibility ?? 1) < 0.3) continue; g.beginPath(); g.moveTo(lm[a].x * c.width, lm[a].y * c.height); g.lineTo(lm[b].x * c.width, lm[b].y * c.height); g.stroke(); }
-                for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26]) { if ((lm[i].visibility ?? 1) < 0.3) continue; g.beginPath(); g.arc(lm[i].x * c.width, lm[i].y * c.height, 7, 0, 7); g.fill(); }
-                if (s.counter.update(lm, el)) { setReps(s.counter.reps); cb.current.onRep?.(s.counter.reps); sfx.play(); haptic("light"); }
+                const col = skelColor(skel, now);
+                const fl = Math.max(0, 1 - (now - (s.flashAt || 0)) / 380);        // takror sanalganda skelet "chaqnaydi"
+                const W = c.width, H = c.height;
+                g.lineCap = "round"; g.lineJoin = "round";
+                g.shadowColor = col; g.shadowBlur = 14 + fl * 28; g.lineWidth = 5 + fl * 5; g.strokeStyle = fl > 0.45 ? "#fff" : col;
+                for (const [a, b] of BONES) { if ((lm[a].visibility ?? 1) < 0.3 || (lm[b].visibility ?? 1) < 0.3) continue; g.beginPath(); g.moveTo(lm[a].x * W, lm[a].y * H); g.lineTo(lm[b].x * W, lm[b].y * H); g.stroke(); }
+                // bosh (burun atrofida aylana)
+                if ((lm[0].visibility ?? 1) > 0.3) { g.lineWidth = 4; g.beginPath(); g.arc(lm[0].x * W, lm[0].y * H, 20 + fl * 6, 0, 7); g.stroke(); }
+                // qo'l izi (tez harakatda uzun, sekin harakatda qisqa)
+                s.trail = (s.trail || []).filter((p) => now - p.t < 520);
+                for (const i of [15, 16]) if ((lm[i].visibility ?? 1) > 0.3) s.trail.push({ x: lm[i].x * W, y: lm[i].y * H, t: now });
+                g.shadowBlur = 0;
+                for (const p of s.trail) { const k = 1 - (now - p.t) / 520; g.globalAlpha = k * 0.55; g.fillStyle = col; g.beginPath(); g.arc(p.x, p.y, 3 + k * 7, 0, 7); g.fill(); }
+                g.globalAlpha = 1;
+                // bo'g'imlar: pulsatsiya qiladigan nuqtalar
+                const pulse = 1 + 0.18 * Math.sin(now / 170);
+                for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
+                  if ((lm[i].visibility ?? 1) < 0.3) continue;
+                  const x = lm[i].x * W, y = lm[i].y * H;
+                  g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, 7 * pulse + fl * 5, 0, 7); g.fill();
+                  g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 11 * pulse + fl * 8, 0, 7); g.stroke();
+                }
+                // burchak yozuvi (tirsak yoki tizza); kanvas ko'zguli, shuning uchun matnni teskari chizamiz
+                const jt = ex === "squat" ? [23, 25, 27] : ex === "pushup" ? [11, 13, 15] : null;
+                if (jt && jt.every((i) => (lm[i].visibility ?? 1) > 0.4)) {
+                  const [A, B, C] = jt.map((i) => lm[i]);
+                  let ang = Math.abs(Math.atan2(C.y - B.y, C.x - B.x) - Math.atan2(A.y - B.y, A.x - B.x)) * 180 / Math.PI; if (ang > 180) ang = 360 - ang;
+                  g.save(); g.translate(B.x * W + 18, B.y * H - 14); g.scale(-1, 1);
+                  g.font = "800 22px system-ui"; g.fillStyle = "#fff"; g.strokeStyle = "rgba(0,0,0,.6)"; g.lineWidth = 4; g.textAlign = "right";
+                  g.strokeText(`${Math.round(ang)}°`, 0, 0); g.fillText(`${Math.round(ang)}°`, 0, 0); g.restore();
+                }
+                if (s.counter.update(lm, el)) { s.flashAt = now; setReps(s.counter.reps); cb.current.onRep?.(s.counter.reps); sfx.play(); haptic("light"); }
               }
               setHint(now - s.seen > 1500 ? t("Sizni ko'rmayapman: tana kadrda bo'lsin") : "");
             }
@@ -328,7 +356,7 @@ function Battle({ mode, ex, boss, duel, oppReps, oppName, duration, profile, onD
           <div className="who r"><Avatar p={{ id: "opp", name: oppName }} size={34} /><span>{oppName}</span></div>
         </div>
         <div className="score">
-          <b className="a">{reps}</b><div className="vs"><i style={{ width: `${(reps / total) * 100}%` }} /></div><b className="b">{opp}</b>
+          <b className="a" key={"a" + reps}>{reps}</b><div className="vs"><i style={{ width: `${(reps / total) * 100}%` }} /></div><b className="b" key={"b" + opp}>{opp}</b>
         </div>
         <div className="meta">{exName(ex)}{mode === "boss" && ` · ${boss.elo} elo`}{mode === "duel" && duel?.stake > 0 && ` · 🎯 ${duel.stake} 🪙`}</div>
       </div>
@@ -344,9 +372,25 @@ function Battle({ mode, ex, boss, duel, oppReps, oppName, duration, profile, onD
         </div>
       )}
       {phase === "count" && <div className="ov"><div className="count" key={count}>{count}</div><p>{t("Tayyorlaning!")}</p></div>}
+      {phase === "go" && <div className={"tbar" + (left <= 5 ? " hot" : "")}><i style={{ width: `${(left / duration) * 100}%` }} /></div>}
+      {phase === "go" && left <= 5 && left > 0 && <div className="tick" key={left}>{left}</div>}
+      {phase === "go" && reps > 0 && <div className="pop" key={reps}>+1</div>}
+      {phase === "go" && reps > 0 && <div className="edge" key={"e" + reps} />}
+      {phase === "go" && reps > 0 && reps % 5 === 0 && <div className="mile" key={"m" + reps}>{reps >= 30 ? "🔥 LEGEND!" : reps >= 20 ? "⚡ ZO'R!" : reps >= 10 ? "💪 AJOYIB!" : "👏 BARAKALLA!"}</div>}
+      {phase === "go" && left >= duration - 1 && <div className="gogo">GO!</div>}
       {hint && phase === "go" && <div className="warn">{hint}</div>}
     </div>
   );
+}
+
+function Confetti() {
+  const bits = useMemo(() => Array.from({ length: 46 }, (_, i) => ({ l: Math.random() * 100, d: Math.random() * 0.9, s: 6 + Math.random() * 8, c: ["#f7c600", "#ff4d5e", "#3ddc97", "#4aa3ff", "#b36bff"][i % 5], r: Math.random() * 360, t: 1.8 + Math.random() * 1.6 })), []);
+  return <div className="confetti" aria-hidden="true">{bits.map((b, i) => <i key={i} style={{ left: `${b.l}%`, width: b.s, height: b.s * 1.5, background: b.c, animationDelay: `${b.d}s`, animationDuration: `${b.t}s`, transform: `rotate(${b.r}deg)` }} />)}</div>;
+}
+function useCountUp(n, ms = 900) {
+  const [v, setV] = useState(0);
+  useEffect(() => { let raf, t0 = performance.now(); const f = (x) => { const k = Math.min(1, (x - t0) / ms); setV(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf); }, [n, ms]);
+  return v;
 }
 
 function Result({ r, profile, opp, ex, again, go }) {
@@ -354,8 +398,9 @@ function Result({ r, profile, opp, ex, again, go }) {
   const title = r.result === "win" ? "VICTORY" : r.result === "draw" ? "DRAW" : "DEFEAT";
   const oppReps = r.boss_reps ?? r.opp_reps;
   const net = r.stake ? (r.result === "win" ? r.stake : r.result === "draw" ? 0 : -r.stake) : null;
+  const myN = useCountUp(r.reps), opN = useCountUp(oppReps ?? 0);
   return (
-    <div className="fit"><div className="fit-in res">
+    <div className="fit" style={{ "--arena": arenaBg(profile?.equip?.arena) }}>{r.result === "win" && <Confetti />}<div className="fit-in res">
       <div className="brand">FIT DUEL · {exName(ex).toUpperCase()}</div>
       <h1 className={r.result}>{title}</h1>
       <Badge idx={lg.idx} cls="lgbadge big" skin={profile?.equip?.lgskin} />
@@ -368,9 +413,9 @@ function Result({ r, profile, opp, ex, again, go }) {
           : r.rewarded ? <>🪙 +{r.coins} · ✨ +{r.xp} XP</> : <small>{t("Bugungi mukofotli duellar tugadi (faqat reyting)")}</small>}
       </div>}
       <div className="vsrow">
-        <div><Avatar p={profile} size={60} /><small>{t("Siz")}</small><b className="a">{r.reps}</b></div>
+        <div><div className={r.result === "win" ? "bounce" : ""}><Hero id={profile?.equip?.hero} size={64} /></div><small>{t("Siz")}</small><b className="a">{myN}</b></div>
         <span>VS</span>
-        <div><Avatar p={opp} size={60} /><small>{opp?.name}</small><b className="b">{oppReps}</b></div>
+        <div><Avatar p={opp} size={60} /><small>{opp?.name}</small><b className="b">{opN}</b></div>
       </div>
       <button className="cta" onClick={again}>↻ {t("Yana bir duel")}</button>
       <button className="link" onClick={() => go("home")}>{t("Bosh sahifa")}</button>
