@@ -278,6 +278,8 @@ const TABLE = [
   ["Omad g'ildiragini aylantir", "Покрути колесо удачи", "Spin the lucky wheel"],
   ["Reklama ko'r", "Посмотри рекламу", "Watch an ad"],
   ["qoldi: {n}", "осталось: {n}", "left: {n}"],
+  ["Uno va Push-up uchun tanga bitta: bu yerda ham, Uno do'konida ham shu balans ishlatiladi.", "Монеты общие для Uno и Push-up: один баланс и здесь, и в магазине Uno.", "One coin balance for Uno and Push-up: the same coins work here and in the Uno shop."],
+  ["Uno do'koni", "Магазин Uno", "Uno shop"],
   ["Haftalik reyting", "Недельный рейтинг", "Weekly ranking"],
   ["Sovrin:", "Приз:", "Prize:"],
   ["Eng yaxshi o'yinchilarga sovrin", "Приз лучшим игрокам", "A prize for the best players"],

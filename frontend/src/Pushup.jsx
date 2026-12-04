@@ -73,7 +73,7 @@ function Tournament({ data, profile }) {
   );
 }
 
-function FitShop({ shop, profile, send, onBack }) {
+function FitShop({ shop, profile, send, onBack, go }) {
   const cats = shop?.fit_cats || { skel: "Skelet rangi", lgskin: "Liga qalqoni" };
   const [cat, setCat] = useState("skel");
   useEffect(() => { send({ type: "shop" }); }, []); // eslint-disable-line
@@ -105,6 +105,8 @@ function FitShop({ shop, profile, send, onBack }) {
         })}
       </div>
       <p className="tip">{t("Faqat ko'rinish: o'yin natijasiga ta'sir qilmaydi.")}</p>
+      <p className="tip">{t("Uno va Push-up uchun tanga bitta: bu yerda ham, Uno do'konida ham shu balans ishlatiladi.")}</p>
+      <button className="sec" style={{ width: "100%" }} onClick={() => { send({ type: "shop" }); go("shop"); }}>🃏 {t("Uno do'koni")}</button>
     </div></div>
   );
 }
@@ -396,7 +398,7 @@ export default function Pushup({ pu, du, tasks, shop, send, go, profile }) {
   const startBoss = () => { setErr(""); setMode("boss"); if (send({ type: "pushup_start", ex })) setStage("wait"); };
   const oppName = mode === "duel" ? (duel?.players?.find((p) => p.id !== profile?.id)?.name || "?") : boss?.name;
 
-  if (stage === "shop") return <FitShop shop={shop} profile={profile} send={send} onBack={lobby} />;
+  if (stage === "shop") return <FitShop shop={shop} profile={profile} send={send} onBack={lobby} go={go} />;
   if (stage === "result" && res) return <Result r={res.r} profile={profile} opp={res.opp} ex={res.ex} go={go} again={() => { if (mode === "duel") send({ type: "duel_state" }); lobby(); }} />;
   if (stage === "submit") return <div className="fit"><div className="fit-in" style={{ minHeight: "80vh", justifyContent: "center", alignItems: "center" }}><div className="spin" /><p className="tip">{t("Natija hisoblanmoqda…")}</p></div></div>;
   if ((stage === "battle" && boss) || (stage === "duel" && duel)) {
