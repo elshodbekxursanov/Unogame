@@ -259,3 +259,47 @@ def test_group_of_same_value_playable_without_matching_top():
     hand_of(g, "p0", [{"c": c1, "v": "2"}, {"c": "G", "v": "9"}])
     with pytest.raises(GameError):
         g.play("p0", 0)
+
+
+def test_ranked_game_continues_until_one_player_left():
+    g = Game([f"p{i}" for i in range(4)], rng=random.Random(2), ranked=True)
+    # p0 hammasini tashlab 1-o'rinni oladi: o'yin tugamaydi
+    hand_of(g, "p0", [{"c": g.color, "v": "5"}])
+    g.play("p0", 0)
+    assert g.winner is None and g.out == ["p0"] and g.log[-1]["place"] == 1
+    assert g.current == "p1"                                   # navbat keyingi o'yinchiga
+    # p1 ham tugatadi: 2-o'rin
+    hand_of(g, "p1", [{"c": g.color, "v": "7"}])
+    g.top["v"] = "7"
+    g.play("p1", 0)
+    assert g.out == ["p0", "p1"] and g.winner is None and g.current == "p2"
+    # navbat p0 va p1 ni o'tkazib yuboradi
+    g.draw("p2") if not any(g.playable(c) for c in g.hands["p2"]) else None
+    while g.current == "p2":
+        g.pass_turn("p2") if g.drawn is not None else g.auto_move("p2")
+    assert g.current == "p3"
+    g.direction = 1
+    g.turn = g.players.index("p3")
+    nxt = g.players[g._next()]
+    assert nxt == "p2"                                          # p0, p1 chiqib ketgan: p3 dan keyin p2
+    # p2 ham tugatsa, p3 oxirgi o'rinda qoladi va o'yin tugaydi
+    g.turn = g.players.index("p2")
+    hand_of(g, "p2", [{"c": g.color, "v": "3"}])
+    g.top["v"] = "3"
+    g.play("p2", 0)
+    assert g.winner == "p0" and g.placing == ["p0", "p1", "p2", "p3"]
+
+
+def test_ranked_draw_cards_apply_when_finishing():
+    g = Game([f"p{i}" for i in range(3)], rng=random.Random(3), ranked=True)
+    hand_of(g, "p0", [{"c": g.color, "v": "+2"}])
+    before = len(g.hands["p1"])
+    g.play("p0", 0)
+    assert g.out == ["p0"] and len(g.hands["p1"]) == before + 2 and g.current == "p2"   # +2 ta'siri o'tadi, p1 o'tkaziladi
+
+
+def test_single_winner_mode_unchanged():
+    g = make(3)
+    hand_of(g, "p0", [{"c": g.color, "v": "5"}])
+    g.play("p0", 0)
+    assert g.winner == "p0" and g.placing == ["p0"]

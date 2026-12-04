@@ -38,6 +38,8 @@ class Game:
     vulnerable: str | None = None    # bitta kartasi qolgan, UNO demagan o'yinchi (ushlash mumkin)
     log: list = field(default_factory=list)
     seq: int = 0
+    ranked: bool = False             # do'stlar xonasi: birinchi tugatgan yutsa ham o'yin davom etadi (2-, 3-... o'rinlar aniqlanadi)
+    out: list = field(default_factory=list)   # kartasi tugagan o'yinchilar, tugatish tartibida (oxirgisi o'yin yakunida qo'shiladi)
 
     def __post_init__(self):
         if not 2 <= len(self.players) <= 8:
@@ -78,7 +80,20 @@ class Game:
         return self.draw_pile.pop()
 
     def _next(self, steps: int = 1) -> int:
-        return (self.turn + self.direction * steps) % len(self.players)
+        """Navbat keyingi `steps` ta FAOL o'yinchiga o'tadi (tugatib bo'lgan o'yinchilar o'tkazib yuboriladi)."""
+        n = len(self.players)
+        idx, moved, guard = self.turn, 0, 0
+        while moved < steps and guard < n * (steps + 1):
+            idx = (idx + self.direction) % n
+            guard += 1
+            if self.players[idx] not in self.out:
+                moved += 1
+        return idx
+
+    @property
+    def placing(self) -> list[str]:
+        """O'rinlar ro'yxati (o'yin tugagach): 1-o'rindan boshlab."""
+        return list(self.out) if self.winner else []
 
     def playable(self, card: dict, hand: list | None = None) -> bool:
         if card["c"] == "W":
@@ -143,20 +158,32 @@ class Game:
         k = len(played)
         multi = {"count": k} if k > 1 else {}
 
-        if not hand:
+        if not hand and not self.ranked:
             self.winner = pid
+            self.out = [pid]
             self._log(p=pid, a="play", card=card, color=self.color, **multi)
             return
-        if len(hand) == 1 and not uno:
+        finished = not hand
+        if finished:                                     # do'stlar xonasi: karta tugadi, lekin o'yin davom etadi
+            self.out.append(pid)
+            multi = {**multi, "place": len(self.out)}
+            active = [p for p in self.players if p not in self.out]
+            if len(active) <= 1:                         # bittagina o'yinchi qoldi: u oxirgi o'rin
+                self.out += active
+                self.winner = self.out[0]
+                self._log(p=pid, a="play", card=card, color=self.color, **multi)
+                return
+        elif len(hand) == 1 and not uno:
             self.vulnerable = pid  # boshqalar "ushlashi" mumkin
 
         v = card["v"]
-        n = len(self.players)
+        n = len([p for p in self.players if p not in self.out])
+        two = n == 2 and not finished
         extra = dict(multi)
         if v == "reverse":
             if k % 2 == 1:
                 self.direction *= -1
-            self.turn = self._next(2 if n == 2 else 1)
+            self.turn = self._next(2 if two else 1)
         elif v == "skip":
             extra.update({"victim": self.players[self._next()], "n": 0})
             self.turn = self._next(k + 1)                # k ta o'yinchi o'tkazib yuboriladi
@@ -251,6 +278,8 @@ class Game:
             "counts": {p: len(h) for p, h in self.hands.items()},
             "drawn": drawn_idx,
             "winner": self.winner,
+            "ranked": self.ranked,
+            "out": list(self.out),
             "draw_left": len(self.draw_pile),
             "vulnerable": self.vulnerable,
             "last": self.log[-1] if self.log else None,

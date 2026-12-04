@@ -266,7 +266,7 @@ class RoomManager:
         room.away.clear()
         room.recorded = False
         room.rewards = {}
-        room.game = Game(list(room.order))
+        room.game = Game(list(room.order), ranked=not room.quick and not room.solo and not room.bots)   # do'stlar xonasi (botsiz): bir nechta o'rin
         if self.waiting.get(room.stake) is room:
             self.waiting.pop(room.stake, None)
         self.dirty.add(room.code)

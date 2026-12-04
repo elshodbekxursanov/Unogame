@@ -251,7 +251,8 @@ def finish(room):
     humans = [p for p in g.players if p not in room.bots]
     away = [p for p in humans if p in room.away and p != g.winner]
     players = [p for p in humans if p not in away]
-    room.rewards = store.record_game(g.winner, players, away, vs_bots=bool(room.bots), stake=room.stake)
+    room.rewards = store.record_game(g.winner, players, away, vs_bots=bool(room.bots), stake=room.stake,
+                                      placing=[p for p in g.out if p not in room.bots] if g.ranked else None)
     notes = []
     for pid in players:  # do'st taklifi bilan kelgan odam birinchi o'yinini tugatdi: mukofot
         bonus = store.settle_referral(pid)

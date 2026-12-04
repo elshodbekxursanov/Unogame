@@ -532,3 +532,23 @@ def test_quick_match_with_stake_separate_pools():
     w2.coins["v0"] = 0                                               # v0 tangasi tugadi
     room = m2.quick({"id": "v4", "name": "X"}, 400)
     assert room.game is None and "v0" not in room.order and len(room.order) == 4   # boshlanmadi, v0 chiqarildi
+
+
+def test_ranked_only_for_friends_rooms_without_bots():
+    from uno.rooms import RoomManager
+    m = RoomManager()
+    r = m.create({"id": "a", "name": "A"}, "x", 4, False)
+    m.join(r.code, {"id": "b", "name": "B"})
+    m.join(r.code, {"id": "c", "name": "C"})
+    m.start(r, "a")
+    assert r.game.ranked is True                                   # do'stlar xonasi: bir nechta o'rin
+    r2 = m.create({"id": "d", "name": "D"}, "y", 4, False)
+    m.join(r2.code, {"id": "e", "name": "E"})
+    m.add_bot(r2, "d")
+    m.start(r2, "d")
+    assert r2.game.ranked is False                                 # botli xona: bitta g'olib
+    s = m.solo({"id": "f", "name": "F"}, 2)
+    assert s.game.ranked is False
+    q = m.quick({"id": "g", "name": "G"}, 0); m.quick({"id": "h", "name": "H"}, 0)
+    m.start(q, "g")
+    assert q.game.ranked is False                                  # onlayn: bitta g'olib

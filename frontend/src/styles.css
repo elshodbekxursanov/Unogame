@@ -548,3 +548,8 @@ html, body { overflow-x:hidden; }
 .multibtn { display:flex; align-items:center; justify-content:center; gap:12px; padding:10px 14px; font-size:16px; }
 .mcards { display:flex; } .mcards .ucard { margin-left:-18px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); } .mcards .ucard:first-child { margin-left:0; }
 .mbadge { position:absolute; top:-12px; left:50%; transform:translateX(-50%); background:#ffd84a; color:#2a1a00; font-style:normal; font-weight:900; font-size:11px; padding:0 6px; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,.35); pointer-events:none; z-index:5; }
+
+/* o'rinlar (do'stlar xonasi) */
+.badge.medal { background:transparent !important; border:0 !important; font-size:20px; right:-10px; bottom:-8px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+.placelist { width:100%; padding:8px 12px; display:flex; flex-direction:column; gap:4px; max-height:190px; overflow-y:auto; }
+.prow { display:flex; align-items:center; gap:10px; font-weight:700; padding:3px 0; } .prow b { width:30px; text-align:center; } .prow.me { color:#ffe27a; }

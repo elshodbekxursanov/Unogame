@@ -559,3 +559,24 @@ def test_withdraw_limits():
         sm.WITHDRAW_GLOBAL_DAILY_SOM = old_g
     finally:
         sm.WITHDRAW_MIN_AGE_HOURS = old
+
+
+def test_ranked_rewards_decrease_by_place_and_stake_split():
+    import uno.store as sm
+    s = sm.Store(":memory:")
+    ids = [f"p{i}" for i in range(4)]
+    for u in ids:
+        s.touch(u, u); s.db.execute("UPDATE players SET coins=1000 WHERE id=?", (u,))
+    s.db.commit()
+    for u in ids:
+        s.charge_stake(u, 100)
+    r = s.record_game("p0", ids, stake=100, placing=ids)               # p0 1-o'rin, p1 2-o'rin, ...
+    coins = [r[u]["coins"] for u in ids]
+    assert coins[0] > coins[1] > coins[2] >= coins[3] and coins[0] == sm.WIN_COINS and [r[u]["place"] for u in ids] == [1, 2, 3, 4]
+    # tikish: 400 tanga 50/30/20 ga bo'linadi, oxirgisi hech narsa olmaydi
+    assert [r[u].get("stake_win", 0) for u in ids] == [200, 120, 80, 0]
+    assert s.profile("p0")["wins"] == 1 and s.profile("p1")["wins"] == 0 and s.profile("p1")["games"] == 1
+    # 2 kishi: g'olib hammasini oladi
+    s.charge_stake("p0", 100); s.charge_stake("p1", 100)
+    r2 = s.record_game("p0", ["p0", "p1"], stake=100, placing=["p0", "p1"])
+    assert r2["p0"]["stake_win"] == 200 and "stake_win" not in r2["p1"]
