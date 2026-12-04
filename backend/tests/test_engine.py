@@ -245,21 +245,17 @@ def test_play_multiple_validation_and_win():
         g.play("p0", 0, None, False, [1])
 
 
-def test_play_group_when_tapped_card_does_not_match():
-    g = make(3)
-    col = g.color
-    other = next(c for c in "RYGB" if c != col)
-    g.top["v"] = "6"
-    hand_of(g, "p0", [{"c": col, "v": "2"}, {"c": other, "v": "2"}, {"c": "G", "v": "9"}])
-    # bosilgan karta (index=1, rangi mos emas) guruhdagi mos karta (index=0) bilan birga tushadi; oxirgisi bosilgan karta
-    g.play("p0", 1, None, False, [0])
-    assert len(g.hands["p0"]) == 1 and g.top["c"] == other and g.color == other
-    # guruhda mos karta bo'lmasa: xato
+def test_group_of_same_value_playable_without_matching_top():
     g = make(3)
     g.top["v"] = "6"
-    c1, c2 = [x for x in "RYGB" if x != g.color][:2]
-    hand_of(g, "p0", [{"c": c1, "v": "2"}, {"c": c2, "v": "2"}, {"c": "G", "v": "9"}])
+    c1, c2, c3 = [x for x in "RYGB" if x != g.color][:3]
+    hand_of(g, "p0", [{"c": c1, "v": "2"}, {"c": c2, "v": "2"}, {"c": c3, "v": "2"}, {"c": "G", "v": "9"}])
+    g.play("p0", 1, None, False, [0, 2])                         # ranglari har xil 3 ta "2": ustki kartaga mos bo'lmasa ham tushadi
+    assert len(g.hands["p0"]) == 1 and g.top["c"] == c2 and g.color == c2 and g.current == "p1"
+    # bitta mos kelmaydigan karta hamon tashlanmaydi
+    g = make(3)
+    g.top["v"] = "6"
+    c1 = [x for x in "RYGB" if x != g.color][0]
+    hand_of(g, "p0", [{"c": c1, "v": "2"}, {"c": "G", "v": "9"}])
     with pytest.raises(GameError):
-        g.play("p0", 1, None, False, [0])
-    with pytest.raises(GameError):
-        g.play("p0", 1)
+        g.play("p0", 0)

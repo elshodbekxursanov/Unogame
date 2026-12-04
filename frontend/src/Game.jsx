@@ -130,11 +130,11 @@ export default function Game({ state, send, emojis = [], onBuy }) {
 
   // bir xil qiymatli kartalar guruhi: biri mos kelsa, hammasini birga tashlash mumkin (mos kelmaydigani ham bosiladigan bo'ladi)
   const groupOf = (i) => (g.drawn === null ? g.hand.map((c, j) => j).filter((j) => j !== i && g.hand[j].v === g.hand[i].v) : []);
-  const canTap = (i) => g.playable[i] || groupOf(i).some((j) => g.playable[j]);
+  const canTap = (i) => g.playable[i] || groupOf(i).length > 0;   // bir xil qiymatli 2+ karta har doim birga tashlanadi
   const play = (i) => {
     if (dealing || !myTurn || !canTap(i)) return;
     haptic("light");
-    const same = groupOf(i).sort((a, b) => Number(g.playable[b]) - Number(g.playable[a]));   // mos kelganlari oldinda
+    const same = groupOf(i);
     if (same.length > 0) return setMulti({ i, same, solo: !!g.playable[i] });     // nechtasini tashlaysiz?
     launch(i, []);
   };
@@ -318,7 +318,7 @@ export default function Game({ state, send, emojis = [], onBuy }) {
             <h3>{t("Nechta karta tashlaysiz?")}</h3>
             {Array.from({ length: multi.same.length + 1 }).map((_, k) => {
               const c = k + 1;
-              if (c === 1 && !multi.solo) return null;       // bosilgan karta o'zi mos emas: kamida 2 ta (mos karta bilan) tashlanadi
+              if (c === 1 && !multi.solo) return null;       // bosilgan karta o'zi mos emas: kamida 2 ta tashlanadi
               return (
                 <button key={c} className="btn y wide multibtn" onClick={() => { const more = multi.same.slice(0, c - 1); const i = multi.i; setMulti(null); launch(i, more); }}>
                   <span className="mcards">{Array.from({ length: Math.min(c, 4) }).map((_, q) => <Card key={q} card={g.hand[multi.i]} small />)}</span>
