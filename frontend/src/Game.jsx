@@ -128,11 +128,14 @@ export default function Game({ state, send, emojis = [], onBuy }) {
   const canCatch = g.vulnerable && g.vulnerable !== me && !g.winner;
   const lastOne = g.vulnerable === me && !g.winner;
 
+  // bir xil qiymatli kartalar guruhi: biri mos kelsa, hammasini birga tashlash mumkin (mos kelmaydigani ham bosiladigan bo'ladi)
+  const groupOf = (i) => (g.drawn === null ? g.hand.map((c, j) => j).filter((j) => j !== i && g.hand[j].v === g.hand[i].v) : []);
+  const canTap = (i) => g.playable[i] || groupOf(i).some((j) => g.playable[j]);
   const play = (i) => {
-    if (dealing || !myTurn || !g.playable[i]) return;
+    if (dealing || !myTurn || !canTap(i)) return;
     haptic("light");
-    const same = g.drawn === null ? g.hand.map((c, j) => j).filter((j) => j !== i && g.hand[j].v === g.hand[i].v) : [];
-    if (same.length > 0) return setMulti({ i, same });     // bir xil qiymatdagi boshqa kartalar ham bor: nechtasini tashlaysiz?
+    const same = groupOf(i).sort((a, b) => Number(g.playable[b]) - Number(g.playable[a]));   // mos kelganlari oldinda
+    if (same.length > 0) return setMulti({ i, same, solo: !!g.playable[i] });     // nechtasini tashlaysiz?
     launch(i, []);
   };
   const launch = (i, more) => {
@@ -262,7 +265,7 @@ export default function Game({ state, send, emojis = [], onBuy }) {
 
       <div className="hand">
         {handShown.map(([c, i]) => {
-          const can = !dealing && myTurn && g.playable[i];
+          const can = !dealing && myTurn && canTap(i);
           const j = i;
           const dx = (j - mid) * step - CW / 2;
           const drop = Math.pow(j - mid, 2) * (n > 8 ? 1.1 : 2.4);
@@ -315,6 +318,7 @@ export default function Game({ state, send, emojis = [], onBuy }) {
             <h3>{t("Nechta karta tashlaysiz?")}</h3>
             {Array.from({ length: multi.same.length + 1 }).map((_, k) => {
               const c = k + 1;
+              if (c === 1 && !multi.solo) return null;       // bosilgan karta o'zi mos emas: kamida 2 ta (mos karta bilan) tashlanadi
               return (
                 <button key={c} className="btn y wide multibtn" onClick={() => { const more = multi.same.slice(0, c - 1); const i = multi.i; setMulti(null); launch(i, more); }}>
                   <span className="mcards">{Array.from({ length: Math.min(c, 4) }).map((_, q) => <Card key={q} card={g.hand[multi.i]} small />)}</span>

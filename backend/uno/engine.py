@@ -123,15 +123,21 @@ class Game:
                 raise GameError("faqat bir xil qiymatdagi kartalarni birga tashlash mumkin")
         if self.drawn is not None and card is not self.drawn:
             raise GameError("faqat tortilgan kartani o'ynash mumkin")
-        if not self.playable(card, hand):
+        # birinchi tashlanadigan karta ustki kartaga mos bo'lishi kerak; qolganlari bir xil qiymatli bo'lsa yetadi.
+        # Bosilgan karta mos kelmasa, guruhdagi mos kartadan boshlanadi, bosilgan karta esa oxirgi (ustki) bo'ladi.
+        first = next((i for i in ([index] + extra_idx) if self.playable(hand[i], hand)), None)
+        if first is None:
             if card["v"] == "+4":
                 raise GameError("+4 ni faqat hozirgi rangdagi karta bo'lmaganda o'ynash mumkin")
             raise GameError("bu kartani o'ynab bo'lmaydi")
         if card["c"] == "W" and color not in COLORS:
             raise GameError("rang tanlang")
+        # o'yin tartibi: mos karta birinchi, bosilgan karta oxirgi
+        rest = [i for i in extra_idx if i != first]
+        idxs = ([first] if first != index else []) + rest + [index]
 
         self.vulnerable = None
-        played = [hand[i] for i in idxs]                 # oxirgisi (index) ustiga tushadi
+        played = [hand[i] for i in idxs]                 # oxirgisi (bosilgan karta) ustiga tushadi
         for i in sorted(idxs, reverse=True):
             hand.pop(i)
         self.discard.extend(played)

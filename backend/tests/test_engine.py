@@ -243,3 +243,23 @@ def test_play_multiple_validation_and_win():
     g.drawn = g.hands["p0"][0]
     with pytest.raises(GameError):
         g.play("p0", 0, None, False, [1])
+
+
+def test_play_group_when_tapped_card_does_not_match():
+    g = make(3)
+    col = g.color
+    other = next(c for c in "RYGB" if c != col)
+    g.top["v"] = "6"
+    hand_of(g, "p0", [{"c": col, "v": "2"}, {"c": other, "v": "2"}, {"c": "G", "v": "9"}])
+    # bosilgan karta (index=1, rangi mos emas) guruhdagi mos karta (index=0) bilan birga tushadi; oxirgisi bosilgan karta
+    g.play("p0", 1, None, False, [0])
+    assert len(g.hands["p0"]) == 1 and g.top["c"] == other and g.color == other
+    # guruhda mos karta bo'lmasa: xato
+    g = make(3)
+    g.top["v"] = "6"
+    c1, c2 = [x for x in "RYGB" if x != g.color][:2]
+    hand_of(g, "p0", [{"c": c1, "v": "2"}, {"c": c2, "v": "2"}, {"c": "G", "v": "9"}])
+    with pytest.raises(GameError):
+        g.play("p0", 1, None, False, [0])
+    with pytest.raises(GameError):
+        g.play("p0", 1)
