@@ -479,7 +479,7 @@ def test_tasks_spin_weekly_over_ws(url):
         async with websockets.connect(url) as a:
             await send(a, **dev("tw1")); await recv(a)
             await send(a, type="tasks"); m = await recv(a)
-            assert m["type"] == "tasks" and len(m["tasks"]) == 6
+            assert m["type"] == "tasks" and len(m["tasks"]) == 8
             await send(a, type="spin"); m = await recv(a)
             assert m["type"] == "spin" and m["result"]["coins"] > 0
             await send(a, type="spin"); m = await recv(a)

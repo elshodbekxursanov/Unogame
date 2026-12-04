@@ -24,6 +24,8 @@ VIP_DAYS, VIP_STARS = 30, 100                             # VIP: 30 kun, 100 Sta
 AD_COINS, AD_CAP = 25, 5                                  # reklama: har biriga tanga (pulga yechilmaydi) va kunlik limit
 # kunlik topshiriqlar: (kalit, maqsad, tanga, nomi). Mukofot faqat do'konda ishlatiladi (yechilmaydi)
 TASKS = [
+    ("fit3", 3, 50, "Surilish dueli: 3 ta duel o'yna"),
+    ("fitwin", 1, 80, "Surilish duelida 1 marta yut"),
     ("daily", 1, 20, "Kunlik bonusni ol"),
     ("play3", 3, 50, "3 ta o'yin o'yna"),
     ("pvp1", 1, 60, "Odamlar bilan 1 ta o'yin o'yna"),
@@ -69,6 +71,8 @@ class Store:
                     coins INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0)"""
             )
             self.db.execute("CREATE TABLE IF NOT EXISTS pushups(user_id TEXT PRIMARY KEY, elo INTEGER NOT NULL DEFAULT 1300, games INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, day INTEGER NOT NULL DEFAULT 0, day_n INTEGER NOT NULL DEFAULT 0)")
+            self.db.execute("CREATE TABLE IF NOT EXISTS fit_best(user_id TEXT NOT NULL, ex TEXT NOT NULL, best INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, ex))")
+            self.db.execute("CREATE TABLE IF NOT EXISTS fit_weekly(user_id TEXT NOT NULL, week INTEGER NOT NULL, reps INTEGER NOT NULL DEFAULT 0, duels INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, week))")
             self.db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             # qaysi manbadan (reklama) yoki qaysi do'st taklifi bilan kelgan: birinchi marta kirgandagina yoziladi
             self.db.execute("CREATE TABLE IF NOT EXISTS attribution(user_id TEXT PRIMARY KEY, source TEXT, referrer TEXT, paid INTEGER NOT NULL DEFAULT 0)")
@@ -847,15 +851,35 @@ class Store:
             self.db.commit()
 
     # --- surilish dueli ---
+    def _fit_log(self, pid: str, ex: str, reps: int, won: bool, now: int | None = None) -> None:
+        """Mashq statistikasi: eng yaxshi natija, haftalik takrorlar, kunlik topshiriqlar (qulf olingan holatda chaqiriladi)."""
+        self.db.execute("INSERT INTO fit_best(user_id, ex, best, total) VALUES(?,?,?,?) ON CONFLICT(user_id, ex) DO UPDATE SET best=MAX(best, ?), total=total+?",
+                        (pid, ex, reps, reps, reps, reps))
+        self.db.execute("INSERT INTO fit_weekly(user_id, week, reps, duels) VALUES(?,?,?,1) ON CONFLICT(user_id, week) DO UPDATE SET reps=reps+?, duels=duels+1",
+                        (pid, self.week_id(now), reps, reps))
+        self._bump(pid, "fit3", now)
+        if won:
+            self._bump(pid, "fitwin", now)
+
     def pushup_info(self, pid: str) -> dict:
         with self.lock:
             r = self.db.execute("SELECT * FROM pushups WHERE user_id=?", (pid,)).fetchone()
+            bests = {x["ex"]: x["best"] for x in self.db.execute("SELECT ex, best FROM fit_best WHERE user_id=?", (pid,)).fetchall()}
         d = dict(r) if r else {"elo": pushup.START_ELO, "games": 0, "wins": 0, "best": 0, "total": 0}
-        return {"elo": d["elo"], "games": d["games"], "wins": d["wins"], "best": d["best"], "total": d["total"], "league": pushup.league(d["elo"])}
+        legacy = not bests and d["games"] > 0      # eski bazada faqat surilish bor edi
+        for ex in pushup.EXERCISES:
+            bests.setdefault(ex, d["best"] if legacy and ex == "pushup" else 0)
+        return {"elo": d["elo"], "games": d["games"], "wins": d["wins"], "best": d["best"], "total": d["total"], "bests": bests, "league": pushup.league(d["elo"])}
 
-    def pushup_finish(self, pid: str, reps: int, boss: dict, now: int | None = None) -> dict:
+    def pushup_weekly(self, n: int = 10, now: int | None = None) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT p.id, p.name, p.photo, w.reps, w.duels FROM fit_weekly w JOIN players p ON p.id=w.user_id WHERE w.week=? ORDER BY w.reps DESC, p.name LIMIT ?",
+                                   (self.week_id(now), n)).fetchall()
+        return [dict(r) for r in rows]
+
+    def pushup_finish(self, pid: str, reps: int, boss: dict, now: int | None = None, ex: str = "pushup") -> dict:
         """Duel tugadi: ELO, tanga va XP. Kuniga DAILY_REWARDED tagacha duel mukofot beradi (keyin faqat ELO)."""
-        reps = max(0, min(int(reps), pushup.MAX_REPS))
+        reps = max(0, min(int(reps), pushup.max_reps(ex)))
         res = pushup.outcome(reps, boss["reps"])
         score = {"win": 1.0, "draw": 0.5, "lose": 0.0}[res]
         day = self._day(now)
@@ -878,14 +902,16 @@ class Store:
                  new, 1 if res == "win" else 0, reps, reps, day, day_n + 1))
             if coins or xp:
                 self.db.execute("UPDATE players SET coins=coins+?, xp=xp+? WHERE id=?", (coins, xp, pid))
+            self._fit_log(pid, ex, reps, res == "win", now)
             self.db.commit()
         info = self.pushup_info(pid)
         return {"result": res, "reps": reps, "boss_reps": boss["reps"], "delta": new - elo, "coins": coins, "xp": xp,
                 "rewarded": rewarded, "elo": new, "league": info["league"], "old_league": pushup.league(elo)}
 
-    def duel_settle(self, a: str, b: str, ra: int, rb: int, stake: int, now: int | None = None) -> dict:
+    def duel_settle(self, a: str, b: str, ra: int, rb: int, stake: int, now: int | None = None, ex: str = "pushup") -> dict:
         """1vs1 duel tugadi: ELO ikkalasiga, tikish g'olibga (yutuq 'locked': pulga yechilmaydi), durangda qaytariladi."""
-        ra, rb = max(0, min(int(ra), pushup.MAX_REPS)), max(0, min(int(rb), pushup.MAX_REPS))
+        cap = pushup.max_reps(ex)
+        ra, rb = max(0, min(int(ra), cap)), max(0, min(int(rb), cap))
         day = self._day(now)
         out = {}
         with self.lock:
@@ -909,6 +935,7 @@ class Store:
                     payout = stake
                 if payout:
                     self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (payout, payout, pid))
+                self._fit_log(pid, ex, mine, res == "win", now)
                 out[pid] = {"result": res, "reps": mine, "opp_reps": theirs, "delta": new - elo[pid], "elo": new, "stake": stake,
                             "payout": payout, "league": pushup.league(new), "old_league": pushup.league(elo[pid])}
             self.db.commit()

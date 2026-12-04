@@ -1,12 +1,14 @@
 import { t } from "./i18n.js";
 import { useEffect, useRef, useState } from "react";
-import { Avatar, BOT, GameSwitch, StakePicker, TopBar, shareLink } from "./ui.jsx";
-import { RepCounter } from "./repCounter.js";
+import { Avatar, BOT, GameSwitch, shareLink } from "./ui.jsx";
+import { EXERCISES, EX_KEYS, makeCounter } from "./repCounter.js";
 import { haptic, sfx } from "./sfx.js";
+import "./fit.css";
 
 const MODEL = "/models/pose_landmarker_lite.task";
-const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [24, 26]];
-const LEAGUE_ICON = ["🥉", "🛡", "⚔️", "👑", "🔥"];
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [24, 26], [25, 27], [26, 28]];
+const STAKES = [0, 100, 400, 800, 2000];
+const LG_COL = [["#e0a070", "#8a4d1f"], ["#8ec1ff", "#3a6fd1"], ["#ffd36b", "#c98a12"], ["#d6a2ff", "#7d3fd0"], ["#ff9a6b", "#d12a1a"]];
 
 let posePromise = null;   // model bir marta yuklanadi
 function loadPose() {
@@ -22,63 +24,132 @@ function loadPose() {
   return posePromise;
 }
 
-function LeagueCard({ me }) {
-  const lg = me?.league || { name: "Rookie", idx: 0, lp: 0 };
+function Badge({ idx = 0, cls = "lgbadge" }) {
+  const [a, b] = LG_COL[idx] || LG_COL[0];
+  const id = "lg" + idx + cls.replace(/\s/g, "");
   return (
-    <div className="pu-league panel">
-      <div className="pu-emblem">{LEAGUE_ICON[lg.idx] || "🥉"}</div>
-      <div className="pu-lginfo">
-        <b>{lg.name.toUpperCase()} <span>{lg.lp} LP</span></b>
-        <div className="pu-lp"><i style={{ width: `${lg.lp}%` }} /></div>
-        <small>{me?.elo ?? 1300} elo · {t("{n} g'alaba", { n: me?.wins ?? 0 })} / {t("{n} o'yin", { n: me?.games ?? 0 })} · {t("rekord")} {me?.best ?? 0}</small>
-      </div>
-    </div>
+    <svg className={cls} viewBox="0 0 60 80" role="img" aria-label="league">
+      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs>
+      <path d="M30 2 56 12v28c0 18-14 30-26 38C18 70 4 58 4 40V12Z" fill={`url(#${id})`} stroke="#fff" strokeOpacity=".5" strokeWidth="1.5" />
+      <path d="M30 9 50 17v23c0 13-10 22-20 29C20 62 10 53 10 40V17Z" fill="none" stroke="#000" strokeOpacity=".22" strokeWidth="1.5" />
+      {Array.from({ length: idx + 1 }).map((_, i) => <path key={i} d={`M19 ${28 + i * 8} 30 ${22 + i * 8} 41 ${28 + i * 8}`} fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />)}
+    </svg>
   );
 }
 
-function Lobby({ data, go, profile, onBoss, busy, solo, send, err }) {
+function ExIcon({ ex }) { return <svg viewBox="0 0 24 24"><path d={EXERCISES[ex].icon} /></svg>; }
+
+const exName = (ex) => t(EXERCISES[ex]?.name || "Surilish");
+
+function Lobby({ data, du, tasks, go, profile, ex, setEx, onBoss, busy, send, err }) {
   const me = data?.me;
+  const lg = me?.league || { name: "Rookie", idx: 0, lp: 0 };
   const [stake, setStake] = useState(0);
   const [code, setCode] = useState("");
-  const [top, setTop] = useState(false);
+  const [listed, setListed] = useState(false);
+  const [tab, setTab] = useState("elo");
+  const fitTasks = (tasks?.tasks || []).filter((k) => k.key.startsWith("fit"));
+  const rooms = (du?.rooms?.rooms || []).filter((r) => r.stake <= (profile?.coins ?? 0));
+  const rows = tab === "elo" ? data?.top : data?.weekly;
+  useEffect(() => {
+    send({ type: "tasks" });
+    const i = setInterval(() => send({ type: "duel_rooms" }), 6000);
+    send({ type: "duel_rooms" });
+    return () => clearInterval(i);
+  }, []); // eslint-disable-line
   return (
-    <div className="screen pu-lobby">
-      {!solo && <GameSwitch game="pushup" go={go} />}
-      <LeagueCard me={me} />
-      <button className="btn y wide" disabled={busy} onClick={onBoss}>🤖 {busy ? t("Yuklanmoqda…") : t("«Boss»ga qarshi")}<small>{t("Bepul mashq, tanga va XP olasiz")}</small></button>
+    <div className="fit"><div className="fit-in">
+      <div className="hd">
+        <div className="brand">FIT DUEL</div>
+        <GameSwitch game="pushup" go={go} />
+      </div>
 
-      <div className="panel pu-pvp">
-        <b>⚔️ {t("1vs1: haqiqiy raqib bilan")}</b>
-        <StakePicker value={stake} onChange={setStake} coins={profile?.coins ?? 0} />
-        <div className="pu-two">
-          <button className="btn p" onClick={() => send({ type: "duel_quick", stake })}>⚡ {t("Raqib qidirish")}</button>
-          <button className="btn b" onClick={() => send({ type: "duel_create", stake })}>🏠 {t("Xona yaratish")}</button>
-        </div>
-        <div className="pu-join">
-          <input value={code} maxLength={5} placeholder={t("Xona kodi")} onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z]/g, "").toUpperCase())} />
-          <button className="btn b small" disabled={code.length !== 5} onClick={() => send({ type: "duel_join", code })}>{t("Kirish")}</button>
+      <div className="card rank">
+        <Badge idx={lg.idx} />
+        <div className="rk">
+          <h2>{lg.name.toUpperCase()}<span>{lg.lp} LP</span></h2>
+          <div className="bar"><i style={{ width: `${lg.lp}%` }} /></div>
+          <div className="chips"><b>{me?.elo ?? 1300} ELO</b><b>{me?.wins ?? 0}W / {me?.games ?? 0}G</b><b>{t("rekord")} {me?.bests?.[ex] ?? 0}</b></div>
         </div>
       </div>
-      <small className="hint">{t("Telefonni yerga qo'ying: yelka, tirsak va qo'llaringiz kadrda ko'rinsin.")}</small>
-      {!!data?.top?.length && (
-        <>
-          <button className="link" onClick={() => setTop(!top)}>🏆 {t("Eng kuchlilar")} {top ? "▴" : "▾"}</button>
-          {top && <div className="panel pu-top">
-            {data.top.map((r, i) => (
-              <div key={r.id} className={"pu-row" + (r.id === profile?.id ? " me" : "")}>
-                <span>{i + 1}</span><Avatar p={r} size={30} /><b>{r.name}</b><small>{r.league}</small><em>{r.elo}</em>
-              </div>
-            ))}
-          </div>}
-        </>
+
+      <div className="exs">
+        {EX_KEYS.map((k) => (
+          <button key={k} className={"ex" + (ex === k ? " on" : "")} onClick={() => setEx(k)}>
+            <ExIcon ex={k} /><b>{exName(k)}</b><small>{me?.bests?.[k] ?? 0} {t("rekord")}</small>
+          </button>
+        ))}
+      </div>
+
+      <button className="cta" disabled={busy} onClick={onBoss}>🤖 {busy ? t("Yuklanmoqda…") : t("«Boss»ga qarshi")}<small>{t("Bepul mashq, tanga va XP olasiz")}</small></button>
+
+      <div className="card">
+        <div className="lbl"><span>⚔️ {t("1vs1: haqiqiy raqib bilan")}</span></div>
+        <div className="stakes">
+          {STAKES.map((s) => <button key={s} className={stake === s ? "on" : ""} disabled={s > (profile?.coins ?? 0)} onClick={() => setStake(s)}>{s === 0 ? t("Bepul") : s}</button>)}
+        </div>
+        <div className="two">
+          <button className="sec" onClick={() => send({ type: "duel_quick", stake, ex })}>⚡ {t("Raqib qidirish")}</button>
+          <button className="sec" onClick={() => send({ type: "duel_create", stake, ex, listed })}>🏠 {t("Xona yaratish")}</button>
+        </div>
+        <label className="chk"><input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />{t("Ochiq xona (ro'yxatda ko'rinadi)")}</label>
+        <div className="join">
+          <input value={code} maxLength={5} placeholder={t("Xona kodi")} onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z]/g, "").toUpperCase())} />
+          <button className="sec" disabled={code.length !== 5} onClick={() => send({ type: "duel_join", code })}>{t("Kirish")}</button>
+        </div>
+        {stake > 0 && <p className="tip" style={{ marginTop: 10 }}>{t("Hamma {n} 🪙 tikadi, g'olib hammasini oladi.", { n: stake })}</p>}
+      </div>
+
+      {rooms.length > 0 && (
+        <div className="card">
+          <div className="lbl"><span>🚪 {t("Ochiq xonalar")}</span></div>
+          {rooms.map((r) => (
+            <div className="row" key={r.code}>
+              <span className="pill">{exName(r.ex)}</span><b>{r.host}</b>
+              <small>{r.stake ? `🎯 ${r.stake}` : t("Bepul")}</small>
+              <button className="sec" style={{ padding: "6px 12px" }} onClick={() => send({ type: "duel_join", code: r.code })}>{t("Kirish")}</button>
+            </div>
+          ))}
+        </div>
       )}
-      {err && <div className="toast">{err}</div>}
-    </div>
+
+      {fitTasks.length > 0 && (
+        <div className="card">
+          <div className="lbl"><span>🎯 {t("Bugungi topshiriqlar")}</span></div>
+          {fitTasks.map((k) => (
+            <div key={k.key} className={"task" + (k.claimed ? " done" : "")}>
+              <div className="t1"><span>{t(k.title)}</span>
+                {k.claimed ? <small>✓</small> : k.n >= k.goal ? <button onClick={() => send({ type: "claim_task", key: k.key })}>+{k.reward} 🪙</button> : <small>{k.n}/{k.goal} · +{k.reward} 🪙</small>}
+              </div>
+              <div className="bar"><i style={{ width: `${Math.min(100, (k.n / k.goal) * 100)}%` }} /></div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!!rows?.length && (
+        <div className="card">
+          <div className="lbl"><span>🏆 {t("Reyting")}</span>
+            <span className="tabs"><button className={tab === "elo" ? "on" : ""} onClick={() => setTab("elo")}>ELO</button><button className={tab === "week" ? "on" : ""} onClick={() => setTab("week")}>{t("HAFTA")}</button></span>
+          </div>
+          {rows.map((r, i) => (
+            <div key={r.id} className={"row" + (r.id === profile?.id ? " me" : "")}>
+              <span className="n">{i + 1}</span><Avatar p={r} size={28} /><b>{r.name}</b>
+              {tab === "elo" ? <><small>{r.league}</small><em>{r.elo}</em></> : <><small>{t("{n} duel", { n: r.duels })}</small><em>{r.reps}</em></>}
+            </div>
+          ))}
+          {tab === "week" && <p className="tip" style={{ marginTop: 8 }}>{t("Haftalik reyting: shu haftada qilingan jami takrorlar soni.")}</p>}
+        </div>
+      )}
+
+      <p className="tip">{t(EXERCISES[ex].tip)}</p>
+      {err && <div className="toast2">{err}</div>}
+    </div></div>
   );
 }
 
 // Jang ekrani. mode "boss": raqib hisobi Boss jadvalidan; mode "duel": raqib hisobi serverdan (oppReps), boshlanish vaqti serverdan.
-function Battle({ mode, boss, duel, oppReps, oppName, duration, profile, onDone, onFail, onRep, onReady, onLeave }) {
+function Battle({ mode, ex, boss, duel, oppReps, oppName, duration, profile, onDone, onFail, onRep, onReady, onLeave }) {
   const video = useRef(null), canvas = useRef(null);
   const [phase, setPhase] = useState("setup");      // setup | wait | count | go
   const [count, setCount] = useState(3);
@@ -87,7 +158,7 @@ function Battle({ mode, boss, duel, oppReps, oppName, duration, profile, onDone,
   const [bossReps, setBossReps] = useState(0);
   const [hint, setHint] = useState("");
   const [camOk, setCamOk] = useState(false);
-  const st = useRef({ goAt: null, counter: new RepCounter(), stream: null, raf: 0, done: false, seen: 0, pose: null });
+  const st = useRef({ goAt: null, counter: makeCounter(ex), stream: null, raf: 0, done: false, seen: 0, pose: null });
   const cb = useRef({}); cb.current = { onDone, onRep };
 
   // server «run» holatini yuborganda (duel): boshlanish vaqtini mahalliy soatga o'giramiz
@@ -128,12 +199,12 @@ function Battle({ mode, boss, duel, oppReps, oppName, duration, profile, onDone,
               const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height);
               if (lm) {
                 s.seen = now;
-                g.lineWidth = 6; g.strokeStyle = "#5eead4"; g.fillStyle = "#5eead4";
-                for (const [a, b] of BONES) { g.beginPath(); g.moveTo(lm[a].x * c.width, lm[a].y * c.height); g.lineTo(lm[b].x * c.width, lm[b].y * c.height); g.stroke(); }
-                for (const i of [11, 12, 13, 14, 15, 16]) { g.beginPath(); g.arc(lm[i].x * c.width, lm[i].y * c.height, 8, 0, 7); g.fill(); }
+                g.lineWidth = 5; g.lineCap = "round"; g.strokeStyle = "#3ddc97"; g.fillStyle = "#fff";
+                for (const [a, b] of BONES) { if ((lm[a].visibility ?? 1) < 0.3 || (lm[b].visibility ?? 1) < 0.3) continue; g.beginPath(); g.moveTo(lm[a].x * c.width, lm[a].y * c.height); g.lineTo(lm[b].x * c.width, lm[b].y * c.height); g.stroke(); }
+                for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26]) { if ((lm[i].visibility ?? 1) < 0.3) continue; g.beginPath(); g.arc(lm[i].x * c.width, lm[i].y * c.height, 7, 0, 7); g.fill(); }
                 if (s.counter.update(lm, el)) { setReps(s.counter.reps); cb.current.onRep?.(s.counter.reps); sfx.play(); haptic("light"); }
               }
-              setHint(now - s.seen > 1500 ? t("Sizni ko'rmayapman: yelka va qo'llar kadrda bo'lsin") : "");
+              setHint(now - s.seen > 1500 ? t("Sizni ko'rmayapman: tana kadrda bo'lsin") : "");
             }
             setLeft(Math.max(0, Math.ceil(duration - el)));
             if (boss) setBossReps(boss.times.filter((x) => x <= el).length);
@@ -154,84 +225,84 @@ function Battle({ mode, boss, duel, oppReps, oppName, duration, profile, onDone,
   const me2 = duel?.ready?.includes(profile?.id);
   const full = duel?.players?.length === 2;
   return (
-    <div className="pu-battle">
-      <video ref={video} playsInline muted className="pu-video" />
-      <canvas ref={canvas} className="pu-canvas" />
-      <div className="pu-hud">
-        <div className="pu-hudtop">
-          <div className="pu-who"><Avatar p={profile} size={34} /><small>{t("Siz")}</small></div>
-          <div className="pu-time"><b>{phase === "go" ? `${left}s` : `${duration}s`}</b></div>
-          <div className="pu-who"><Avatar p={{ id: "opp", name: oppName }} size={34} /><small>{oppName}</small></div>
+    <div className="fit fit-battle">
+      <video ref={video} playsInline muted />
+      <canvas ref={canvas} />
+      <div className="hud">
+        <div className="top">
+          <div className="who"><Avatar p={profile} size={34} /><span>{t("Siz")}</span></div>
+          <div className="time">{phase === "go" ? `${left}s` : `${duration}s`}</div>
+          <div className="who r"><Avatar p={{ id: "opp", name: oppName }} size={34} /><span>{oppName}</span></div>
         </div>
-        <div className="pu-scorebar">
-          <span className="a">{reps}</span>
-          <div><i style={{ width: `${(reps / total) * 100}%` }} /></div>
-          <span className="b">{opp}</span>
+        <div className="score">
+          <b className="a">{reps}</b><div className="vs"><i style={{ width: `${(reps / total) * 100}%` }} /></div><b className="b">{opp}</b>
         </div>
-        {mode === "boss" && <div className="pu-elo"><small>{boss.elo} elo</small></div>}
-        {mode === "duel" && duel?.stake > 0 && <div className="pu-elo"><small>🎯 {duel.stake} 🪙</small></div>}
+        <div className="meta">{exName(ex)}{mode === "boss" && ` · ${boss.elo} elo`}{mode === "duel" && duel?.stake > 0 && ` · 🎯 ${duel.stake} 🪙`}</div>
       </div>
-      {phase === "setup" && <div className="pu-center"><div className="pu-spin" /><p>{t("Kamera va model tayyorlanmoqda…")}</p>{mode === "duel" && <button className="link" onClick={onLeave}>{t("Chiqish")}</button>}</div>}
+      {phase === "setup" && <div className="ov"><div className="spin" /><p>{t("Kamera va model tayyorlanmoqda…")}</p>{mode === "duel" && <button className="link" onClick={onLeave}>{t("Chiqish")}</button>}</div>}
       {phase === "wait" && (
-        <div className="pu-center">
-          <h3>{t("Xona kodi:")} <b className="code">{duel?.code}</b></h3>
-          {duel?.stake > 0 && <div className="stakebadge big">🎯 {t("Tikish")}: {duel.stake} 🪙</div>}
+        <div className="ov">
+          <h3>{t("Xona kodi:")}</h3><div className="code">{duel?.code}</div>
+          <p>{exName(ex)}{duel?.stake > 0 && ` · 🎯 ${duel.stake} 🪙`}</p>
           <p>{full ? t("Raqib: {n}", { n: oppName }) : t("Raqib kutilmoqda…")}</p>
-          {!full && !duel?.quick && BOT && <button className="btn b small" onClick={() => shareLink(t("Surilish duelida bellashamiz! Xona: {c}", { c: duel.code }), duel.code)}>📨 {t("Do'stni taklif qilish")}</button>}
-          <button className="btn y" disabled={!full || me2 || !camOk} onClick={onReady}>{me2 ? t("Raqib tayyorlanmoqda…") : `✅ ${t("Tayyorman")}`}</button>
+          {!full && !duel?.quick && BOT && <button className="sec" style={{ padding: "10px 16px" }} onClick={() => shareLink(t("Surilish duelida bellashamiz! Xona: {c}", { c: duel.code }), duel.code)}>📨 {t("Do'stni taklif qilish")}</button>}
+          <button className="cta" style={{ maxWidth: 280 }} disabled={!full || me2 || !camOk} onClick={onReady}>{me2 ? t("Raqib tayyorlanmoqda…") : `✅ ${t("Tayyorman")}`}</button>
           <button className="link" onClick={onLeave}>{t("Chiqish")}</button>
         </div>
       )}
-      {phase === "count" && <div className="pu-center"><div className="pu-count" key={count}>{count}</div><p>{t("Surilishga tayyorlaning!")}</p></div>}
-      {hint && phase === "go" && <div className="pu-warn">{hint}</div>}
+      {phase === "count" && <div className="ov"><div className="count" key={count}>{count}</div><p>{t("Tayyorlaning!")}</p></div>}
+      {hint && phase === "go" && <div className="warn">{hint}</div>}
     </div>
   );
 }
 
-function Result({ r, profile, opp, go, again, solo }) {
+function Result({ r, profile, opp, ex, again, go }) {
   const lg = r.league, up = lg.idx > r.old_league.idx, down = lg.idx < r.old_league.idx;
   const title = r.result === "win" ? "VICTORY" : r.result === "draw" ? "DRAW" : "DEFEAT";
   const oppReps = r.boss_reps ?? r.opp_reps;
   const net = r.stake ? (r.result === "win" ? r.stake : r.result === "draw" ? 0 : -r.stake) : null;
   return (
-    <div className="screen pu-result">
-      <div className="pu-brand">{t("Surilish dueli")}</div>
-      <h1 className={"pu-title " + r.result}>{title}</h1>
-      <div className="pu-emblem big">{LEAGUE_ICON[lg.idx]}</div>
-      <div className="pu-lgname">{lg.name.toUpperCase()} <span>{lg.lp} LP</span> <em className={r.delta >= 0 ? "up" : "dn"}>{r.delta >= 0 ? "+" : ""}{r.delta} elo</em></div>
-      <div className="pu-lp wide"><i style={{ width: `${lg.lp}%` }} /></div>
-      {(up || down) && <div className="pu-promo">{up ? "⬆" : "⬇"} {t("Daraja:")} {lg.name}</div>}
-      {(net !== null || r.rewarded !== undefined) && <div className="pu-reward">
-        {net !== null ? <>🎯 {net > 0 ? "+" : ""}{net} 🪙{r.result === "draw" && <small> {t("(tikish qaytarildi)")}</small>}</>
+    <div className="fit"><div className="fit-in res">
+      <div className="brand">FIT DUEL · {exName(ex).toUpperCase()}</div>
+      <h1 className={r.result}>{title}</h1>
+      <Badge idx={lg.idx} cls="lgbadge big" />
+      <div><b style={{ fontSize: 18, letterSpacing: ".06em" }}>{lg.name.toUpperCase()}</b> <span style={{ color: "#ffb53d", fontWeight: 800 }}>{lg.lp} LP</span>
+        <span className={"delta " + (r.delta >= 0 ? "up" : "dn")}>{r.delta >= 0 ? "+" : ""}{r.delta} ELO</span></div>
+      <div className="bar" style={{ width: "70%" }}><i style={{ width: `${lg.lp}%` }} /></div>
+      {(up || down) && <div style={{ fontWeight: 900, color: "#ffb53d" }}>{up ? "⬆" : "⬇"} {t("Daraja:")} {lg.name}</div>}
+      {(net !== null || r.rewarded !== undefined) && <div className="reward">
+        {net !== null ? <>🎯 {net > 0 ? "+" : ""}{net} 🪙{r.result === "draw" && <small>{t("(tikish qaytarildi)")}</small>}</>
           : r.rewarded ? <>🪙 +{r.coins} · ✨ +{r.xp} XP</> : <small>{t("Bugungi mukofotli duellar tugadi (faqat reyting)")}</small>}
       </div>}
-      <div className="pu-vs">
-        <div><Avatar p={profile} size={64} /><small>{t("Siz")}</small><b className="a">{r.reps}</b></div>
+      <div className="vsrow">
+        <div><Avatar p={profile} size={60} /><small>{t("Siz")}</small><b className="a">{r.reps}</b></div>
         <span>VS</span>
-        <div><Avatar p={opp} size={64} /><small>{opp?.name}</small><b className="b">{oppReps}</b></div>
+        <div><Avatar p={opp} size={60} /><small>{opp?.name}</small><b className="b">{oppReps}</b></div>
       </div>
-      <button className="btn y wide" onClick={again}>↻ {t("Yana bir duel")}</button>
-      {!solo && <button className="btn b wide" onClick={() => go("home")}>{t("Bosh sahifa")}</button>}
-    </div>
+      <button className="cta" onClick={again}>↻ {t("Yana bir duel")}</button>
+      <button className="link" onClick={() => go("home")}>{t("Bosh sahifa")}</button>
+    </div></div>
   );
 }
 
-export default function Pushup({ pu, du, send, go, profile, solo }) {
+export default function Pushup({ pu, du, tasks, send, go, profile }) {
   const [stage, setStage] = useState("lobby");   // lobby | wait | battle | submit | result | duel
   const [err, setErr] = useState("");
   const [boss, setBoss] = useState(null);
-  const [res, setRes] = useState(null);          // {r, opp}
+  const [res, setRes] = useState(null);          // {r, opp, ex}
   const [mode, setMode] = useState("boss");
   const [oppReps, setOppReps] = useState(0);
+  const [ex, setExState] = useState(() => { try { const e = localStorage.getItem("kj-ex"); return EXERCISES[e] ? e : "pushup"; } catch { return "pushup"; } });
+  const setEx = (e) => { setExState(e); try { localStorage.setItem("kj-ex", e); } catch { /* xotira yopiq */ } };
   const duel = du?.state?.duel;
-  const inDuel = stage === "duel" || (mode === "duel" && ["submit", "result"].includes(stage));
+  const curEx = mode === "duel" ? (duel?.ex || ex) : ex;
   useEffect(() => { send({ type: "pushup_info" }); send({ type: "duel_state" }); }, []); // eslint-disable-line
   useEffect(() => {      // Boss duel
     if (pu?.start && stage === "wait") { setBoss(pu.start.boss); setMode("boss"); setStage("battle"); }
   }, [pu?.start]); // eslint-disable-line
   useEffect(() => {
     if (pu?.result && stage === "submit" && mode === "boss") {
-      setRes({ r: pu.result.res, opp: { id: "boss", name: boss?.name || "Boss" } }); setStage("result");
+      setRes({ r: pu.result.res, opp: { id: "boss", name: boss?.name || "Boss" }, ex }); setStage("result");
       (pu.result.res.result === "win" ? sfx.win : sfx.lose)();
       haptic(pu.result.res.result === "win" ? "success" : "error");
     }
@@ -249,26 +320,26 @@ export default function Pushup({ pu, du, send, go, profile, solo }) {
   useEffect(() => {
     const m = du?.result;
     if (m && mode === "duel" && ["duel", "submit"].includes(stage)) {
-      setRes({ r: m.res, opp: m.res.opp }); setStage("result");
+      setRes({ r: m.res, opp: m.res.opp, ex: curEx }); setStage("result");
       (m.res.result === "win" ? sfx.win : sfx.lose)();
       haptic(m.res.result === "win" ? "success" : "error");
     }
   }, [du?.result]); // eslint-disable-line
 
-  const lobby = () => { setStage("lobby"); setMode("boss"); send({ type: "pushup_info" }); };
-  const fail = (m) => { setErr(m); if (mode === "duel") send({ type: "duel_leave" }); lobby(); };
-  const startBoss = () => { setErr(""); setMode("boss"); if (send({ type: "pushup_start" })) setStage("wait"); };
+  const lobby = () => { setStage("lobby"); setMode("boss"); send({ type: "pushup_info" }); send({ type: "tasks" }); };
+  const fail = (m) => { setErr(m); setTimeout(() => setErr(""), 3500); if (mode === "duel") send({ type: "duel_leave" }); lobby(); };
+  const startBoss = () => { setErr(""); setMode("boss"); if (send({ type: "pushup_start", ex })) setStage("wait"); };
   const oppName = mode === "duel" ? (duel?.players?.find((p) => p.id !== profile?.id)?.name || "?") : boss?.name;
 
-  if (stage === "result" && res) return <Result r={res.r} profile={profile} opp={res.opp} go={go} again={() => { if (mode === "duel") send({ type: "duel_state" }); lobby(); }} solo={solo} />;
-  if (stage === "submit") return <div className="screen centered"><div className="pu-spin" /><p className="hint">{t("Natija hisoblanmoqda…")}</p></div>;
+  if (stage === "result" && res) return <Result r={res.r} profile={profile} opp={res.opp} ex={res.ex} go={go} again={() => { if (mode === "duel") send({ type: "duel_state" }); lobby(); }} />;
+  if (stage === "submit") return <div className="fit"><div className="fit-in" style={{ minHeight: "80vh", justifyContent: "center", alignItems: "center" }}><div className="spin" /><p className="tip">{t("Natija hisoblanmoqda…")}</p></div></div>;
   if ((stage === "battle" && boss) || (stage === "duel" && duel)) {
-    return <Battle key={mode + (duel?.code || "")} mode={mode} boss={boss} duel={duel} oppReps={oppReps} oppName={oppName} duration={mode === "duel" ? duel.duration : pu.start.duration}
+    return <Battle key={mode + (duel?.code || "")} mode={mode} ex={curEx} boss={boss} duel={duel} oppReps={oppReps} oppName={oppName} duration={mode === "duel" ? duel.duration : pu.start.duration}
                    profile={profile} onFail={fail}
                    onRep={(n) => mode === "duel" && send({ type: "duel_rep", n })}
                    onReady={() => send({ type: "duel_ready" })}
                    onLeave={() => { send({ type: "duel_leave" }); lobby(); }}
                    onDone={(reps) => { setStage("submit"); send({ type: mode === "duel" ? "duel_done" : "pushup_done", reps, n: reps }); }} />;
   }
-  return <Lobby data={pu?.info} go={go} profile={profile} onBoss={startBoss} busy={stage === "wait"} solo={solo} send={send} err={err} />;
+  return <Lobby data={pu?.info} du={du} tasks={tasks} go={go} profile={profile} ex={ex} setEx={setEx} onBoss={startBoss} busy={stage === "wait"} send={send} err={err} />;
 }

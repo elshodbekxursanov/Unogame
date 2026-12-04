@@ -11,7 +11,6 @@ from .engine import GameError
 STAKES = (0, 100, 400, 800, 2000)   # Uno bilan bir xil
 COUNTDOWN = 3.5                      # «Tayyor»dan keyin boshlanishgacha (soniya)
 GRACE = 6.0                          # tugagach natija kutish muhlati
-MIN_REP_GAP = 0.3                    # ikki surilish orasidagi eng kam vaqt (soxta natijadan himoya)
 
 
 @dataclass
@@ -20,6 +19,8 @@ class Duel:
     host: str
     stake: int = 0
     quick: bool = False
+    ex: str = "pushup"                                # mashq turi
+    listed: bool = False                              # ochiq xonalar ro'yxatida ko'rinadimi
     players: list = field(default_factory=list)       # [{id, name, photo}]
     state: str = "wait"                               # wait | run | done
     ready: set = field(default_factory=set)
@@ -31,6 +32,7 @@ class Duel:
     def view(self) -> dict:
         now = time.monotonic()
         return {"code": self.code, "stake": self.stake, "quick": self.quick, "state": self.state, "host": self.host,
+                "ex": self.ex, "listed": self.listed,
                 "players": [{k: p.get(k) for k in ("id", "name", "photo")} for p in self.players], "ready": sorted(self.ready),
                 "go_in": round(max(0.0, self.t0 - now), 2) if self.state == "run" else None, "duration": pushup.DURATION}
 
@@ -59,11 +61,12 @@ class DuelManager:
         return d if d and d.state != "done" else None
 
     # --- ochiq amallar ---
-    def create(self, user: dict, stake: int = 0, quick: bool = False, taken=lambda c: False) -> Duel:
+    def create(self, user: dict, stake: int = 0, quick: bool = False, taken=lambda c: False, ex: str = "pushup", listed: bool = False) -> Duel:
         stake = int(stake or 0)
+        ex = pushup.ex_ok(ex)
         self._afford(user["id"], stake)
         self.leave(user["id"])
-        d = Duel(self._code(taken), user["id"], stake, quick, [dict(user)])
+        d = Duel(self._code(taken), user["id"], stake, quick, ex=ex, listed=bool(listed) and not quick, players=[dict(user)])
         self.duels[d.code] = d
         self.by_player[user["id"]] = d.code
         return d
@@ -82,13 +85,19 @@ class DuelManager:
         self.by_player[user["id"]] = d.code
         return d
 
-    def quick(self, user: dict, stake: int = 0, taken=lambda c: False) -> Duel:
+    def quick(self, user: dict, stake: int = 0, taken=lambda c: False, ex: str = "pushup") -> Duel:
         stake = int(stake or 0)
+        ex = pushup.ex_ok(ex)
         self._afford(user["id"], stake)
         for d in self.duels.values():
-            if d.quick and d.state == "wait" and len(d.players) == 1 and d.stake == stake and d.host != user["id"]:
+            if d.quick and d.state == "wait" and len(d.players) == 1 and d.stake == stake and d.ex == ex and d.host != user["id"]:
                 return self.join(d.code, user)
-        return self.create(user, stake, True, taken)
+        return self.create(user, stake, True, taken, ex)
+
+    def listing(self) -> list[dict]:
+        """Ochiq xonalar (kutayotganlar)."""
+        return [{"code": d.code, "stake": d.stake, "ex": d.ex, "host": d.players[0]["name"]}
+                for d in self.duels.values() if d.listed and d.state == "wait" and len(d.players) == 1][:20]
 
     def leave(self, pid: str) -> tuple[Duel | None, bool]:
         """Chiqish. (duel, bekor_qilindimi). Boshlangan duelda chiqish yutqazish hisoblanadi (duel davom etadi)."""
@@ -135,7 +144,7 @@ class DuelManager:
             return False
         el = time.monotonic() - d.t0
         n = int(n)
-        if el < 0 or n <= d.reps.get(pid, 0) or n > min(pushup.MAX_REPS, el / MIN_REP_GAP + 1):
+        if el < 0 or n <= d.reps.get(pid, 0) or n > min(pushup.max_reps(d.ex), el / pushup.EXERCISES[d.ex]["gap"] + 1):
             return False
         d.reps[pid] = n
         return True
@@ -147,7 +156,7 @@ class DuelManager:
             return False
         if time.monotonic() < d.t0 + pushup.DURATION - 1.5:
             raise GameError("duel hali tugamadi")
-        cap = min(pushup.MAX_REPS, int(pushup.DURATION / MIN_REP_GAP) + 1)
+        cap = min(pushup.max_reps(d.ex), int(pushup.DURATION / pushup.EXERCISES[d.ex]["gap"]) + 1)
         d.final[pid] = max(d.reps.get(pid, 0), min(max(0, int(n)), cap))
         return len(d.final) == len(d.players)
 
@@ -164,7 +173,7 @@ class DuelManager:
         self.duels.pop(d.code, None)
         a, b = d.players[0]["id"], d.players[1]["id"]
         ra, rb = d.final.get(a, d.reps.get(a, 0)), d.final.get(b, d.reps.get(b, 0))
-        res = self.wallet.duel_settle(a, b, ra, rb, d.stake) if self.wallet else {}
+        res = self.wallet.duel_settle(a, b, ra, rb, d.stake, ex=d.ex) if self.wallet else {}
         for p in d.players:
             res.setdefault(p["id"], {})["opp"] = next({k: q.get(k) for k in ("id", "name", "photo")} for q in d.players if q["id"] != p["id"])
         return res

@@ -202,7 +202,7 @@ export default function App() {
   if (state?.started) view = <Game state={state} send={send} emojis={profile?.emojis} onBuy={() => { pendingGo.current = "coins"; send({ type: "leave" }); }} />;
   else if (state) view = <Waiting state={state} send={send} />;
   else if (screen === "rooms") view = <Rooms rooms={rooms} stats={stats} send={send} go={go} />;
-  else if (screen === "pushup") view = <Pushup du={du} pu={{ info: pu.info, start: pu.start, result: pu.result }} send={send} go={go} profile={profile} />;
+  else if (screen === "pushup") view = <Pushup du={du} tasks={tasks} pu={{ info: pu.info, start: pu.start, result: pu.result }} send={send} go={go} profile={profile} />;
 
   else if (screen === "quick") view = <Quick go={go} send={send} profile={profile} />;
   else if (screen === "bots") view = <Bots go={go} send={send} profile={profile} />;

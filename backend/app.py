@@ -591,12 +591,14 @@ async def ws_endpoint(ws: WebSocket):
                             continue
                         taken = manager.rooms.__contains__
                         if t == "duel_create":
-                            d = duels.create(user, int(msg.get("stake", 0)), False, taken)
+                            d = duels.create(user, int(msg.get("stake", 0)), False, taken, pushup.ex_ok(msg.get("ex")), bool(msg.get("listed")))
                         elif t == "duel_quick":
-                            d = duels.quick(user, int(msg.get("stake", 0)), taken)
+                            d = duels.quick(user, int(msg.get("stake", 0)), taken, pushup.ex_ok(msg.get("ex")))
                         else:
                             d = duels.join(str(msg.get("code", "")), user)
                         await duel_push(d)
+                    elif t == "duel_rooms":
+                        await ws.send_json({"type": "duel", "kind": "rooms", "rooms": duels.listing()})
                     elif t == "duel_leave":
                         await duel_leave(pid)
                         await ws.send_json({"type": "duel", "kind": "left"})
@@ -617,17 +619,18 @@ async def ws_endpoint(ws: WebSocket):
                         await ws.send_json({"type": "duel", "kind": "state" if d else "left", **({"duel": d.view()} if d else {})})
                     continue
                 elif t == "pushup_info":
-                    await ws.send_json({"type": "pushup", "kind": "info", "me": store.pushup_info(pid), "top": store.pushup_top(10),
-                                        "duration": pushup.DURATION, "daily": pushup.DAILY_REWARDED})
+                    await ws.send_json({"type": "pushup", "kind": "info", "me": store.pushup_info(pid), "top": store.pushup_top(10), "weekly": store.pushup_weekly(10), "week_left": store.week_left(),
+                                        "exercises": {k: v["max"] for k, v in pushup.EXERCISES.items()}, "duration": pushup.DURATION, "daily": pushup.DAILY_REWARDED})
                     continue
                 elif t == "pushup_start":
                     missing = await need_sub(pid)
                     if missing:
                         await ws.send_json({"type": "sub", "need_sub": missing})
                         continue
-                    boss = pushup.make_boss(store.pushup_info(pid)["elo"])
-                    pushup_games[pid] = {"boss": boss, "t0": time.monotonic()}
-                    await ws.send_json({"type": "pushup", "kind": "start", "boss": boss, "duration": pushup.DURATION})
+                    ex = pushup.ex_ok(msg.get("ex"))
+                    boss = pushup.make_boss(store.pushup_info(pid)["elo"], ex=ex)
+                    pushup_games[pid] = {"boss": boss, "t0": time.monotonic(), "ex": ex}
+                    await ws.send_json({"type": "pushup", "kind": "start", "boss": boss, "ex": ex, "duration": pushup.DURATION})
                     continue
                 elif t == "pushup_done":
                     g = pushup_games.pop(pid, None)
@@ -635,7 +638,7 @@ async def ws_endpoint(ws: WebSocket):
                         raise GameError("duel boshlanmagan")
                     if time.monotonic() - g["t0"] < pushup.DURATION - 2:   # 30 soniya o'tmay natija yuborib bo'lmaydi
                         raise GameError("duel hali tugamadi")
-                    res = store.pushup_finish(pid, int(msg.get("reps", 0)), g["boss"])
+                    res = store.pushup_finish(pid, int(msg.get("reps", 0)), g["boss"], ex=g["ex"])
                     await ws.send_json({"type": "pushup", "kind": "result", "res": res, "me": store.pushup_info(pid), "profile": store.profile(pid)})
                     continue
                 elif t == "profile":

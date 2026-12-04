@@ -4,7 +4,24 @@ import math
 import random
 
 DURATION = 30            # soniya
-MAX_REPS = 70            # 30 soniyada bundan ko'pi bo'lmaydi (soxta natijadan himoya)
+MAX_REPS = 70            # surilish: 30 soniyada bundan ko'pi bo'lmaydi (soxta natijadan himoya)
+# Mashqlar: max - 30 soniyadagi eng ko'p son, base/slope - Boss kuchi (ELO'ga qarab), gap - ikki takror orasidagi eng kam vaqt
+EXERCISES = {
+    "pushup": {"max": 70, "base": 8, "slope": 28, "gap": 0.3},
+    "squat": {"max": 80, "base": 10, "slope": 26, "gap": 0.3},
+    "jack": {"max": 110, "base": 20, "slope": 18, "gap": 0.25},
+}
+
+
+def ex_ok(ex) -> str:
+    ex = str(ex or "pushup")
+    if ex not in EXERCISES:
+        raise ValueError("noma'lum mashq")
+    return ex
+
+
+def max_reps(ex: str = "pushup") -> int:
+    return EXERCISES[ex]["max"]
 START_ELO = 1300
 K = 24
 DAILY_REWARDED = 10      # kuniga nechta duel mukofot beradi (fermadan himoya)
@@ -34,12 +51,13 @@ def elo_delta(me: int, boss: int, score: float) -> int:
     return round(K * (score - expected(me, boss)))
 
 
-def make_boss(elo: int, rng: random.Random | None = None) -> dict:
+def make_boss(elo: int, rng: random.Random | None = None, ex: str = "pushup") -> dict:
     """Boss: o'yinchi ELO'siga yaqin (biroz kuchliroq bo'lishi mumkin). reps: 30 soniyadagi natijasi,
     times: har bir surilish qaysi soniyada bo'lishi (ekranda jonli sanash uchun)."""
     rng = rng or random
     b_elo = max(900, elo + rng.randint(-80, 140))
-    reps = int(max(6, min(MAX_REPS - 20, round(8 + (b_elo - 900) / 28 + rng.gauss(0, 2)))))
+    e = EXERCISES[ex]
+    reps = int(max(6, min(e["max"] - 20, round(e["base"] + (b_elo - 900) / e["slope"] + rng.gauss(0, 2)))))
     # surilishlar bir tekis, biroz notekis oraliqda
     times, t = [], 1.0
     step = (DURATION - 2.0) / reps

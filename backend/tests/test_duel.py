@@ -56,3 +56,33 @@ def test_leave_before_start_cancels():
     d = m.create(u("a")); m.join(d.code, u("b"))
     assert m.leave("b")[1] is False and len(d.players) == 1
     assert m.leave("a")[1] is True and d.code not in m.duels
+
+
+def test_exercises_caps_weekly_and_tasks():
+    import random
+    s, m = setup()
+    for ex, e in pushup.EXERCISES.items():
+        b = pushup.make_boss(1300, random.Random(2), ex)
+        assert 6 <= b["reps"] <= e["max"] - 20
+    boss = {"name": "B", "elo": 1300, "reps": 10, "times": []}
+    r = s.pushup_finish("a", 999, boss, ex="jack")
+    assert r["reps"] == pushup.EXERCISES["jack"]["max"]
+    s.pushup_finish("a", 30, boss, ex="squat")
+    info = s.pushup_info("a")
+    assert info["bests"]["jack"] == 110 and info["bests"]["squat"] == 30 and info["bests"]["pushup"] == 0
+    wk = s.pushup_weekly()
+    assert wk[0]["id"] == "a" and wk[0]["reps"] == 140 and wk[0]["duels"] == 2
+    tasks = {t["key"]: t for t in s.tasks_today("a")}
+    assert tasks["fit3"]["n"] == 2 and tasks["fitwin"]["n"] == 1
+    with pytest.raises(ValueError):
+        pushup.ex_ok("burpee")
+
+
+def test_listed_rooms_and_exercise_matching():
+    s, m = setup()
+    d = m.create(u("a"), 0, False, lambda c: False, "squat", True)
+    assert [x["code"] for x in m.listing()] == [d.code] and m.listing()[0]["ex"] == "squat"
+    s.touch("c", "c"); s.grant_coins("c", 1000)
+    assert m.quick(u("c"), 0, ex="jack").code != m.quick(u("b"), 0, ex="squat").code   # boshqa mashq: boshqa xona
+    m.join(d.code, u("b"))
+    assert m.listing() == [] or all(x["code"] != d.code for x in m.listing())          # to'lgan xona ro'yxatdan ketadi
