@@ -1,6 +1,6 @@
 import { t } from "./i18n.js";
 import { useEffect, useRef, useState } from "react";
-import { Avatar, BOT, StakePicker, TopBar, shareLink } from "./ui.jsx";
+import { Avatar, BOT, GameSwitch, StakePicker, TopBar, shareLink } from "./ui.jsx";
 import { RepCounter } from "./repCounter.js";
 import { haptic, sfx } from "./sfx.js";
 
@@ -40,39 +40,36 @@ function Lobby({ data, go, profile, onBoss, busy, solo, send, err }) {
   const me = data?.me;
   const [stake, setStake] = useState(0);
   const [code, setCode] = useState("");
+  const [top, setTop] = useState(false);
   return (
-    <div className="screen">
-      <TopBar title={`💪 ${t("Surilish dueli")}`} onBack={solo ? null : () => go("home")} />
+    <div className="screen pu-lobby">
+      {!solo && <GameSwitch game="pushup" go={go} />}
       <LeagueCard me={me} />
       <button className="btn y wide" disabled={busy} onClick={onBoss}>🤖 {busy ? t("Yuklanmoqda…") : t("«Boss»ga qarshi")}<small>{t("Bepul mashq, tanga va XP olasiz")}</small></button>
 
-      <div className="lbl">⚔️ {t("1vs1: haqiqiy raqib bilan")}</div>
       <div className="panel pu-pvp">
+        <b>⚔️ {t("1vs1: haqiqiy raqib bilan")}</b>
         <StakePicker value={stake} onChange={setStake} coins={profile?.coins ?? 0} />
-        <button className="btn p wide" onClick={() => send({ type: "duel_quick", stake })}>⚡ {t("Raqib qidirish")}</button>
-        <button className="btn b wide" onClick={() => send({ type: "duel_create", stake })}>🏠 {t("Xona yaratish")}</button>
+        <div className="pu-two">
+          <button className="btn p" onClick={() => send({ type: "duel_quick", stake })}>⚡ {t("Raqib qidirish")}</button>
+          <button className="btn b" onClick={() => send({ type: "duel_create", stake })}>🏠 {t("Xona yaratish")}</button>
+        </div>
         <div className="pu-join">
           <input value={code} maxLength={5} placeholder={t("Xona kodi")} onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z]/g, "").toUpperCase())} />
           <button className="btn b small" disabled={code.length !== 5} onClick={() => send({ type: "duel_join", code })}>{t("Kirish")}</button>
         </div>
       </div>
-
-      <ul className="botnotes">
-        <li>{t("Telefonni yerga qo'ying: yelka, tirsak va qo'llaringiz kadrda ko'rinsin.")}</li>
-        <li>{t("{n} soniyada raqibdan ko'proq surilish qiling. Kamera surilishlarni o'zi sanaydi.", { n: data?.duration ?? 30 })}</li>
-        <li>{t("«Boss»ga qarshi: 🪙 +40 va ✨ +60 XP (yutqazsangiz +10 / +20), kuniga {n} ta duel.", { n: data?.daily ?? 10 })}</li>
-        <li>{t("1vs1 tikish: ikkalangiz tikasiz, g'olib hammasini oladi, durang bo'lsa qaytariladi.")}</li>
-      </ul>
+      <small className="hint">{t("Telefonni yerga qo'ying: yelka, tirsak va qo'llaringiz kadrda ko'rinsin.")}</small>
       {!!data?.top?.length && (
         <>
-          <div className="lbl">{t("Eng kuchlilar")}</div>
-          <div className="panel pu-top">
+          <button className="link" onClick={() => setTop(!top)}>🏆 {t("Eng kuchlilar")} {top ? "▴" : "▾"}</button>
+          {top && <div className="panel pu-top">
             {data.top.map((r, i) => (
               <div key={r.id} className={"pu-row" + (r.id === profile?.id ? " me" : "")}>
                 <span>{i + 1}</span><Avatar p={r} size={30} /><b>{r.name}</b><small>{r.league}</small><em>{r.elo}</em>
               </div>
             ))}
-          </div>
+          </div>}
         </>
       )}
       {err && <div className="toast">{err}</div>}

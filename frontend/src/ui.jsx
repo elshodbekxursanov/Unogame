@@ -132,3 +132,14 @@ export function TitleBadge({ id }) {
   if (!t || id === "title_new") return null;
   return <small className={`tbadge ${t.shine ? "shine" : ""}`} style={titleStyle(id)}>{t.icon} {tr(t.name)}</small>;
 }
+
+// Tepa burchakdagi o'yin tanlagich: Uno yoki Push-up
+export function GameSwitch({ game, go }) {
+  const pick = (g) => { try { localStorage.setItem("kj-game", g); } catch { /* xotira yopiq */ } go(g === "pushup" ? "pushup" : "home"); };
+  return (
+    <div className="gswitch" role="tablist">
+      <button role="tab" aria-selected={game === "uno"} className={game === "uno" ? "on" : ""} onClick={() => game !== "uno" && pick("uno")}>🎴 Uno</button>
+      <button role="tab" aria-selected={game === "pushup"} className={game === "pushup" ? "on" : ""} onClick={() => game !== "pushup" && pick("pushup")}>💪 Push-up</button>
+    </div>
+  );
+}

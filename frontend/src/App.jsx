@@ -42,7 +42,7 @@ export default function App() {
   const pendingGo = useRef(null);                 // o'yindan chiqqach qaysi ekranga o'tish ("coins": tanga olish)
   const entry = useRef(null);                     // obuna to'sib qo'ygan amal: obuna bo'lgach o'zi bajariladi
   const inRoom = useRef(false);                   // qayta ulanishda: xona yo'qolganini bilish uchun
-  const [screen, setScreen] = useState("home");
+  const [screen, setScreen] = useState(() => { try { return localStorage.getItem("kj-game") === "pushup" && !__OFFLINE__ ? "pushup" : "home"; } catch { return "home"; } });
   const [profile, setProfile] = useState(null);
   const [rooms, setRooms] = useState(null);
   const [rank, setRank] = useState(null);

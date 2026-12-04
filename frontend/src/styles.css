@@ -587,3 +587,10 @@ html, body { overflow-x:hidden; }
 .badge.medal { background:transparent !important; border:0 !important; font-size:20px; right:-10px; bottom:-8px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
 .placelist { width:100%; padding:8px 12px; display:flex; flex-direction:column; gap:4px; max-height:190px; overflow-y:auto; }
 .prow { display:flex; align-items:center; gap:10px; font-weight:700; padding:3px 0; } .prow b { width:30px; text-align:center; } .prow.me { color:#ffe27a; }
+/* o'yin tanlagich (Uno | Push-up) */
+.gswitch { align-self:flex-end; display:inline-flex; padding:3px; gap:2px; border-radius:999px; background:rgba(0,0,0,.32); border:1px solid var(--line); }
+.gswitch button { border:0; background:transparent; color:#fff; font-weight:800; font-size:13px; padding:6px 12px; border-radius:999px; opacity:.75; }
+.gswitch button.on { background:linear-gradient(135deg,var(--a1),var(--a2)); color:var(--atext); opacity:1; }
+.pu-lobby { gap:10px; } .pu-lobby .pu-pvp { padding:10px; gap:8px; }
+.pu-two { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .pu-two .btn { font-size:15px; padding:10px 8px; }
+.pu-lobby .stakebox .lbl { display:none; }
