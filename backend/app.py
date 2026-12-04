@@ -556,7 +556,7 @@ async def ws_endpoint(ws: WebSocket):
                     if not g:
                         raise GameError("o'yin boshlanmagan")
                     if t == "play":
-                        g.play(pid, int(msg["index"]), msg.get("color"), bool(msg.get("uno")))
+                        g.play(pid, int(msg["index"]), msg.get("color"), bool(msg.get("uno")), [int(x) for x in (msg.get("more") or [])][:10])
                     elif t == "draw":
                         g.draw(pid)
                     elif t == "pass":

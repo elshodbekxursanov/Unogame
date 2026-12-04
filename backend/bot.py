@@ -37,6 +37,7 @@ RULES = (
     "• <b>Skip</b> keyingi o'yinchini o'tkazadi, <b>Reverse</b> yo'nalishni almashtiradi, <b>+2</b> keyingisiga 2 karta beradi.\n"
     "• <b>Wild</b> rangni o'zgartiradi. <b>+4</b> keyingisiga 4 karta beradi, uni faqat qo'lingizda hozirgi rangdagi karta bo'lmaganda tashlash mumkin.\n"
     f"• Bitta karta qolganda <b>{CALL}</b> tugmasini bosing. Aytmasangiz, raqib sizni ushlab olsa, 2 karta olasiz.\n"
+    "• Qo'lingizda bir xil qiymatdagi (masalan, 3 ta «7», 2 ta «+2» yoki «+4») kartalar bo'lsa, hammasini bir yurishda tashlashingiz mumkin: 2 ta Skip ikki o'yinchini o'tkazadi, 3 ta +2 keyingisiga 6 karta beradi.\n"
     "• Har yurishga 40 soniya. Kechiksangiz, sizning o'rningizga avtomatik yuriladi."
 )
 HELP = (

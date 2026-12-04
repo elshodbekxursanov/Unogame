@@ -20,6 +20,7 @@ function tickerText(last, nameOf) {
   if (last.a === "play") {
     let out = `${n}: ${cardName(last.card)}`;
     if (last.card.c === "W") out += ` → ${t(COLOR_NAMES[last.color])}`;
+    if (last.count > 1) out += ` ×${last.count}`;
     if (last.victim && last.n > 0) out += `  •  ${t("{name} {n} ta oladi", { name: nameOf(last.victim), n: last.n })}`;
     if (last.victim && last.card.v === "skip") out += `  •  ${t("{name} o'tkazadi", { name: nameOf(last.victim) })}`;
     return out;
@@ -37,6 +38,8 @@ export default function Game({ state, send, emojis = [], onBuy }) {
   const isHost = state.host === me;
   const myTurn = g.turn === me && !g.winner;
   const [pickFor, setPickFor] = useState(null);
+  const [multi, setMulti] = useState(null);         // bir xil qiymatli kartalar: nechta tashlashni tanlash {i, same}
+  const [moreIdx, setMoreIdx] = useState([]);        // birga tashlanadigan qo'shimcha kartalar (rang tanlashdan keyin yuboriladi)
   const [uno, setUno] = useState(false);
   const [menu, setMenu] = useState(false);
   const [left, setLeft] = useState(0);
@@ -128,11 +131,16 @@ export default function Game({ state, send, emojis = [], onBuy }) {
   const play = (i) => {
     if (dealing || !myTurn || !g.playable[i]) return;
     haptic("light");
-    if (g.hand[i].c === "W") return setPickFor(i);
-    send({ type: "play", index: i, uno });
+    const same = g.drawn === null ? g.hand.map((c, j) => j).filter((j) => j !== i && g.hand[j].v === g.hand[i].v) : [];
+    if (same.length > 0) return setMulti({ i, same });     // bir xil qiymatdagi boshqa kartalar ham bor: nechtasini tashlaysiz?
+    launch(i, []);
+  };
+  const launch = (i, more) => {
+    if (g.hand[i].c === "W") { setMoreIdx(more); return setPickFor(i); }
+    send({ type: "play", index: i, more, uno });
     setUno(false);
   };
-  const chooseColor = (c) => { send({ type: "play", index: pickFor, color: c, uno }); setPickFor(null); setUno(false); };
+  const chooseColor = (c) => { send({ type: "play", index: pickFor, more: moreIdx, color: c, uno }); setPickFor(null); setMoreIdx([]); setUno(false); };
   const onUno = () => (lastOne ? send({ type: "uno" }) : setUno(!uno));
 
   // qo'ldagi kartalarni yoy shaklida joylash
@@ -261,6 +269,7 @@ export default function Game({ state, send, emojis = [], onBuy }) {
           return (
             <div key={i} className={`hc ${dealing ? "dealt" : ""}`} style={{ left: `calc(50% + ${dx}px)`, zIndex: i, transform: `translateY(${drop + (can ? -22 : 0)}px) rotate(${(j - mid) * ang}deg)` }}>
               <Card card={c} disabled={!can} onClick={() => play(i)} />
+              {can && g.drawn === null && g.hand.filter((x) => x.v === c.v).length > 1 && <i className="mbadge">×{g.hand.filter((x) => x.v === c.v).length}</i>}
             </div>
           );
         })}
@@ -297,6 +306,23 @@ export default function Game({ state, send, emojis = [], onBuy }) {
               ? <button className="btn y" onClick={() => send({ type: "rematch" })}>▶ {t("Qayta o'ynash")}</button>
               : <p className="hint">{t("Xona egasi yangi o'yin boshlashini kuting…")}</p>}
             <button className="btn p" onClick={() => send({ type: "leave" })}>🏠 {t("Bosh sahifa")}</button>
+          </div>
+        </div>
+      )}
+      {multi && (
+        <div className="modal" onClick={() => setMulti(null)}>
+          <div className="sheet panel multisheet" onClick={(e) => e.stopPropagation()}>
+            <h3>{t("Nechta karta tashlaysiz?")}</h3>
+            {Array.from({ length: multi.same.length + 1 }).map((_, k) => {
+              const c = k + 1;
+              return (
+                <button key={c} className="btn y wide multibtn" onClick={() => { const more = multi.same.slice(0, c - 1); const i = multi.i; setMulti(null); launch(i, more); }}>
+                  <span className="mcards">{Array.from({ length: Math.min(c, 4) }).map((_, q) => <Card key={q} card={g.hand[multi.i]} small />)}</span>
+                  {c === 1 ? t("Faqat 1 ta") : c === multi.same.length + 1 ? t("Hammasi: {n} ta", { n: c }) : t("{n} ta", { n: c })}
+                </button>
+              );
+            })}
+            <button className="link" onClick={() => setMulti(null)}>{t("Bekor qilish")}</button>
           </div>
         </div>
       )}

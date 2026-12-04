@@ -174,3 +174,72 @@ def test_eight_players_play():
     assert all(len(g.hands[p]) == 7 for p in ids)
     with pytest.raises(GameError):
         Game([f"p{i}" for i in range(9)])
+
+
+def hand_of(g, pid, cards):
+    g.hands[pid] = [dict(c) for c in cards]
+
+
+def test_play_multiple_same_number():
+    g = make(3)
+    col = g.color
+    other = next(c for c in "RYGB" if c != col)
+    hand_of(g, "p0", [{"c": col, "v": "7"}, {"c": other, "v": "7"}, {"c": "R", "v": "7"}, {"c": "G", "v": "2"}])
+    g.top["v"] = "7"                                            # ustki karta ham "7" bo'lsin: rangi farq qilsa ham mos
+    n_discard = len(g.discard)
+    g.play("p0", 1, None, False, [0, 2])                        # 3 ta "7" bir yurishda; oxirgisi (index=1) ustiga tushadi
+    assert len(g.hands["p0"]) == 1 and len(g.discard) == n_discard + 3
+    assert g.top["c"] == other and g.color == other and g.current == "p1"
+    assert g.log[-1]["count"] == 3
+
+
+def test_play_multiple_draw_cards_stack():
+    g = make(4)
+    hand_of(g, "p0", [{"c": g.color, "v": "+2"}, {"c": "R", "v": "+2"}, {"c": "B", "v": "+2"}, {"c": "Y", "v": "1"}])
+    before = len(g.hands["p1"])
+    g.play("p0", 0, None, False, [1, 2])                        # 3 ta +2 = 6 karta
+    assert len(g.hands["p1"]) == before + 6 and g.current == "p2"
+    g = make(4)
+    c = g.color
+    hand_of(g, "p0", [{"c": "W", "v": "+4"}, {"c": "W", "v": "+4"}, {"c": "W", "v": "+4"}, {"c": "Y" if c != "Y" else "B", "v": "1"}])
+    g.hands["p0"][3]["c"] = "R" if c != "R" else "G"             # hozirgi rangdagi karta yo'q: +4 mumkin
+    before = len(g.hands["p1"])
+    g.play("p0", 0, "G", False, [1, 2])                          # 3 ta +4 = 12 karta
+    assert len(g.hands["p1"]) == before + 12 and g.color == "G"
+
+
+def test_play_multiple_skip_and_reverse():
+    g = make(5)
+    hand_of(g, "p0", [{"c": g.color, "v": "skip"}, {"c": "R", "v": "skip"}, {"c": "B", "v": "1"}])
+    g.play("p0", 0, None, False, [1])                            # 2 ta skip: p1 va p2 o'tkaziladi
+    assert g.current == "p3"
+    g = make(5)
+    hand_of(g, "p0", [{"c": g.color, "v": "reverse"}, {"c": "R", "v": "reverse"}, {"c": "B", "v": "1"}])
+    g.play("p0", 0, None, False, [1])                            # 2 ta reverse: yo'nalish o'zgarmaydi
+    assert g.direction == 1 and g.current == "p1"
+    g = make(5)
+    hand_of(g, "p0", [{"c": g.color, "v": "reverse"}, {"c": "R", "v": "reverse"}, {"c": "G", "v": "reverse"}, {"c": "B", "v": "1"}])
+    g.play("p0", 0, None, False, [1, 2])                         # 3 ta reverse: bir marta o'zgaradi
+    assert g.direction == -1 and g.current == "p4"
+
+
+def test_play_multiple_validation_and_win():
+    g = make(3)
+    col = g.color
+    hand_of(g, "p0", [{"c": col, "v": "5"}, {"c": col, "v": "6"}, {"c": "R", "v": "9"}])
+    with pytest.raises(GameError):
+        g.play("p0", 0, None, False, [1])                        # qiymatlari har xil
+    with pytest.raises(GameError):
+        g.play("p0", 0, None, False, [0])                        # o'zi bilan takror
+    with pytest.raises(GameError):
+        g.play("p0", 0, None, False, [7])                        # noto'g'ri indeks
+    hand_of(g, "p0", [{"c": col, "v": "4"}, {"c": "Y" if col != "Y" else "B", "v": "4"}])
+    g.play("p0", 0, None, False, [1])                            # hamma kartani birdan tashlab yutdi
+    assert g.winner == "p0"
+    # tortilgan karta bilan birga tashlab bo'lmaydi
+    g = make(3)
+    c = {"c": g.color, "v": "3"}
+    g.hands["p0"] = [dict(c), dict(c), {"c": "R", "v": "9"}]
+    g.drawn = g.hands["p0"][0]
+    with pytest.raises(GameError):
+        g.play("p0", 0, None, False, [1])

@@ -157,6 +157,7 @@ T = {
                "• <b>Skip</b> пропускает ход следующего, <b>Reverse</b> меняет направление, <b>+2</b> заставляет следующего взять 2 карты.\n"
                "• <b>Wild</b> меняет цвет. <b>+4</b> даёт следующему 4 карты, его можно сыграть, только если нет карты текущего цвета.\n"
                f"• Когда остаётся одна карта, нажмите <b>{CALL['ru']}</b>. Если не нажали и соперник поймал — берёте 2 карты.\n"
+               "• Если на руках несколько карт одного значения (например, три «7», две «+2» или «+4»), их можно сыграть за один ход: две Skip пропускают двух игроков, три +2 дают следующему 6 карт.\n"
                "• На ход даётся 40 секунд. При задержке за вас сходят автоматически."),
         "en": (f"<b>{BRAND} rules</b>\n"
                "• Goal: be the first to get rid of all your cards.\n"
@@ -164,6 +165,7 @@ T = {
                "• <b>Skip</b> skips the next player, <b>Reverse</b> flips direction, <b>+2</b> makes the next player draw 2.\n"
                "• <b>Wild</b> changes the colour. <b>+4</b> makes the next player draw 4; you may play it only if you hold no card of the current colour.\n"
                f"• With one card left press <b>{CALL['en']}</b>. If you forget and an opponent catches you, you draw 2 cards.\n"
+               "• If you hold several cards of the same value (e.g. three “7”s, two “+2”s or “+4”s), you can play them all in one turn: two Skips skip two players, three +2s make the next player draw 6.\n"
                "• Each turn is 40 seconds. If you're too slow, a move is made for you automatically."),
     },
     "help": {

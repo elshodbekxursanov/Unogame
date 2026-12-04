@@ -106,12 +106,21 @@ class Game:
         return cards
 
     # --- harakatlar ---
-    def play(self, pid: str, index: int, color: str | None = None, uno: bool = False):
+    def play(self, pid: str, index: int, color: str | None = None, uno: bool = False, more: list[int] | tuple = ()):
+        """Karta tashlash. more: shu bilan birga tashlanadigan boshqa kartalar indekslari (qo'lda bir xil qiymatli kartalar:
+        masalan 3 ta "7" yoki 2-3 ta "+2"/"+4"). Tashlangan `index` kartasi oxirgi bo'lib ustiga tushadi (rangi o'yin rangi bo'ladi)."""
         self._check_turn(pid)
         hand = self.hands[pid]
-        if not 0 <= index < len(hand):
+        extra_idx = list(more)
+        idxs = extra_idx + [index]
+        if len(set(idxs)) != len(idxs) or any(not 0 <= i < len(hand) for i in idxs):
             raise GameError("noto'g'ri karta")
         card = hand[index]
+        if extra_idx:
+            if self.drawn is not None:
+                raise GameError("tortilgan kartani yolg'iz o'ynash mumkin")
+            if any(hand[i]["v"] != card["v"] for i in extra_idx):
+                raise GameError("faqat bir xil qiymatdagi kartalarni birga tashlash mumkin")
         if self.drawn is not None and card is not self.drawn:
             raise GameError("faqat tortilgan kartani o'ynash mumkin")
         if not self.playable(card, hand):
@@ -122,32 +131,37 @@ class Game:
             raise GameError("rang tanlang")
 
         self.vulnerable = None
-        hand.pop(index)
-        self.discard.append(card)
+        played = [hand[i] for i in idxs]                 # oxirgisi (index) ustiga tushadi
+        for i in sorted(idxs, reverse=True):
+            hand.pop(i)
+        self.discard.extend(played)
         self.color = color if card["c"] == "W" else card["c"]
         self.drawn = None
+        k = len(played)
+        multi = {"count": k} if k > 1 else {}
 
         if not hand:
             self.winner = pid
-            self._log(p=pid, a="play", card=card, color=self.color)
+            self._log(p=pid, a="play", card=card, color=self.color, **multi)
             return
         if len(hand) == 1 and not uno:
             self.vulnerable = pid  # boshqalar "ushlashi" mumkin
 
         v = card["v"]
         n = len(self.players)
-        extra = {}
+        extra = dict(multi)
         if v == "reverse":
-            self.direction *= -1
+            if k % 2 == 1:
+                self.direction *= -1
             self.turn = self._next(2 if n == 2 else 1)
         elif v == "skip":
-            extra = {"victim": self.players[self._next()], "n": 0}
-            self.turn = self._next(2)
+            extra.update({"victim": self.players[self._next()], "n": 0})
+            self.turn = self._next(k + 1)                # k ta o'yinchi o'tkazib yuboriladi
         elif v in ("+2", "+4"):
-            k = 2 if v == "+2" else 4
+            drawn = (2 if v == "+2" else 4) * k
             victim = self.players[self._next()]
-            self._draw(victim, k)
-            extra = {"victim": victim, "n": k}
+            self._draw(victim, drawn)
+            extra.update({"victim": victim, "n": drawn})
             self.turn = self._next(2)
         else:
             self.turn = self._next()
