@@ -26,8 +26,25 @@ function loadPose() {
 
 // Do'kondan olinadigan uslublar: liga qalqoni ranglari va skelet rangi (jang paytida chiziladi)
 const LG_SKIN = { lg_gold: ["#ffe27a", "#c98a12"], lg_neon: ["#4dfcff", "#b13dff"], lg_flame: ["#ffd36b", "#e5320f"], lg_ice: ["#d6f6ff", "#4aa3d9"] };
-const SKEL = { skel_mint: "#3ddc97", skel_orange: "#ff7a18", skel_blue: "#4aa3ff", skel_pink: "#ff6fb5", skel_gold: "#ffc83d" };
-const skelColor = (id, now = 0) => (id === "skel_rainbow" ? `hsl(${(now / 8) % 360} 90% 60%)` : SKEL[id] || SKEL.skel_mint);
+const SKEL = { skel_mint: "#3ddc97", skel_orange: "#ff7a18", skel_blue: "#4aa3ff", skel_pink: "#ff6fb5", skel_gold: "#ffc83d", skel_red: "#ff4d5e", skel_purple: "#b36bff", skel_cyan: "#4df0ff", skel_lime: "#b6ff3d", skel_white: "#ffffff", skel_neon: "#39ff14" };
+const HERO = { hero_athlete: "💪", hero_karate: "🥋", hero_ninja: "🥷", hero_robot: "🤖", hero_zombie: "🧟", hero_wolf: "🐺", hero_pirate: "🏴‍☠️", hero_lion: "🦁", hero_alien: "👽", hero_dino: "🦖", hero_vampire: "🧛", hero_mage: "🧙", hero_dragon: "🐉", hero_eagle: "🦅", hero_tiger: "🐯", hero_prince: "🤴", hero_super: "🦸", hero_flame: "🔥", hero_devil: "😈", hero_king: "👑", hero_ghost: "👻", hero_titan: "🗿" };
+const ARENA = {
+  arena_dark: "radial-gradient(ellipse at 50% -8%, #5a2aa8 0%, transparent 55%), linear-gradient(#1a0836,#0d0420)",
+  arena_purple: "radial-gradient(ellipse at 50% -8%, #b04bff 0%, transparent 60%), linear-gradient(#3a0d6b,#160430)",
+  arena_blue: "radial-gradient(ellipse at 50% -8%, #2f7bff 0%, transparent 60%), linear-gradient(#08265a,#030d24)",
+  arena_green: "radial-gradient(ellipse at 50% -8%, #1fbf7a 0%, transparent 60%), linear-gradient(#0a3b2a,#031610)",
+  arena_red: "radial-gradient(ellipse at 50% -8%, #ff3d4d 0%, transparent 60%), linear-gradient(#4a0a14,#1c0307)",
+  arena_sunset: "linear-gradient(#ff7a3d,#b0306e 45%,#2a0f5a)",
+  arena_gold: "radial-gradient(ellipse at 50% -8%, #ffd84a 0%, transparent 60%), linear-gradient(#5a3a05,#1c1202)",
+  arena_galaxy: "radial-gradient(circle at 20% 20%, #7a3dff 0, transparent 40%), radial-gradient(circle at 80% 60%, #ff3da8 0, transparent 40%), #080318",
+};
+const arenaBg = (id) => ARENA[id] || ARENA.arena_dark;
+function Hero({ id, size = 46 }) { return <div className="hero" style={{ width: size, height: size, fontSize: size * 0.55 }}>{HERO[id] || "💪"}</div>; }
+function TabBar({ tab, setTab, dot }) {
+  const tabs = [["fight", "🥊", "Jang"], ["tasks", "🎯", "Vazifa"], ["tour", "🏆", "Turnir"], ["hero", "🦸", "Qahramon"], ["shop", "🛍", "Do'kon"]];
+  return <div className="tabbar">{tabs.map(([k, ic, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><span>{ic}</span>{t(l)}{k === "tasks" && dot && <i className="dot" />}</button>)}</div>;
+}
+const skelColor = (id, now = 0) => (id === "skel_rainbow" ? `hsl(${(now / 8) % 360} 90% 60%)` : id === "skel_fire" ? `hsl(${20 + Math.abs(Math.sin(now / 160)) * 25} 100% 55%)` : SKEL[id] || SKEL.skel_mint);
 
 function Badge({ idx = 0, cls = "lgbadge", skin }) {
   const [a, b] = LG_SKIN[skin] || LG_COL[idx] || LG_COL[0];
@@ -73,26 +90,31 @@ function Tournament({ data, profile }) {
   );
 }
 
-function FitShop({ shop, profile, send, onBack, go }) {
-  const cats = shop?.fit_cats || { skel: "Skelet rangi", lgskin: "Liga qalqoni" };
-  const [cat, setCat] = useState("skel");
+function FitShop({ shop, profile, send, go, tab, setTab, heroes }) {
+  const all = shop?.fit_cats || { hero: "Qahramon", skel: "Skelet rangi", lgskin: "Liga qalqoni", arena: "Arena" };
+  const cats = heroes ? { hero: all.hero } : Object.fromEntries(Object.entries(all).filter(([k]) => k !== "hero"));
+  const [cat0, setCat] = useState(heroes ? "hero" : "skel");
+  const cat = cats[cat0] ? cat0 : Object.keys(cats)[0];
   useEffect(() => { send({ type: "shop" }); }, []); // eslint-disable-line
   const owned = new Set(profile?.owned || []);
   const eq = profile?.equip || {};
   const items = (shop?.items || []).filter((i) => i.cat === cat);
   return (
-    <div className="fit"><div className="fit-in">
-      <div className="hd"><button className="back" onClick={onBack}>←</button><div className="brand">{t("FIT DO'KON")}</div><div className="coinp">🪙 {(profile?.coins ?? 0).toLocaleString()}</div></div>
-      <div className="exs" style={{ gridTemplateColumns: `repeat(${Object.keys(cats).length},1fr)` }}>
+    <div className="fit" style={{ "--arena": arenaBg(eq.arena) }}><div className="fit-in">
+      <div className="hd"><div className="brand">{heroes ? t("QAHRAMONLAR") : t("FIT DO'KON")}</div><div className="coinp">🪙 {(profile?.coins ?? 0).toLocaleString()}</div></div>
+      {heroes && <div className="card me-card"><Hero id={eq.hero} size={64} /><div><b>{t(shop?.items?.find((i) => i.id === eq.hero)?.name || "Sportchi")}</b><small>{t("Tanlangan qahramon")}</small></div></div>}
+      {!heroes && <div className="exs cats">
         {Object.entries(cats).map(([k, name]) => <button key={k} className={"ex" + (cat === k ? " on" : "")} onClick={() => setCat(k)}><b>{t(name)}</b></button>)}
-      </div>
+      </div>}
       <div className="grid2">
         {items.map((it) => {
           const have = owned.has(it.id) || it.price === 0, on = eq[it.cat] === it.id;
           return (
-            <div key={it.id} className={"card item" + (on ? " on" : "")}>
+            <div key={it.id} className={"card item" + (on ? " on" : "") + (it.price >= 2000 ? " r3" : it.price >= 1000 ? " r2" : it.price >= 500 ? " r1" : "")}>
               <div className="pv">
-                {it.cat === "skel"
+                {it.cat === "hero" ? <Hero id={it.id} size={74} />
+                  : it.cat === "arena" ? <div className="arn" style={{ background: arenaBg(it.id) }} />
+                  : it.cat === "skel"
                   ? <svg viewBox="0 0 60 60"><g stroke={it.id === "skel_rainbow" ? "url(#rb)" : skelColor(it.id)} strokeWidth="4" strokeLinecap="round" fill="none"><defs><linearGradient id="rb"><stop offset="0" stopColor="#ff4d5e" /><stop offset=".33" stopColor="#ffd84a" /><stop offset=".66" stopColor="#3ddc97" /><stop offset="1" stopColor="#4aa3ff" /></linearGradient></defs><path d="M30 12v22M14 20l16-4 16 4M30 34l-10 18M30 34l10 18" /><circle cx="30" cy="8" r="3.5" fill={it.id === "skel_rainbow" ? "#fff" : skelColor(it.id)} /></g></svg>
                   : <Badge idx={2} skin={it.id} cls="lgbadge sm" />}
               </div>
@@ -107,11 +129,11 @@ function FitShop({ shop, profile, send, onBack, go }) {
       <p className="tip">{t("Faqat ko'rinish: o'yin natijasiga ta'sir qilmaydi.")}</p>
       <p className="tip">{t("Uno va Push-up uchun tanga bitta: bu yerda ham, Uno do'konida ham shu balans ishlatiladi.")}</p>
       <button className="sec" style={{ width: "100%" }} onClick={() => { send({ type: "shop" }); go("shop"); }}>🃏 {t("Uno do'koni")}</button>
-    </div></div>
+    </div><TabBar tab={tab} setTab={setTab} /></div>
   );
 }
 
-function Lobby({ data, du, tasks, go, profile, ex, setEx, onBoss, busy, send, err, onShop }) {
+function Lobby({ data, du, tasks, go, profile, ex, setEx, onBoss, busy, send, err, tab, setTab }) {
   const me = data?.me;
   const lg = me?.league || { name: "Rookie", idx: 0, lp: 0 };
   const [stake, setStake] = useState(0);
@@ -126,12 +148,14 @@ function Lobby({ data, du, tasks, go, profile, ex, setEx, onBoss, busy, send, er
     return () => clearInterval(i);
   }, []); // eslint-disable-line
   return (
-    <div className="fit"><div className="fit-in">
+    <div className="fit" style={{ "--arena": arenaBg(profile?.equip?.arena) }}><div className="fit-in">
       <div className="hd">
         <div className="brand">FIT DUEL</div>
-        <div className="hr"><button className="shopb" onClick={onShop} aria-label={t("Do'kon")}>🛍</button><GameSwitch game="pushup" go={go} /></div>
+        <div className="hr"><div className="coinp">🪙 {(profile?.coins ?? 0).toLocaleString()}</div><GameSwitch game="pushup" go={go} /></div>
       </div>
+      <div className="card me-card"><Hero id={profile?.equip?.hero} size={56} /><div><b>{profile?.name}</b><small>Lv.{profile?.level ?? 1}</small></div></div>
 
+      {tab === "fight" && <>
       <div className="card rank">
         <Badge idx={lg.idx} skin={profile?.equip?.lgskin} />
         <div className="rk">
@@ -168,7 +192,8 @@ function Lobby({ data, du, tasks, go, profile, ex, setEx, onBoss, busy, send, er
         {stake > 0 && <p className="tip" style={{ marginTop: 10 }}>{t("Hamma {n} 🪙 tikadi, g'olib hammasini oladi.", { n: stake })}</p>}
       </div>
 
-      {rooms.length > 0 && (
+      </>}
+      {tab === "fight" && rooms.length > 0 && (
         <div className="card">
           <div className="lbl"><span>🚪 {t("Ochiq xonalar")}</span></div>
           {rooms.map((r) => (
@@ -181,7 +206,7 @@ function Lobby({ data, du, tasks, go, profile, ex, setEx, onBoss, busy, send, er
         </div>
       )}
 
-      {fitTasks.length > 0 && (
+      {tab === "tasks" && fitTasks.length > 0 && (
         <div className="card">
           <div className="lbl"><span>🎯 {t("Bugungi topshiriqlar")}</span></div>
           {fitTasks.map((k) => (
@@ -195,9 +220,10 @@ function Lobby({ data, du, tasks, go, profile, ex, setEx, onBoss, busy, send, er
         </div>
       )}
 
-      <Tournament data={data} profile={profile} />
+      {tab === "tasks" && !fitTasks.length && <p className="tip">{t("Yuklanmoqda…")}</p>}
+      {tab === "tour" && <Tournament data={data} profile={profile} />}
 
-      {!!data?.top?.length && (
+      {tab === "tour" && !!data?.top?.length && (
         <div className="card">
           <div className="lbl"><span>🏆 {t("Reyting")}</span><span>ELO</span></div>
           {data.top.map((r, i) => (
@@ -208,9 +234,9 @@ function Lobby({ data, du, tasks, go, profile, ex, setEx, onBoss, busy, send, er
         </div>
       )}
 
-      <p className="tip">{t(EXERCISES[ex].tip)}</p>
+      {tab === "fight" && <p className="tip">{t(EXERCISES[ex].tip)}</p>}
       {err && <div className="toast2">{err}</div>}
-    </div></div>
+    </div><TabBar tab={tab} setTab={setTab} dot={fitTasks.some((k) => !k.claimed && k.n >= k.goal)} /></div>
   );
 }
 
@@ -297,7 +323,7 @@ function Battle({ mode, ex, boss, duel, oppReps, oppName, duration, profile, onD
       <canvas ref={canvas} />
       <div className="hud">
         <div className="top">
-          <div className="who"><Avatar p={profile} size={34} /><span>{t("Siz")}</span></div>
+          <div className="who"><Hero id={profile?.equip?.hero} size={34} /><span>{t("Siz")}</span></div>
           <div className="time">{phase === "go" ? `${left}s` : `${duration}s`}</div>
           <div className="who r"><Avatar p={{ id: "opp", name: oppName }} size={34} /><span>{oppName}</span></div>
         </div>
@@ -353,7 +379,8 @@ function Result({ r, profile, opp, ex, again, go }) {
 }
 
 export default function Pushup({ pu, du, tasks, shop, send, go, profile }) {
-  const [stage, setStage] = useState("lobby");   // lobby | wait | battle | submit | result | duel | shop
+  const [stage, setStage] = useState("lobby");   // lobby | wait | battle | submit | result | duel
+  const [tab, setTab] = useState("fight");     // fight | tasks | tour | hero | shop
   const [err, setErr] = useState("");
   const [boss, setBoss] = useState(null);
   const [res, setRes] = useState(null);          // {r, opp, ex}
@@ -393,12 +420,12 @@ export default function Pushup({ pu, du, tasks, shop, send, go, profile }) {
     }
   }, [du?.result]); // eslint-disable-line
 
-  const lobby = () => { setStage("lobby"); setMode("boss"); send({ type: "pushup_info" }); send({ type: "tasks" }); };
+  const lobby = () => { setStage("lobby"); setTab("fight"); setMode("boss"); send({ type: "pushup_info" }); send({ type: "tasks" }); };
   const fail = (m) => { setErr(m); setTimeout(() => setErr(""), 3500); if (mode === "duel") send({ type: "duel_leave" }); lobby(); };
   const startBoss = () => { setErr(""); setMode("boss"); if (send({ type: "pushup_start", ex })) setStage("wait"); };
   const oppName = mode === "duel" ? (duel?.players?.find((p) => p.id !== profile?.id)?.name || "?") : boss?.name;
 
-  if (stage === "shop") return <FitShop shop={shop} profile={profile} send={send} onBack={lobby} go={go} />;
+  if (stage === "lobby" && (tab === "hero" || tab === "shop")) return <FitShop shop={shop} profile={profile} send={send} go={go} tab={tab} setTab={setTab} heroes={tab === "hero"} />;
   if (stage === "result" && res) return <Result r={res.r} profile={profile} opp={res.opp} ex={res.ex} go={go} again={() => { if (mode === "duel") send({ type: "duel_state" }); lobby(); }} />;
   if (stage === "submit") return <div className="fit"><div className="fit-in" style={{ minHeight: "80vh", justifyContent: "center", alignItems: "center" }}><div className="spin" /><p className="tip">{t("Natija hisoblanmoqda…")}</p></div></div>;
   if ((stage === "battle" && boss) || (stage === "duel" && duel)) {
@@ -409,5 +436,5 @@ export default function Pushup({ pu, du, tasks, shop, send, go, profile }) {
                    onLeave={() => { send({ type: "duel_leave" }); lobby(); }}
                    onDone={(reps) => { setStage("submit"); send({ type: mode === "duel" ? "duel_done" : "pushup_done", reps, n: reps }); }} />;
   }
-  return <Lobby data={pu?.info} du={du} tasks={tasks} go={go} profile={profile} ex={ex} setEx={setEx} onBoss={startBoss} busy={stage === "wait"} send={send} err={err} onShop={() => setStage("shop")} />;
+  return <Lobby data={pu?.info} du={du} tasks={tasks} go={go} profile={profile} ex={ex} setEx={setEx} onBoss={startBoss} busy={stage === "wait"} send={send} err={err} tab={tab} setTab={setTab} />;
 }
