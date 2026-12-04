@@ -13,6 +13,7 @@ import Admin from "./Admin.jsx";
 import Rank from "./Rank.jsx";
 import Shop from "./Shop.jsx";
 import Withdraw from "./Withdraw.jsx";
+import Quick from "./Quick.jsx";
 import Rewards from "./Rewards.jsx";
 import Pushup from "./Pushup.jsx";
 import { applyTheme } from "./cosmetics.js";
@@ -38,6 +39,7 @@ export default function App() {
   const tries = useRef(0);
   const first = useRef(true);
   const [state, setState] = useState(null);       // xona holati (xonada bo'lsa)
+  const pendingGo = useRef(null);                 // o'yindan chiqqach qaysi ekranga o'tish ("coins": tanga olish)
   const entry = useRef(null);                     // obuna to'sib qo'ygan amal: obuna bo'lgach o'zi bajariladi
   const inRoom = useRef(false);                   // qayta ulanishda: xona yo'qolganini bilish uchun
   const [screen, setScreen] = useState("home");
@@ -141,7 +143,7 @@ export default function App() {
         else if (m.type === "react") window.dispatchEvent(new CustomEvent("kj-react", { detail: m }));
         else if (m.type === "admin_stats") setAdminStats(m);
         else if (m.type === "stats") setStats(m.stats);
-        else if (m.type === "left") { setState(null); setScreen("home"); sock.send(JSON.stringify({ type: "profile" })); }
+        else if (m.type === "left") { setState(null); setScreen(pendingGo.current || "home"); pendingGo.current = null; sock.send(JSON.stringify({ type: "profile" })); }
         else if (m.type === "error") {
           setError(tmsg(m.message)); sfx.error(); haptic("error");
           if (m.code === "auth") { fatal.current = true; setStatus("fatal"); }
@@ -197,10 +199,12 @@ export default function App() {
   }
 
   let view;
-  if (state?.started) view = <Game state={state} send={send} emojis={profile?.emojis} />;
+  if (state?.started) view = <Game state={state} send={send} emojis={profile?.emojis} onBuy={() => { pendingGo.current = "coins"; send({ type: "leave" }); }} />;
   else if (state) view = <Waiting state={state} send={send} />;
   else if (screen === "rooms") view = <Rooms rooms={rooms} stats={stats} send={send} go={go} />;
   else if (screen === "pushup") view = <Pushup du={du} pu={{ info: pu.info, start: pu.start, result: pu.result }} send={send} go={go} profile={profile} />;
+
+  else if (screen === "quick") view = <Quick go={go} send={send} profile={profile} />;
   else if (screen === "bots") view = <Bots go={go} send={send} profile={profile} />;
   else if (screen === "create") view = <CreateRoom go={go} send={send} defaultName={profile.name} profile={profile} />;
   else if (screen === "profile") view = <Profile profile={profile} go={go} />;

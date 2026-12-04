@@ -573,3 +573,17 @@ html, body { overflow-x:hidden; }
 .pu-pvp { padding:12px; display:flex; flex-direction:column; gap:10px; }
 .pu-join { display:flex; gap:8px; } .pu-join input { flex:1; border-radius:14px; border:1px solid var(--line); background:rgba(0,0,0,.25); color:#fff; padding:10px 14px; font-size:18px; font-weight:800; letter-spacing:.2em; text-align:center; text-transform:uppercase; }
 .btn small { display:block; font-weight:500; opacity:.85; }
+
+.buylink { align-self:flex-start; background:none; border:0; padding:2px 0; color:#ffd84a; font-weight:800; font-size:13px; text-decoration:underline; }
+.lossoffer { display:flex; flex-direction:column; gap:8px; width:100%; padding:12px; border-radius:16px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3); text-align:center; }
+
+/* bir nechta bir xil kartani birdan tashlash */
+.multisheet { align-items:stretch; }
+.multibtn { display:flex; align-items:center; justify-content:center; gap:12px; padding:10px 14px; font-size:16px; }
+.mcards { display:flex; } .mcards .ucard { margin-left:-18px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); } .mcards .ucard:first-child { margin-left:0; }
+.mbadge { position:absolute; top:-12px; left:50%; transform:translateX(-50%); background:#ffd84a; color:#2a1a00; font-style:normal; font-weight:900; font-size:11px; padding:0 6px; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,.35); pointer-events:none; z-index:5; }
+
+/* o'rinlar (do'stlar xonasi) */
+.badge.medal { background:transparent !important; border:0 !important; font-size:20px; right:-10px; bottom:-8px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+.placelist { width:100%; padding:8px 12px; display:flex; flex-direction:column; gap:4px; max-height:190px; overflow-y:auto; }
+.prow { display:flex; align-items:center; gap:10px; font-weight:700; padding:3px 0; } .prow b { width:30px; text-align:center; } .prow.me { color:#ffe27a; }

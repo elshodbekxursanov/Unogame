@@ -252,7 +252,8 @@ def finish(room):
     humans = [p for p in g.players if p not in room.bots]
     away = [p for p in humans if p in room.away and p != g.winner]
     players = [p for p in humans if p not in away]
-    room.rewards = store.record_game(g.winner, players, away, vs_bots=bool(room.bots), stake=room.stake)
+    room.rewards = store.record_game(g.winner, players, away, vs_bots=bool(room.bots), stake=room.stake,
+                                      placing=[p for p in g.out if p not in room.bots] if g.ranked else None)
     notes = []
     for pid in players:  # do'st taklifi bilan kelgan odam birinchi o'yinini tugatdi: mukofot
         bonus = store.settle_referral(pid)
@@ -428,7 +429,7 @@ async def ws_endpoint(ws: WebSocket):
                     elif t == "solo":
                         room = manager.solo(user, int(msg.get("bots", 3)), int(msg.get("stake", 0)))
                     else:
-                        room = manager.quick(user)
+                        room = manager.quick(user, int(msg.get("stake", 0)))
                     await attach(room, pid, ws)
                 elif t == "leave":
                     if room:
@@ -668,7 +669,7 @@ async def ws_endpoint(ws: WebSocket):
                     if not g:
                         raise GameError("o'yin boshlanmagan")
                     if t == "play":
-                        g.play(pid, int(msg["index"]), msg.get("color"), bool(msg.get("uno")))
+                        g.play(pid, int(msg["index"]), msg.get("color"), bool(msg.get("uno")), [int(x) for x in (msg.get("more") or [])][:10])
                     elif t == "draw":
                         g.draw(pid)
                     elif t == "pass":

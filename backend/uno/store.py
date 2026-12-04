@@ -920,35 +920,47 @@ class Store:
                                    "WHERE u.games>0 ORDER BY u.elo DESC, u.best DESC LIMIT ?", (n,)).fetchall()
         return [dict(r, league=pushup.league(r["elo"])["name"]) for r in rows]
 
-    def record_game(self, winner: str, players: list[str], left: list[str] = (), vs_bots: bool = False, stake: int = 0) -> dict:
+    def record_game(self, winner: str, players: list[str], left: list[str] = (), vs_bots: bool = False, stake: int = 0,
+                    placing: list[str] | None = None) -> dict:
         """O'yin tugadi. players: oxirigacha o'ynaganlar (faqat odamlar), left: chiqib ketganlar.
-        vs_bots: xonada botlar bor edi: kam mukofot, g'alaba reytingga yozilmaydi."""
+        vs_bots: xonada botlar bor edi: kam mukofot, g'alaba reytingga yozilmaydi.
+        placing: do'stlar xonasi (bir nechta o'rin): 1-, 2-, 3-... o'rinlar tartibida; mukofot o'ringa qarab kamayadi."""
         rewards = {}
+        ranked = bool(placing) and len(placing) >= 2 and not vs_bots
+        n_pl = len(placing) if ranked else 0
         with self.lock:
             mult = {} if vs_bots else self._pair_multipliers(list(players) + list(left))
             for pid in players:
                 m = mult.get(pid, 1.0)
-                won = pid == winner and m > 0         # mukofotsiz o'yinda g'alaba hisobga olinmaydi
+                place = (placing.index(pid) + 1 if pid in placing else n_pl) if ranked else (1 if pid == winner else 0)
+                won = place == 1 and m > 0            # mukofotsiz o'yinda g'alaba hisobga olinmaydi
                 if vs_bots:
                     coins, xp = (BOT_WIN_COINS, BOT_WIN_XP) if won else (BOT_PLAY_COINS, BOT_PLAY_XP)
                     self.db.execute(
                         "UPDATE players SET bot_games=bot_games+1, bot_wins=bot_wins+?, coins=coins+?, xp=xp+? WHERE id=?",
                         (1 if won else 0, coins, xp, pid),
                     )
-                elif won:
-                    coins, xp = int(WIN_COINS * m), int(WIN_XP * m)
-                    self.db.execute(
-                        "UPDATE players SET games=games+1, wins=wins+1, streak=streak+1, "
-                        "best_streak=MAX(best_streak, streak+1), coins=coins+?, xp=xp+? WHERE id=?",
-                        (coins, xp, pid),
-                    )
                 else:
-                    coins, xp = int(PLAY_COINS * m), int(PLAY_XP * m)
-                    self.db.execute(
-                        "UPDATE players SET games=games+1, streak=0, coins=coins+?, xp=xp+? WHERE id=?",
-                        (coins, xp, pid),
-                    )
+                    if ranked:   # o'ringa qarab: 1-o'rin eng ko'p, har keyingisi kamroq
+                        coins = max(PLAY_COINS, WIN_COINS * (n_pl - place + 1) // n_pl)
+                        xp = max(PLAY_XP, WIN_XP * (n_pl - place + 1) // n_pl)
+                    else:
+                        coins, xp = (WIN_COINS, WIN_XP) if pid == winner else (PLAY_COINS, PLAY_XP)
+                    coins, xp = int(coins * m), int(xp * m)
+                    if won:
+                        self.db.execute(
+                            "UPDATE players SET games=games+1, wins=wins+1, streak=streak+1, "
+                            "best_streak=MAX(best_streak, streak+1), coins=coins+?, xp=xp+? WHERE id=?",
+                            (coins, xp, pid),
+                        )
+                    else:
+                        self.db.execute(
+                            "UPDATE players SET games=games+1, streak=0, coins=coins+?, xp=xp+? WHERE id=?",
+                            (coins, xp, pid),
+                        )
                 rewards[pid] = {"coins": coins, "xp": xp}
+                if ranked:
+                    rewards[pid]["place"] = place
                 if m < 1:
                     rewards[pid]["reduced"] = True        # bir xil raqib bilan ko'p o'ynagani uchun mukofot kamaytirildi
                 self._bump(pid, "play3")
@@ -964,14 +976,21 @@ class Store:
                     self.db.execute("UPDATE players SET games=games+1, streak=0 WHERE id=?", (pid,))
                 rewards[pid] = {"coins": 0, "xp": 0}
             if stake:
-                # Tikish: tikilgan tanga o'yin boshida yechilgan. G'olib yutuqni oladi; yutuq 'locked': pulga yechilmaydi (qimor bo'lmasligi uchun).
+                # Tikish: tikilgan tanga o'yin boshida yechilgan. Yutuq 'locked': pulga yechilmaydi (qimor bo'lmasligi uchun).
                 humans = list(players) + list(left)
-                payout = int(stake * 1.5) if vs_bots else stake * len(humans)
                 for pid in humans:
                     rewards.setdefault(pid, {"coins": 0, "xp": 0})["stake"] = stake
-                if winner in humans:
-                    self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (payout, payout, winner))
-                    rewards[winner]["stake_win"] = payout
+                if vs_bots:
+                    winners = {winner: int(stake * 1.5)} if winner in humans else {}
+                elif ranked:     # 2 kishi: hammasi g'olibga; 3+: 1-o'rin 50%, 2-o'rin 30%, 3-o'rin 20%
+                    pot = stake * len(humans)
+                    split = [1.0] if len(placing) == 2 else [0.5, 0.3, 0.2]
+                    winners = {p: int(pot * share) for p, share in zip(placing, split) if p in humans}
+                else:
+                    winners = {winner: stake * len(humans)} if winner in humans else {}
+                for pid, payout in winners.items():
+                    self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (payout, payout, pid))
+                    rewards[pid]["stake_win"] = payout
             self.db.commit()
         return rewards
 

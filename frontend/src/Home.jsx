@@ -59,7 +59,7 @@ export default function Home({ profile, stats, go, send, demo }) {
         {demo
           ? <button className="btn y big" onClick={() => go("bots")}>🎴 {t("Klassik")}<small>{t("Kompyuterga qarshi, tasodifiy raqiblar")}</small></button>
           : <>
-              <button className="btn y big" onClick={() => send({ type: "quick" })}>▶ {t("O'ynash")}<small>{t("Onlayn, boshqa o'yinchilar bilan")}</small></button>
+              <button className="btn y big" onClick={() => go("quick")}>▶ {t("O'ynash")}<small>{t("Onlayn, boshqa o'yinchilar bilan")}</small></button>
               <button className="btn p" onClick={() => go("bots")}>🎴 {t("Klassik")}<small>{t("Kompyuterga qarshi, tasodifiy raqiblar")}</small></button>
             </>}
         {!demo && <button className="btn p" onClick={() => go("pushup")}>💪 {t("Surilish dueli")}<small>{t("Kamera sanaydi, «Boss»ga qarshi 30 soniya")}</small></button>}

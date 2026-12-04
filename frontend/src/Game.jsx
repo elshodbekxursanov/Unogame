@@ -20,6 +20,8 @@ function tickerText(last, nameOf) {
   if (last.a === "play") {
     let out = `${n}: ${cardName(last.card)}`;
     if (last.card.c === "W") out += ` → ${t(COLOR_NAMES[last.color])}`;
+    if (last.count > 1) out += ` ×${last.count}`;
+    if (last.place) out += `  •  ${t("{name} {n}-o'rinni egalladi", { name: n, n: last.place })}`;
     if (last.victim && last.n > 0) out += `  •  ${t("{name} {n} ta oladi", { name: nameOf(last.victim), n: last.n })}`;
     if (last.victim && last.card.v === "skip") out += `  •  ${t("{name} o'tkazadi", { name: nameOf(last.victim) })}`;
     return out;
@@ -31,12 +33,14 @@ function tickerText(last, nameOf) {
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s % 60) % 60).padStart(2, "0")}`;
 
-export default function Game({ state, send, emojis = [] }) {
+export default function Game({ state, send, emojis = [], onBuy }) {
   const g = state.game;
   const me = state.me;
   const isHost = state.host === me;
   const myTurn = g.turn === me && !g.winner;
   const [pickFor, setPickFor] = useState(null);
+  const [multi, setMulti] = useState(null);         // bir xil qiymatli kartalar: nechta tashlashni tanlash {i, same}
+  const [moreIdx, setMoreIdx] = useState([]);        // birga tashlanadigan qo'shimcha kartalar (rang tanlashdan keyin yuboriladi)
   const [uno, setUno] = useState(false);
   const [menu, setMenu] = useState(false);
   const [left, setLeft] = useState(0);
@@ -111,7 +115,8 @@ export default function Game({ state, send, emojis = [] }) {
   // tovushlar
   useEffect(() => { if (g.discard_n !== prevN.current) { prevN.current = g.discard_n; sfx.play(); } }, [g.discard_n]);
   useEffect(() => { if (myTurn) { sfx.turn(); haptic("medium"); } }, [myTurn]);
-  useEffect(() => { if (g.winner) (g.winner === me ? sfx.win() : sfx.lose()); }, [g.winner]); // eslint-disable-line
+  useEffect(() => { if (g.winner) (g.winner === me || (g.ranked && (g.out ?? []).indexOf(me) < 3 && g.out.indexOf(me) >= 0) ? sfx.win() : sfx.lose()); }, [g.winner]); // eslint-disable-line
+  useEffect(() => { if (!g.winner && (g.out ?? []).includes(me)) sfx.win(); }, [(g.out ?? []).length]); // eslint-disable-line
 
   const nameOf = (id) => (id === me ? t("Siz") : state.players.find((p) => p.id === id)?.name ?? id);
   const meIdx = state.players.findIndex((p) => p.id === me);
@@ -125,14 +130,22 @@ export default function Game({ state, send, emojis = [] }) {
   const canCatch = g.vulnerable && g.vulnerable !== me && !g.winner;
   const lastOne = g.vulnerable === me && !g.winner;
 
+  // bir xil qiymatli kartalar guruhi: biri mos kelsa, hammasini birga tashlash mumkin (mos kelmaydigani ham bosiladigan bo'ladi)
+  const groupOf = (i) => (g.drawn === null ? g.hand.map((c, j) => j).filter((j) => j !== i && g.hand[j].v === g.hand[i].v) : []);
+  const canTap = (i) => g.playable[i] || groupOf(i).length > 0;   // bir xil qiymatli 2+ karta har doim birga tashlanadi
   const play = (i) => {
-    if (dealing || !myTurn || !g.playable[i]) return;
+    if (dealing || !myTurn || !canTap(i)) return;
     haptic("light");
-    if (g.hand[i].c === "W") return setPickFor(i);
-    send({ type: "play", index: i, uno });
+    const same = groupOf(i);
+    if (same.length > 0) return setMulti({ i, same, solo: !!g.playable[i] });     // nechtasini tashlaysiz?
+    launch(i, []);
+  };
+  const launch = (i, more) => {
+    if (g.hand[i].c === "W") { setMoreIdx(more); return setPickFor(i); }
+    send({ type: "play", index: i, more, uno });
     setUno(false);
   };
-  const chooseColor = (c) => { send({ type: "play", index: pickFor, color: c, uno }); setPickFor(null); setUno(false); };
+  const chooseColor = (c) => { send({ type: "play", index: pickFor, more: moreIdx, color: c, uno }); setPickFor(null); setMoreIdx([]); setUno(false); };
   const onUno = () => (lastOne ? send({ type: "uno" }) : setUno(!uno));
 
   // qo'ldagi kartalarni yoy shaklida joylash
@@ -144,6 +157,9 @@ export default function Game({ state, send, emojis = [] }) {
   const ang = Math.min(6, 44 / Math.max(n - 1, 1));
   const rotations = [-14, 9, -3];
   const iWon = g.winner === me;
+  const MEDAL = ["🥇", "🥈", "🥉"];
+  const medalOf = (i) => MEDAL[i] ?? `#${i + 1}`;
+  const myPlace = (g.out ?? []).indexOf(me) + 1;          // do'stlar xonasida: kartam tugagan o'rnim (0 = hali o'ynayapman)
   // kartalar uchib borishi: o'yinchining o'rnidan markazga (tashlanganda) va kolodadan o'yinchiga (olinganda)
   const tw = tableRef.current?.offsetWidth || 360, th = tableRef.current?.offsetHeight || 420;
   const vecTo = (pid, base) => {
@@ -169,6 +185,7 @@ export default function Game({ state, send, emojis = [] }) {
         {seats.map(({ p, k, a, cos, sin }) => {
           const isMe = k === 0;
           const cnt = Math.min(g.counts[p.id], shown(state.players.findIndex((x) => x.id === p.id)));
+          const place = (g.out ?? []).indexOf(p.id) + 1;      // kartasi tugagan: o'rin
           const active = g.turn === p.id && !g.winner;
           return (
             <div key={p.id} className="seat" style={{ left: `${50 + 40 * cos}%`, top: `${50 + 41 * sin}%` }}>
@@ -189,7 +206,7 @@ export default function Game({ state, send, emojis = [] }) {
               <div className={`avwrap ${active ? `active ${p.aura || ""}` : ""} ${p.id === state.host ? "host" : ""}`}
                    style={active ? { background: `conic-gradient(#ffd54f ${pct}%, rgba(255,255,255,.22) 0)` } : undefined}>
                 <Avatar p={p} size={50} />
-                <span className="badge">{cnt}</span>
+                {place > 0 ? <span className="badge medal">{medalOf(place - 1)}</span> : <span className="badge">{cnt}</span>}
                 {cnt === 1 && <span className="unotag">{t(BRAND.call)}</span>}
               </div>
               <div className="pname">{p.title && p.title !== "title_new" && TITLES[p.title] && <span className="ti">{TITLES[p.title].icon}</span>}<span className={nameCls(p.nfx)}>{isMe ? t("Siz") : `${p.bot ? "🤖 " : ""}${p.name}`}</span></div>
@@ -233,7 +250,8 @@ export default function Game({ state, send, emojis = [] }) {
 
       <div className="ticker">{tickerText(g.last, nameOf) || " "}</div>
       <div className="info">
-        {g.winner ? t("🏆 {name} yutdi!", { name: nameOf(g.winner) })
+        {g.winner ? (g.ranked ? t("O'yin tugadi: natijalar") : t("🏆 {name} yutdi!", { name: nameOf(g.winner) }))
+          : myPlace > 0 ? t("{n}-o'rinni egalladingiz! Qolganlar o'ynayapti…", { n: myPlace })
           : dealing ? t("Kartalar tarqatilmoqda…") : myTurn ? (g.drawn !== null ? t("Tortilgan kartani o'ynang yoki o'tkazing") : t("Sizning yuringiz!"))
           : t("{name} yurmoqda…", { name: nameOf(g.turn) })}
       </div>
@@ -254,13 +272,14 @@ export default function Game({ state, send, emojis = [] }) {
 
       <div className="hand">
         {handShown.map(([c, i]) => {
-          const can = !dealing && myTurn && g.playable[i];
+          const can = !dealing && myTurn && canTap(i);
           const j = i;
           const dx = (j - mid) * step - CW / 2;
           const drop = Math.pow(j - mid, 2) * (n > 8 ? 1.1 : 2.4);
           return (
             <div key={i} className={`hc ${dealing ? "dealt" : ""}`} style={{ left: `calc(50% + ${dx}px)`, zIndex: i, transform: `translateY(${drop + (can ? -22 : 0)}px) rotate(${(j - mid) * ang}deg)` }}>
               <Card card={c} disabled={!can} onClick={() => play(i)} />
+              {can && g.drawn === null && g.hand.filter((x) => x.v === c.v).length > 1 && <i className="mbadge">×{g.hand.filter((x) => x.v === c.v).length}</i>}
             </div>
           );
         })}
@@ -277,10 +296,21 @@ export default function Game({ state, send, emojis = [] }) {
         <div className="modal winmodal">
           {iWon && WINFX[theme.win] && <WinFx cfg={WINFX[theme.win]} />}
           <div className="win">
-            <div className="crown">👑</div>
-            <div className={`ribbon ${iWon ? "" : "lost"}`}>{iWon ? t("SIZ YUTDINGIZ!") : t("{name} YUTDI!", { name: nameOf(g.winner).toUpperCase() })}</div>
+            <div className="crown">{g.ranked ? medalOf(Math.max(0, myPlace - 1)) : "👑"}</div>
+            <div className={`ribbon ${iWon ? "" : "lost"}`}>{g.ranked ? t("{n}-o'rin", { n: myPlace || (g.out ?? []).length }) : iWon ? t("SIZ YUTDINGIZ!") : t("{name} YUTDI!", { name: nameOf(g.winner).toUpperCase() })}</div>
+            {g.ranked && (
+              <div className="placelist panel">
+                {(g.out ?? []).map((id, i) => <div key={id} className={`prow ${id === me ? "me" : ""}`}><b>{medalOf(i)}</b><span>{nameOf(id)}</span></div>)}
+              </div>
+            )}
             {state.reward && <div className="coinchip">🪙 +{state.reward.coins} &nbsp; ✨ +{state.reward.xp} XP</div>}
             {state.reward?.reduced && <div className="hint">⚠️ {t("Bir xil raqib bilan ko'p o'ynadingiz: mukofot kamaytirildi.")}</div>}
+            {!iWon && state.reward?.stake > 0 && onBuy && (
+              <div className="lossoffer">
+                <b>{t("Yutqazdingiz. Tanga tugab qoldimi?")}</b>
+                <button className="btn y wide shiny" onClick={onBuy}>🪙 {t("Tanga olib davom eting")}</button>
+              </div>
+            )}
             {state.reward?.stake > 0 && (
               <div className={`coinchip ${state.reward.stake_win ? "" : "lostchip"}`}>
                 🎯 {state.reward.stake_win ? t("Tikish yutug'i: +{n} 🪙", { n: state.reward.stake_win }) : t("Tikish: -{n} 🪙", { n: state.reward.stake })}
@@ -291,6 +321,24 @@ export default function Game({ state, send, emojis = [] }) {
               ? <button className="btn y" onClick={() => send({ type: "rematch" })}>▶ {t("Qayta o'ynash")}</button>
               : <p className="hint">{t("Xona egasi yangi o'yin boshlashini kuting…")}</p>}
             <button className="btn p" onClick={() => send({ type: "leave" })}>🏠 {t("Bosh sahifa")}</button>
+          </div>
+        </div>
+      )}
+      {multi && (
+        <div className="modal" onClick={() => setMulti(null)}>
+          <div className="sheet panel multisheet" onClick={(e) => e.stopPropagation()}>
+            <h3>{t("Nechta karta tashlaysiz?")}</h3>
+            {Array.from({ length: multi.same.length + 1 }).map((_, k) => {
+              const c = k + 1;
+              if (c === 1 && !multi.solo) return null;       // bosilgan karta o'zi mos emas: kamida 2 ta tashlanadi
+              return (
+                <button key={c} className="btn y wide multibtn" onClick={() => { const more = multi.same.slice(0, c - 1); const i = multi.i; setMulti(null); launch(i, more); }}>
+                  <span className="mcards">{Array.from({ length: Math.min(c, 4) }).map((_, q) => <Card key={q} card={g.hand[multi.i]} small />)}</span>
+                  {c === 1 ? t("Faqat 1 ta") : c === multi.same.length + 1 ? t("Hammasi: {n} ta", { n: c }) : t("{n} ta", { n: c })}
+                </button>
+              );
+            })}
+            <button className="link" onClick={() => setMulti(null)}>{t("Bekor qilish")}</button>
           </div>
         </div>
       )}

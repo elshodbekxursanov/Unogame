@@ -38,6 +38,8 @@ class Game:
     vulnerable: str | None = None    # bitta kartasi qolgan, UNO demagan o'yinchi (ushlash mumkin)
     log: list = field(default_factory=list)
     seq: int = 0
+    ranked: bool = False             # do'stlar xonasi: birinchi tugatgan yutsa ham o'yin davom etadi (2-, 3-... o'rinlar aniqlanadi)
+    out: list = field(default_factory=list)   # kartasi tugagan o'yinchilar, tugatish tartibida (oxirgisi o'yin yakunida qo'shiladi)
 
     def __post_init__(self):
         if not 2 <= len(self.players) <= 8:
@@ -78,7 +80,20 @@ class Game:
         return self.draw_pile.pop()
 
     def _next(self, steps: int = 1) -> int:
-        return (self.turn + self.direction * steps) % len(self.players)
+        """Navbat keyingi `steps` ta FAOL o'yinchiga o'tadi (tugatib bo'lgan o'yinchilar o'tkazib yuboriladi)."""
+        n = len(self.players)
+        idx, moved, guard = self.turn, 0, 0
+        while moved < steps and guard < n * (steps + 1):
+            idx = (idx + self.direction) % n
+            guard += 1
+            if self.players[idx] not in self.out:
+                moved += 1
+        return idx
+
+    @property
+    def placing(self) -> list[str]:
+        """O'rinlar ro'yxati (o'yin tugagach): 1-o'rindan boshlab."""
+        return list(self.out) if self.winner else []
 
     def playable(self, card: dict, hand: list | None = None) -> bool:
         if card["c"] == "W":
@@ -106,48 +121,77 @@ class Game:
         return cards
 
     # --- harakatlar ---
-    def play(self, pid: str, index: int, color: str | None = None, uno: bool = False):
+    def play(self, pid: str, index: int, color: str | None = None, uno: bool = False, more: list[int] | tuple = ()):
+        """Karta tashlash. more: shu bilan birga tashlanadigan boshqa kartalar indekslari (qo'lda bir xil qiymatli kartalar:
+        masalan 3 ta "7" yoki 2-3 ta "+2"/"+4"). Tashlangan `index` kartasi oxirgi bo'lib ustiga tushadi (rangi o'yin rangi bo'ladi)."""
         self._check_turn(pid)
         hand = self.hands[pid]
-        if not 0 <= index < len(hand):
+        extra_idx = list(more)
+        idxs = extra_idx + [index]
+        if len(set(idxs)) != len(idxs) or any(not 0 <= i < len(hand) for i in idxs):
             raise GameError("noto'g'ri karta")
         card = hand[index]
+        if extra_idx:
+            if self.drawn is not None:
+                raise GameError("tortilgan kartani yolg'iz o'ynash mumkin")
+            if any(hand[i]["v"] != card["v"] for i in extra_idx):
+                raise GameError("faqat bir xil qiymatdagi kartalarni birga tashlash mumkin")
         if self.drawn is not None and card is not self.drawn:
             raise GameError("faqat tortilgan kartani o'ynash mumkin")
-        if not self.playable(card, hand):
+        # Qoida: bitta karta ustki kartaga mos bo'lishi kerak. Bir xil qiymatli 2 va undan ko'p karta esa (ranglari har xil bo'lsa ham)
+        # ustki kartaga mos kelmasa ham birga tashlanadi. Bosilgan karta oxirgi bo'lib ustki karta bo'ladi.
+        if not extra_idx and not self.playable(card, hand):
             if card["v"] == "+4":
                 raise GameError("+4 ni faqat hozirgi rangdagi karta bo'lmaganda o'ynash mumkin")
             raise GameError("bu kartani o'ynab bo'lmaydi")
         if card["c"] == "W" and color not in COLORS:
             raise GameError("rang tanlang")
+        idxs = extra_idx + [index]       # bosilgan karta oxirgi
 
         self.vulnerable = None
-        hand.pop(index)
-        self.discard.append(card)
+        played = [hand[i] for i in idxs]                 # oxirgisi (bosilgan karta) ustiga tushadi
+        for i in sorted(idxs, reverse=True):
+            hand.pop(i)
+        self.discard.extend(played)
         self.color = color if card["c"] == "W" else card["c"]
         self.drawn = None
+        k = len(played)
+        multi = {"count": k} if k > 1 else {}
 
-        if not hand:
+        if not hand and not self.ranked:
             self.winner = pid
-            self._log(p=pid, a="play", card=card, color=self.color)
+            self.out = [pid]
+            self._log(p=pid, a="play", card=card, color=self.color, **multi)
             return
-        if len(hand) == 1 and not uno:
+        finished = not hand
+        if finished:                                     # do'stlar xonasi: karta tugadi, lekin o'yin davom etadi
+            self.out.append(pid)
+            multi = {**multi, "place": len(self.out)}
+            active = [p for p in self.players if p not in self.out]
+            if len(active) <= 1:                         # bittagina o'yinchi qoldi: u oxirgi o'rin
+                self.out += active
+                self.winner = self.out[0]
+                self._log(p=pid, a="play", card=card, color=self.color, **multi)
+                return
+        elif len(hand) == 1 and not uno:
             self.vulnerable = pid  # boshqalar "ushlashi" mumkin
 
         v = card["v"]
-        n = len(self.players)
-        extra = {}
+        n = len([p for p in self.players if p not in self.out])
+        two = n == 2 and not finished
+        extra = dict(multi)
         if v == "reverse":
-            self.direction *= -1
-            self.turn = self._next(2 if n == 2 else 1)
+            if k % 2 == 1:
+                self.direction *= -1
+            self.turn = self._next(2 if two else 1)
         elif v == "skip":
-            extra = {"victim": self.players[self._next()], "n": 0}
-            self.turn = self._next(2)
+            extra.update({"victim": self.players[self._next()], "n": 0})
+            self.turn = self._next(k + 1)                # k ta o'yinchi o'tkazib yuboriladi
         elif v in ("+2", "+4"):
-            k = 2 if v == "+2" else 4
+            drawn = (2 if v == "+2" else 4) * k
             victim = self.players[self._next()]
-            self._draw(victim, k)
-            extra = {"victim": victim, "n": k}
+            self._draw(victim, drawn)
+            extra.update({"victim": victim, "n": drawn})
             self.turn = self._next(2)
         else:
             self.turn = self._next()
@@ -234,6 +278,8 @@ class Game:
             "counts": {p: len(h) for p, h in self.hands.items()},
             "drawn": drawn_idx,
             "winner": self.winner,
+            "ranked": self.ranked,
+            "out": list(self.out),
             "draw_left": len(self.draw_pile),
             "vulnerable": self.vulnerable,
             "last": self.log[-1] if self.log else None,

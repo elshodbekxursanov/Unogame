@@ -29,7 +29,7 @@ export default function CreateRoom({ go, send, defaultName, profile }) {
         <button onClick={() => setSize(Math.min(8, size + 1))} disabled={size >= 8}>›</button>
       </div>
 
-      <StakePicker value={stake} onChange={setStake} coins={profile?.coins ?? 0} />
+      <StakePicker value={stake} onChange={setStake} coins={profile?.coins ?? 0} onBuy={() => go("coins")} />
 
       <label className="switchrow panel" htmlFor="listed">
         <span>{t("Ochiq xona")}<small>{listed ? t("Ro'yxatda ko'rinadi, har kim kira oladi") : t("Yopiq: faqat kodni bilganlar kiradi")}</small></span>
