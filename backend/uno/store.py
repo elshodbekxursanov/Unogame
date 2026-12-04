@@ -24,8 +24,8 @@ VIP_DAYS, VIP_STARS = 30, 100                             # VIP: 30 kun, 100 Sta
 AD_COINS, AD_CAP = 25, 5                                  # reklama: har biriga tanga (pulga yechilmaydi) va kunlik limit
 # kunlik topshiriqlar: (kalit, maqsad, tanga, nomi). Mukofot faqat do'konda ishlatiladi (yechilmaydi)
 TASKS = [
-    ("fit3", 3, 50, "Surilish dueli: 3 ta duel o'yna"),
-    ("fitwin", 1, 80, "Surilish duelida 1 marta yut"),
+    ("fit3", 3, 50, "Push-up dueli: 3 ta duel o'yna"),
+    ("fitwin", 1, 80, "Push-up duelida 1 marta yut"),
     ("daily", 1, 20, "Kunlik bonusni ol"),
     ("play3", 3, 50, "3 ta o'yin o'yna"),
     ("pvp1", 1, 60, "Odamlar bilan 1 ta o'yin o'yna"),
@@ -72,6 +72,8 @@ class Store:
             )
             self.db.execute("CREATE TABLE IF NOT EXISTS pushups(user_id TEXT PRIMARY KEY, elo INTEGER NOT NULL DEFAULT 1300, games INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, day INTEGER NOT NULL DEFAULT 0, day_n INTEGER NOT NULL DEFAULT 0)")
             self.db.execute("CREATE TABLE IF NOT EXISTS fit_best(user_id TEXT NOT NULL, ex TEXT NOT NULL, best INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, ex))")
+            self.db.execute("CREATE TABLE IF NOT EXISTS fit_day(user_id TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, day))")
+            self.db.execute("CREATE TABLE IF NOT EXISTS fit_prizes(week INTEGER NOT NULL, place INTEGER NOT NULL, user_id TEXT NOT NULL, coins INTEGER NOT NULL, reps INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(week, place))")
             self.db.execute("CREATE TABLE IF NOT EXISTS fit_weekly(user_id TEXT NOT NULL, week INTEGER NOT NULL, reps INTEGER NOT NULL DEFAULT 0, duels INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, week))")
             self.db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             # qaysi manbadan (reklama) yoki qaysi do'st taklifi bilan kelgan: birinchi marta kirgandagina yoziladi
@@ -855,8 +857,12 @@ class Store:
         """Mashq statistikasi: eng yaxshi natija, haftalik takrorlar, kunlik topshiriqlar (qulf olingan holatda chaqiriladi)."""
         self.db.execute("INSERT INTO fit_best(user_id, ex, best, total) VALUES(?,?,?,?) ON CONFLICT(user_id, ex) DO UPDATE SET best=MAX(best, ?), total=total+?",
                         (pid, ex, reps, reps, reps, reps))
-        self.db.execute("INSERT INTO fit_weekly(user_id, week, reps, duels) VALUES(?,?,?,1) ON CONFLICT(user_id, week) DO UPDATE SET reps=reps+?, duels=duels+1",
-                        (pid, self.week_id(now), reps, reps))
+        day = self._day(now)
+        self.db.execute("INSERT INTO fit_day(user_id, day, n) VALUES(?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET n=n+1", (pid, day))
+        counted = self.db.execute("SELECT n FROM fit_day WHERE user_id=? AND day=?", (pid, day)).fetchone()["n"] <= pushup.COUNTED_PER_DAY
+        if counted:       # turnirga kuniga cheklangan miqdordagina duel hisoblanadi
+            self.db.execute("INSERT INTO fit_weekly(user_id, week, reps, duels) VALUES(?,?,?,1) ON CONFLICT(user_id, week) DO UPDATE SET reps=reps+?, duels=duels+1",
+                            (pid, self.week_id(now), reps, reps))
         self._bump(pid, "fit3", now)
         if won:
             self._bump(pid, "fitwin", now)
@@ -870,6 +876,35 @@ class Store:
         for ex in pushup.EXERCISES:
             bests.setdefault(ex, d["best"] if legacy and ex == "pushup" else 0)
         return {"elo": d["elo"], "games": d["games"], "wins": d["wins"], "best": d["best"], "total": d["total"], "bests": bests, "league": pushup.league(d["elo"])}
+
+    def finalize_fit_weeks(self, now: int | None = None) -> list[dict]:
+        """Tugagan haftalarning turnir sovrinlarini beradi (bir marta). Sovrin 'locked' tanga: do'konda ishlatiladi, pulga yechilmaydi."""
+        cur = self.week_id(now)
+        given = []
+        with self.lock:
+            weeks = [r[0] for r in self.db.execute("SELECT DISTINCT week FROM fit_weekly WHERE week<?", (cur,)).fetchall()]
+            for wk in weeks:
+                if self.db.execute("SELECT 1 FROM settings WHERE key=?", (f"fit_final_{wk}",)).fetchone():
+                    continue
+                rows = self.db.execute("SELECT user_id, reps FROM fit_weekly WHERE week=? AND duels>=? ORDER BY reps DESC, duels ASC LIMIT ?",
+                                       (wk, pushup.MIN_DUELS, len(pushup.PRIZES))).fetchall()
+                for place, r in enumerate(rows, 1):
+                    coins = pushup.PRIZES[place - 1]
+                    self.db.execute("INSERT OR IGNORE INTO fit_prizes(week, place, user_id, coins, reps) VALUES(?,?,?,?,?)", (wk, place, r["user_id"], coins, r["reps"]))
+                    self.db.execute("UPDATE players SET coins=coins+?, locked=locked+? WHERE id=?", (coins, coins, r["user_id"]))
+                    given.append({"week": wk, "place": place, "user_id": r["user_id"], "coins": coins})
+                self.db.execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?, '1')", (f"fit_final_{wk}",))
+            self.db.commit()
+        return given
+
+    def fit_last_prizes(self, now: int | None = None) -> dict:
+        """Oxirgi tugagan turnir g'oliblari."""
+        with self.lock:
+            r = self.db.execute("SELECT MAX(week) FROM fit_prizes").fetchone()[0]
+            if r is None:
+                return {"week": None, "rows": []}
+            rows = self.db.execute("SELECT f.place, f.coins, f.reps, p.id, p.name, p.photo FROM fit_prizes f JOIN players p ON p.id=f.user_id WHERE f.week=? ORDER BY f.place", (r,)).fetchall()
+        return {"week": r, "rows": [dict(x) for x in rows]}
 
     def pushup_weekly(self, n: int = 10, now: int | None = None) -> list[dict]:
         with self.lock:

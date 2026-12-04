@@ -91,7 +91,7 @@ export const makeCounter = (ex) => (ex === "squat" ? new SquatCounter() : ex ===
 
 // Mashq ma'lumotlari: icon - SVG yo'l (24x24), tip - kadrda nima ko'rinishi kerak
 export const EXERCISES = {
-  pushup: { name: "Surilish", icon: "M3 17h18M5 17l3-5 6-1 5 2M8 12l-1-2", tip: "Telefonni yerga qo'ying: yelka, tirsak va qo'llaringiz kadrda ko'rinsin.", full: false },
+  pushup: { name: "Otjimaniya", icon: "M3 17h18M5 17l3-5 6-1 5 2M8 12l-1-2", tip: "Telefonni yerga qo'ying: yelka, tirsak va qo'llaringiz kadrda ko'rinsin.", full: false },
   squat: { name: "O'tirib-turish", icon: "M12 4a1.6 1.6 0 1 0 0 .01M12 7v5l-4 2v5M12 12l4 2v5", tip: "Telefonni 2 metr narida qo'ying: butun tana kadrda bo'lsin.", full: true },
   jack: { name: "Sakrash", icon: "M12 4a1.6 1.6 0 1 0 0 .01M12 7v6M5 5l7 3 7-3M12 13l-5 7M12 13l5 7", tip: "Telefonni 2 metr narida qo'ying: qo'llar va oyoqlar kadrda bo'lsin.", full: true },
 };

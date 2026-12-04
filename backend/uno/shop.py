@@ -17,6 +17,8 @@ CATS = {
     "btn": "OXIRGI tugmasi",
 }
 
+FIT_CATS = {"skel": "Skelet rangi", "lgskin": "Liga qalqoni"}   # CATS da yo'q: Uno do'konida ko'rinmaydi, FIT DUEL do'konida chiqadi
+
 # (id, kategoriya, nomi, narxi, belgi/qo'shimcha)
 _ITEMS = [
     ("back_classic", "back", "Klassik", 0, "🎴"),
@@ -94,6 +96,19 @@ _ITEMS = [
     ("emoji_magic", "emoji", "Sehr", 1000, "🪄", ["🪄", "✨", "🔮", "🌈", "🦄", "🧿"]),
     ("emoji_vip", "emoji", "VIP", 1500, "👑", ["👑", "💎", "🚀", "💰", "🌟", "🥂"]),
     ("emoji_ultra", "emoji", "Ilohiy", 5000, "🪐", ["🐉", "🦄", "🔱", "🪐", "💫", "☄️"]),
+
+    # FIT DUEL (surilish dueli) bezaklari: skelet rangi va liga qalqoni uslubi
+    ("skel_mint", "skel", "Yalpiz", 0, "🟢"),
+    ("skel_orange", "skel", "Apelsin", 300, "🟠"),
+    ("skel_blue", "skel", "Ko'k", 400, "🔵"),
+    ("skel_pink", "skel", "Pushti", 400, "🩷"),
+    ("skel_gold", "skel", "Oltin", 900, "🟡"),
+    ("skel_rainbow", "skel", "Kamalak", 1500, "🌈"),
+    ("lg_std", "lgskin", "Oddiy", 0, "🛡"),
+    ("lg_gold", "lgskin", "Oltin qalqon", 800, "🥇"),
+    ("lg_neon", "lgskin", "Neon", 1200, "💜"),
+    ("lg_flame", "lgskin", "Olov", 1500, "🔥"),
+    ("lg_ice", "lgskin", "Muz", 1500, "🧊"),
 
     ("bg_purple", "bg", "Binafsha", 0, "🟣"),
     ("bg_night", "bg", "Tun", 400, "🌙"),

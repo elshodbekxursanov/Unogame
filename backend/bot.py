@@ -45,7 +45,7 @@ HELP = (
     "/start: o'yinni boshlash\n"
     "/play: boshqa odamlar bilan tez o'yin (5 kishi yig'ilganda boshlanadi)\n"
     "/bots: kompyuter raqiblar bilan o'ynash\n"
-    "/pushup: surilish dueli, Boss yoki 1vs1 (kamera sanaydi)\n"
+    "/pushup: push-up dueli, Boss yoki 1vs1 (kamera sanaydi)\n"
     "/rules: o'yin qoidalari\n"
     "/maxfiylik: ma'lumotlaringiz haqida\n\n"
     "Do'stlar bilan o'ynash uchun: «O'ynash» → «Xona yaratish» → kodni yoki havolani yuboring."
@@ -672,7 +672,7 @@ async def fallback(msg: Message, subs=None, store=None):
 
 
 USER_COMMANDS = {
-    "uz": [("start", "O'yinni boshlash"), ("play", "Tez o'yin (odamlar bilan)"), ("bots", "Klassik: kompyuterga qarshi"), ("pushup", "Surilish dueli: Boss yoki 1vs1"),
+    "uz": [("start", "O'yinni boshlash"), ("play", "Tez o'yin (odamlar bilan)"), ("bots", "Klassik: kompyuterga qarshi"), ("pushup", "Push-up dueli: Boss yoki 1vs1"),
            ("rules", "O'yin qoidalari"), ("help", "Yordam"), ("maxfiylik", "Ma'lumotlar haqida"), ("yordam", "Adminga yozish"), ("eslatma", "Eslatmalarni yoqish/o'chirish"), ("id", "Mening Telegram ID'im")],
     "ru": [("start", "Начать игру"), ("play", "Быстрая игра (с людьми)"), ("bots", "Классика: против компьютера"), ("pushup", "Дуэль отжиманий: Босс или 1 на 1"),
            ("rules", "Правила игры"), ("help", "Помощь"), ("maxfiylik", "О ваших данных"), ("yordam", "Написать администратору"), ("eslatma", "Напоминания вкл/выкл"), ("id", "Мой Telegram ID")],

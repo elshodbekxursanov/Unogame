@@ -25,10 +25,10 @@ Mukofot: g'alaba +100 tanga / +120 XP, qatnashgan +20 / +40; o'yindan chiqib ket
 - Har yurishga 40 soniya. Vaqtida yurmagan yoki uzilib qolgan o'yinchi o'rniga server avtomatik yuradi, qaytib kirsa o'yin davom etadi.
 - Sozlamalar (ixtiyoriy, `.env`): `TURN_SECONDS` (40), `AWAY_SECONDS` (2), `GRACE_SECONDS` (120).
 
-## 💪 Surilish dueli (push-up)
-Bosh sahifadagi «Surilish dueli» tugmasi yoki botda `/pushup`. Telefon kamerasi (MediaPipe Pose, brauzerda ishlaydi, video serverga yuborilmaydi) tirsak burchagidan surilishlarni sanaydi; 30 soniyada serverdagi «Boss»dan ko'proq qilgan yutadi. ELO va liga (Rookie → Vanguard → Elite → Master → Legend), g'alaba +40 tanga/+60 XP, yutqazish +10/+20; kuniga 10 ta duel mukofot beradi. Server natijani faqat 30 soniya o'tgach qabul qiladi, surilishlar soni 70 bilan cheklangan.
-**1vs1 (odam bilan):** lobbida «Raqib qidirish» (tez, bir xil tikishdagi raqib bilan), «Xona yaratish» (5 harfli kod yoki Telegram taklif havolasi) va kod bilan kirish. Tikish Uno bilan bir xil (0/100/400/800/2000): ikkalasi «Tayyorman» bosganda tanga yechiladi, g'olib ikkalasini oladi (yutuq pulga yechilmaydi), durangda qaytariladi. Surilishlar raqibga jonli ko'rinadi; server vaqtni nazorat qiladi (`backend/uno/duel.py`). Uzilib qolgan o'yinchi hisobi o'sha paytdagicha qoladi.
-**FIT DUEL (pro):** qora dizayn, 3 ta mashq (surilish, o'tirib-turish, sakrash; har birining rekordi alohida, ELO va liga umumiy), 1vs1 uchun ochiq xonalar ro'yxati, kunlik topshiriqlar (`fit3`, `fitwin`; Mukofotlar ekranida ham ko'rinadi) va haftalik reyting (jami takrorlar). O'tirib-turish va sakrash uchun telefonni 2 metr narida qo'ying.
+## 💪 Push-up dueli (push-up)
+Bosh sahifadagi «Push-up dueli» tugmasi yoki botda `/pushup`. Telefon kamerasi (MediaPipe Pose, brauzerda ishlaydi, video serverga yuborilmaydi) tirsak burchagidan takrorlarni sanaydi; 30 soniyada serverdagi «Boss»dan ko'proq qilgan yutadi. ELO va liga (Rookie → Vanguard → Elite → Master → Legend), g'alaba +40 tanga/+60 XP, yutqazish +10/+20; kuniga 10 ta duel mukofot beradi. Server natijani faqat 30 soniya o'tgach qabul qiladi, takrorlar soni 70 bilan cheklangan.
+**1vs1 (odam bilan):** lobbida «Raqib qidirish» (tez, bir xil tikishdagi raqib bilan), «Xona yaratish» (5 harfli kod yoki Telegram taklif havolasi) va kod bilan kirish. Tikish Uno bilan bir xil (0/100/400/800/2000): ikkalasi «Tayyorman» bosganda tanga yechiladi, g'olib ikkalasini oladi (yutuq pulga yechilmaydi), durangda qaytariladi. Takrorlar raqibga jonli ko'rinadi; server vaqtni nazorat qiladi (`backend/uno/duel.py`). Uzilib qolgan o'yinchi hisobi o'sha paytdagicha qoladi.
+**FIT DUEL (pro):** qora dizayn, 3 ta mashq (otjimaniya, o'tirib-turish, sakrash; har birining rekordi alohida, ELO va liga umumiy), 1vs1 uchun ochiq xonalar ro'yxati, kunlik topshiriqlar (`fit3`, `fitwin`; Mukofotlar ekranida ham ko'rinadi) va haftalik reyting (jami takrorlar). O'tirib-turish va sakrash uchun telefonni 2 metr narida qo'ying.
 Model `frontend/public/models/`, wasm esa `npm run build` paytida `node_modules`dan nusxalanadi (CDN kerak emas). Mantiq: `backend/uno/pushup.py`, `frontend/src/Pushup.jsx`, `frontend/src/repCounter.js`.
 
 ## Sinash
@@ -96,3 +96,5 @@ Qoidalari: obuna bo'lganlar natijasi 5 daqiqa eslab qolinadi, kanalni tark etgan
 - **Do'st taklifi:** profildagi "Do'stni taklif qil" havolasi (`?start=ref_ID`). Taklif qilingan odam birinchi o'yinini tugatsa, taklif qiluvchi +200 🪙, yangi o'yinchi +100 🪙 oladi (bir kishi 50 tagacha taklif uchun mukofot oladi).
 - **Brend:** nom, logotip yozuvi va «oxirgi karta» chaqirig'i `frontend/src/brand.js` da; bot matnlari `BRAND_NAME`, `BRAND_CALL` (`.env`).
 - **Maxfiylik:** `/maxfiylik`; admin: `/ochir_foydalanuvchi ID`.
+
+**Fit do'kon va turnir:** lobbidagi 🛍 tugmasi — skelet rangi va liga qalqoni (faqat tashqi ko'rinish, o'yin natijasiga ta'sir qilmaydi). «Haftalik turnir»: hafta davomida jami takrorlar bo'yicha TOP-3 hafta tugagach avtomatik sovrin oladi (`FIT_PRIZES`, standart 1500/1000/500 tanga, pulga yechilmaydi; kamida 3 duel, kuniga 20 duel hisoblanadi). Mashqlar: Otjimaniya / O'tirib-turish / Sakrash — uz, ru, en tillarida.

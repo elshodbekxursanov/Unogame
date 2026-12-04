@@ -70,3 +70,10 @@ def make_boss(elo: int, rng: random.Random | None = None, ex: str = "pushup") ->
 
 def outcome(me_reps: int, boss_reps: int) -> str:
     return "win" if me_reps > boss_reps else "draw" if me_reps == boss_reps else "lose"
+
+
+# Haftalik turnir: hafta davomida (kuniga eng ko'pi bilan COUNTED_PER_DAY ta duel hisobga olinadi) eng ko'p takror qilgan 3 kishiga sovrin.
+import os as _os
+PRIZES = tuple(int(x) for x in _os.getenv("FIT_PRIZES", "1500,1000,500").split(","))
+MIN_DUELS = 3            # sovrin olish uchun haftada kamida shuncha duel
+COUNTED_PER_DAY = 20     # kuniga shuncha duel turnirga hisoblanadi (fermadan himoya)

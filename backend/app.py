@@ -567,7 +567,7 @@ async def ws_endpoint(ws: WebSocket):
                     await ws.send_json({"type": "profile", "profile": store.profile(pid), "daily": got})
                     continue
                 elif t == "shop":
-                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "support": store.get_setting("support") or "", "card_pay": bool(store.get_setting("pay_card")), "profile": store.profile(pid)})
+                    await ws.send_json({"type": "shop", "items": shop.ITEMS, "cats": shop.CATS, "fit_cats": shop.FIT_CATS, "sell_rate": shop.SELL_RATE, "packs": shop.PACKS, "som_pay": bool(PAYMENT_TOKEN), "support": store.get_setting("support") or "", "card_pay": bool(store.get_setting("pay_card")), "profile": store.profile(pid)})
                     continue
                 elif t in ("buy", "equip", "sell"):
                     try:
@@ -619,7 +619,10 @@ async def ws_endpoint(ws: WebSocket):
                         await ws.send_json({"type": "duel", "kind": "state" if d else "left", **({"duel": d.view()} if d else {})})
                     continue
                 elif t == "pushup_info":
-                    await ws.send_json({"type": "pushup", "kind": "info", "me": store.pushup_info(pid), "top": store.pushup_top(10), "weekly": store.pushup_weekly(10), "week_left": store.week_left(),
+                    store.finalize_fit_weeks()
+                    wk = store.pushup_weekly(10)
+                    await ws.send_json({"type": "pushup", "kind": "info", "me": store.pushup_info(pid), "top": store.pushup_top(10), "weekly": wk, "week_left": store.week_left(),
+                                        "prizes": list(pushup.PRIZES), "min_duels": pushup.MIN_DUELS, "last": store.fit_last_prizes(),
                                         "exercises": {k: v["max"] for k, v in pushup.EXERCISES.items()}, "duration": pushup.DURATION, "daily": pushup.DAILY_REWARDED})
                     continue
                 elif t == "pushup_start":

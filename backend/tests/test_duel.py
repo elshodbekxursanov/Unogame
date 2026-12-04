@@ -86,3 +86,34 @@ def test_listed_rooms_and_exercise_matching():
     assert m.quick(u("c"), 0, ex="jack").code != m.quick(u("b"), 0, ex="squat").code   # boshqa mashq: boshqa xona
     m.join(d.code, u("b"))
     assert m.listing() == [] or all(x["code"] != d.code for x in m.listing())          # to'lgan xona ro'yxatdan ketadi
+
+
+def test_fit_shop_items_and_weekly_tournament_prizes():
+    from uno import shop
+    s, m = setup()
+    s.touch("c", "c"); s.touch("d", "d")
+    assert "skel" not in shop.CATS and "skel" in shop.FIT_CATS and shop.DEFAULTS["skel"] == "skel_mint"
+    s.buy("a", "skel_orange"); s.equip("a", "skel_orange")
+    assert s.profile("a")["equip"]["skel"] == "skel_orange" and s.profile("a")["equip"]["lgskin"] == "lg_std"
+    boss = {"name": "B", "elo": 1300, "reps": 1, "times": []}
+    t0 = 1_800_000_000
+    for pid, reps in (("a", 30), ("b", 20), ("c", 10), ("d", 5)):
+        for _ in range(pushup.MIN_DUELS):
+            s.pushup_finish(pid, reps, boss, now=t0)
+    s.pushup_finish("c", 5, boss, now=t0)
+    assert s.finalize_fit_weeks(now=t0) == []                       # hafta tugamagan
+    later = t0 + 8 * 86400
+    before = s.balance("a")
+    given = s.finalize_fit_weeks(now=later)
+    assert [(g["place"], g["user_id"], g["coins"]) for g in given] == [(1, "a", pushup.PRIZES[0]), (2, "b", pushup.PRIZES[1]), (3, "c", pushup.PRIZES[2])]
+    assert s.balance("a") == before + pushup.PRIZES[0] and s.finalize_fit_weeks(now=later) == []   # ikkinchi marta bermaydi
+    assert [r["user_id"] for r in [{"user_id": x["id"]} for x in s.fit_last_prizes()["rows"]]] == ["a", "b", "c"]
+
+
+def test_tournament_counts_only_limited_duels_per_day():
+    s, m = setup()
+    boss = {"name": "B", "elo": 1300, "reps": 1, "times": []}
+    for _ in range(pushup.COUNTED_PER_DAY + 5):
+        s.pushup_finish("a", 10, boss, now=1_800_000_000)
+    w = s.pushup_weekly(now=1_800_000_000)[0]
+    assert w["duels"] == pushup.COUNTED_PER_DAY and w["reps"] == 10 * pushup.COUNTED_PER_DAY
