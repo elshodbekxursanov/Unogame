@@ -129,3 +129,16 @@ def test_set_balance_command():
     msg = types.SimpleNamespace(chat=types.SimpleNamespace(id=1), from_user=types.SimpleNamespace(id=1))
     asyncio.run(paybot.set_balance(msg, types.SimpleNamespace(args="9 250", command="tanga_qoy")))
     assert st.balance("9") == 250
+
+
+def test_users_list_and_search():
+    st, pay, _ = setup()
+    for i in range(20):
+        st.touch(f"1000{i:02d}", f"Foydalanuvchi{i}")
+    st.touch("555", "Aziz"); st.grant_coins("555", 700)
+    asyncio.run(paybot.send_users(1, "coins", 0))
+    text = pay.sent[-1][2][0]
+    assert "Foydalanuvchilar: 22" in text and "<code>555</code>" in text and "1/2-sahifa" in text     # tanga bo'yicha tartib: Aziz birinchi
+    asyncio.run(paybot.send_users(1, "new", 1))
+    assert "2/2-sahifa" in pay.sent[-1][2][0]
+    assert [u["id"] for u in st.search_players("aziz")] == ["555"] and [u["id"] for u in st.search_players("555")] == ["555"]

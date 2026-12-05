@@ -263,6 +263,25 @@ class Store:
             s["total"] += 1; s["pending"] += r["status"] == "pending"; s["ids"].append(r["id"])
         return [slots[h] for h in sorted(slots)]
 
+    def players_page(self, sort: str = "new", page: int = 0, size: int = 15) -> list[dict]:
+        """Admin: foydalanuvchilar ro'yxati (sahifalab). sort: new | coins | wins | games"""
+        order = {"new": "created_at DESC, rowid DESC", "coins": "coins DESC", "wins": "wins DESC, games DESC", "games": "(games + bot_games) DESC"}.get(sort, "rowid DESC")
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT id, name, coins, paid, locked, wins, games, bot_games, wd_free, vip_until, created_at, "
+                "(SELECT COUNT(*) FROM attribution a WHERE a.referrer=players.id AND a.paid=1) AS refs "
+                f"FROM players ORDER BY {order} LIMIT ? OFFSET ?", (size, page * size)).fetchall()
+        return [dict(r) for r in rows]
+
+    def search_players(self, q: str, limit: int = 15) -> list[dict]:
+        q = q.strip().lstrip("@")
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT id, name, coins, paid, locked, wins, games, bot_games, wd_free, vip_until, created_at, "
+                "(SELECT COUNT(*) FROM attribution a WHERE a.referrer=players.id AND a.paid=1) AS refs "
+                "FROM players WHERE id=? OR name LIKE ? ORDER BY games DESC LIMIT ?", (q, f"%{q}%", limit)).fetchall()
+        return [dict(r) for r in rows]
+
     def get_withdrawal(self, wid: int) -> dict | None:
         with self.lock:
             r = self.db.execute("SELECT * FROM withdrawals WHERE id=?", (wid,)).fetchone()

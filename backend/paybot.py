@@ -23,7 +23,7 @@ CLEAN_AFTER = 24 * 3600
 
 COMMANDS = [
     ("menu", "Menyu"), ("soat", "So'rovlar soat oralig'i bo'yicha"), ("kunlik", "Kunlik kirim-chiqim"), ("hafta", "7 kunlik hisobot"),
-    ("eksport", "Bazani CSV qilib olish"), ("user", "Foydalanuvchi ma'lumoti: ID"), ("chek", "Foydalanuvchiga chek yuborish: ID"),
+    ("eksport", "Bazani CSV qilib olish"), ("userlar", "Hamma foydalanuvchilar (ID bilan)"), ("qidir", "Ism yoki ID bo'yicha qidirish"), ("user", "Foydalanuvchi ma'lumoti: ID"), ("chek", "Foydalanuvchiga chek yuborish: ID"),
     ("bekor", "Chek yuborishni bekor qilish"), ("tanga_ber", "Tanga berish: ID SON"), ("tanga_ol", "Tanga olish (ayirish): ID SON"), ("tanga_qoy", "Balansni aniq songa qo'yish: ID SON"), ("haftalik", "Haftalik g'oliblar"), ("sezon", "Joriy sezon reytingi"), ("sovrin", "Haftalik sovrin matni"), ("javob", "Foydalanuvchiga javob: ID matn"), ("aloqa", "Aloqa akkaunti: @username"), ("karta", "To'lov kartasi: raqam Ism"),
     ("ruxsat", "Do'st shartisiz yechish: ID"), ("ruxsat_ochir", "Ruxsatni bekor qilish: ID"), ("tozalash", "Eski xabarlarni o'chirish"),
 ]
@@ -77,7 +77,7 @@ def wd_kb(w: dict):
 
 
 MENU = kb([("📥 So'rovlar (soat bo'yicha)", "m:hours")], [("💰 Bugungi hisobot", "m:today"), ("📊 7 kun", "m:week")],
-          [("📁 Bazani yuklab olish (CSV)", "m:csv")], [("🔎 Foydalanuvchi", "m:user"), ("🧹 Tozalash", "m:clean")])
+          [("📁 Bazani yuklab olish (CSV)", "m:csv")], [("👥 Hamma userlar", "u:new:0"), ("🔎 Foydalanuvchi", "m:user")], [("🧹 Tozalash", "m:clean")])
 MENU_TEXT = ("<b>💳 To'lov boti</b>\nPul yechish so'rovlari soat oralig'i bo'yicha saqlanadi, kirim-chiqim bazada.\n\n"
              "Buyruqlar: /soat · /kunlik · /hafta · /eksport · /user ID · /chek ID · /tozalash\n/tanga_ber ID SON · /tanga_ol ID SON · /karta · /ruxsat ID · /ruxsat_ochir ID")
 
@@ -420,6 +420,55 @@ async def season_cmd(msg: Message):
     rows = store.season_top(None, 10)
     lines = "\n".join(f"{i + 1}. {r['name']} (ID <code>{r['id']}</code>): {r['score']} ball ({r['wins']} g'alaba)" for i, r in enumerate(rows)) or "Hali ball yo'q."
     await say(msg.chat.id, f"🏆 <b>{store.season_id() + 1}-sezon</b> (tugashiga {store.season_left() // 86400} kun)\nSovrinlar: {', '.join(f'{c:,}' for c in __import__('uno.store', fromlist=['x']).SEASON_PRIZES)} 🪙\n\n{lines}")
+
+
+SORTS = [("new", "🆕 Yangi"), ("coins", "🪙 Tanga"), ("wins", "🏆 G'alaba"), ("games", "🎮 O'yin")]
+
+
+def user_line(u: dict) -> str:
+    flags = ("👑" if u["vip_until"] > time.time() else "") + ("✅" if u["wd_free"] else "")
+    return (f"<code>{u['id']}</code> · {u['name'][:18]} {flags}\n   🪙 {u['coins']:,} · 🏆 {u['wins']}/{u['games']} · 🤖 {u['bot_games']} · 👥 {u['refs']}")
+
+
+async def send_users(chat_id: int, sort: str = "new", page: int = 0):
+    store = S["store"]
+    total = store.count_players()
+    pages = max(1, -(-total // 15))
+    page = max(0, min(page, pages - 1))
+    rows = store.players_page(sort, page)
+    text = (f"👥 <b>Foydalanuvchilar: {total}</b> · {page + 1}/{pages}-sahifa\n(ID ustiga bossangiz nusxalanadi. 👑 VIP, ✅ do'stsiz yechish ruxsati)\n\n"
+            + ("\n".join(user_line(u) for u in rows) or "Hali hech kim yo'q.")
+            + "\n\n<code>/user ID</code> batafsil · <code>/ruxsat ID</code> do'stsiz yechish")
+    nav = []
+    if page > 0:
+        nav.append(("◀️", f"u:{sort}:{page - 1}"))
+    if page < pages - 1:
+        nav.append(("▶️", f"u:{sort}:{page + 1}"))
+    await say(chat_id, text, reply_markup=kb([(("• " if k == sort else "") + name, f"u:{k}:0") for k, name in SORTS], nav or [("🏠 Menyu", "m:menu")]))
+
+
+@pdp.message(Command("userlar"))
+async def users_cmd(msg: Message, command: CommandObject):
+    """Hamma foydalanuvchilar ro'yxati (ID bilan): /userlar"""
+    await send_users(msg.chat.id)
+
+
+@pdp.callback_query(F.data.startswith("u:"))
+async def users_page(cb: CallbackQuery):
+    _, sort, page = cb.data.split(":")
+    await send_users(cb.message.chat.id, sort, int(page))
+    await cb.answer()
+
+
+@pdp.message(Command("qidir"))
+async def search_cmd(msg: Message, command: CommandObject):
+    """Ism yoki ID bo'yicha qidirish: /qidir Ali"""
+    q = (command.args or "").strip()
+    if len(q) < 2:
+        await say(msg.chat.id, "Foydalanish: <code>/qidir Ali</code> (ism yoki ID)")
+        return
+    rows = S["store"].search_players(q)
+    await say(msg.chat.id, ("🔎 " + f"<b>{q}</b>: {len(rows)} ta\n\n" + "\n".join(user_line(u) for u in rows)) if rows else "Hech narsa topilmadi.")
 
 
 @pdp.message(Command("sovrin"))

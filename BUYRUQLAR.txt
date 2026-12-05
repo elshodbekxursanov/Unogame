@@ -120,6 +120,8 @@ Buyruqlar (to'lov botida):
 /hafta                    oxirgi 7 kunlik hisobot
 /eksport                  butun kirim-chiqim bazasi CSV fayl
 /eksport 2026-12-01 2026-12-31   oraliq bo'yicha CSV
+/userlar                  HAMMA foydalanuvchilar ro'yxati ID bilan (sahifalab, tartib: yangi/tanga/g'alaba/o'yin)
+/qidir Ali                ism yoki ID bo'yicha qidirish
 /user 123456789           foydalanuvchi: balans, g'alabalar, so'rovlari, to'lovlari
 /tanga_ber 123456789 500  qo'lda tanga BERISH                  [asosiy botdan ko'chirilgan]
 /tanga_ol 123456789 500   qo'lda tanga OLISH (ayirish)
